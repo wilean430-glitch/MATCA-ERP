@@ -11,13 +11,14 @@ type LocationState = {
 };
 
 export function LoginPage() {
-  const { user } = useAuth();
+  const { user, authError: providerAuthError } = useAuth();
   const location = useLocation();
   const state = location.state as LocationState | null;
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const displayError = error ?? providerAuthError;
 
   if (user) {
     return <Navigate to={state?.from?.pathname ?? '/'} replace />;
@@ -63,7 +64,7 @@ export function LoginPage() {
               required
             />
           </label>
-          {error && <p className="form-error">{error}</p>}
+          {displayError && <p className="form-error">{displayError}</p>}
           <button type="submit" disabled={isSubmitting || !env.isSupabaseConfigured}>
             {isSubmitting ? 'Entrando...' : 'Entrar'}
           </button>

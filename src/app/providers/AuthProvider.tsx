@@ -24,6 +24,7 @@ type AuthState = {
   roles: AppRole[];
   primaryRole: AppRole | null;
   isLoading: boolean;
+  authError: string | null;
   refreshProfile: () => Promise<void>;
 };
 
@@ -75,6 +76,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [authError, setAuthError] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const profileLoadIdRef = useRef(0);
 
@@ -84,19 +86,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!cachedAuth) {
       setProfile(null);
       setRoles([]);
-      window.alert('Para usar MATCA ERP sin internet, inicia sesion al menos una vez con conexion.');
+      setAuthError('Sin conexión: no hay un perfil autenticado disponible en este dispositivo.');
       return false;
     }
 
     if (cachedAuth.profile.is_active === false) {
       setProfile(null);
       setRoles([]);
+      setAuthError('Tu cuenta está inactiva. Contacta al administrador.');
       void supabase.auth.signOut();
       return true;
     }
 
     setProfile(cachedAuth.profile);
     setRoles(cachedAuth.roles);
+    setAuthError(null);
     return true;
   }, []);
 
@@ -105,6 +109,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (!currentSession?.user) {
         setProfile(null);
         setRoles([]);
+        setAuthError(null);
+        return;
+      }
+
+      if (!env.isSupabaseConfigured) {
+        setProfile(null);
+        setRoles([]);
+        setAuthError('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para continuar.');
         return;
       }
 
@@ -124,12 +136,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (!profileData) {
         setProfile(null);
         setRoles([]);
+        setAuthError('No se encontró el perfil de usuario asociado a esta sesión.');
         return;
       }
 
       if (profileData.is_active === false) {
         setProfile(null);
         setRoles([]);
+        setAuthError('Tu cuenta está inactiva. Contacta al administrador.');
         void supabase.auth.signOut();
         return;
       }
@@ -163,6 +177,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
 
       setProfile(profileData);
+      setAuthError(null);
       if (roleIds.length === 0) {
         await saveCachedAuthProfile(currentSession.user.id, profileData, []);
       }
@@ -175,6 +190,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
       setProfile(null);
       setRoles([]);
+      setAuthError('No fue posible cargar tu sesión. Intenta de nuevo.');
     }
   }, [applyCachedProfile]);
 
@@ -187,16 +203,30 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setIsLoading(false);
     }, 10000);
 
+    if (!env.isSupabaseConfigured) {
+      setSession(null);
+      setAuthError('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para continuar.');
+      window.clearTimeout(timeoutId);
+      setAuthReady(true);
+      setIsLoading(false);
+      return () => {
+        mounted = false;
+        window.clearTimeout(timeoutId);
+      };
+    }
+
     supabase.auth
       .getSession()
       .then(async ({ data }) => {
         if (!mounted) return;
 
         setSession(data.session);
+        setAuthError(null);
       })
       .catch((error) => {
         console.error('[AuthProvider] getSession() ERROR', error);
         setSession(null);
+        setAuthError('No fue posible validar la sesión. Intenta de nuevo.');
       })
       .finally(() => {
         if (!mounted) return;
@@ -277,9 +307,10 @@ export function AuthProvider({ children }: PropsWithChildren) {
       roles,
       primaryRole: roles[0] ?? null,
       isLoading,
+      authError,
       refreshProfile: () => loadProfile(session),
     }),
-    [isLoading, profile, roles, session],
+    [authError, isLoading, profile, roles, session],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -297,6 +328,7 @@ export function useAuth() {
       roles: [],
       primaryRole: null,
       isLoading: false,
+      authError: null,
       refreshProfile: async () => undefined,
     };
   }
