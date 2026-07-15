@@ -7,9 +7,10 @@ type UserTableProps = {
   onEdit: (user: ManagedUser) => void;
   onDetail: (user: ManagedUser) => void;
   onPassword: (user: ManagedUser) => void;
+  onToggleStatus: (user: ManagedUser) => void;
 };
 
-export function UserTable({ users, canEdit, onEdit, onDetail, onPassword }: UserTableProps) {
+export function UserTable({ users, canEdit, onEdit, onDetail, onPassword, onToggleStatus }: UserTableProps) {
   return (
     <div style={{ background: '#fff', borderRadius: '12px', border: '1px solid #ddd', overflowX: 'auto' }}>
       <table style={{ width: '100%', borderCollapse: 'collapse' }}>
@@ -36,7 +37,11 @@ export function UserTable({ users, canEdit, onEdit, onDetail, onPassword }: User
                 </div>
               </td>
               <td style={cellStyle}>{user.email ?? '-'}</td>
-              <td style={cellStyle}>{user.role_name ?? 'Sin rol'}</td>
+              <td style={cellStyle}>
+                <span style={{ ...roleBadgeStyle, background: user.role_name ? '#dbeafe' : '#f1f5f9', color: user.role_name ? '#1d4ed8' : '#475569' }}>
+                  {user.role_name ?? 'Sin rol'}
+                </span>
+              </td>
               <td style={cellStyle}>
                 <span
                   style={{
@@ -61,8 +66,11 @@ export function UserTable({ users, canEdit, onEdit, onDetail, onPassword }: User
                     <button type="button" onClick={() => onEdit(user)} style={smallButtonStyle}>
                       Editar
                     </button>
+                    <button type="button" onClick={() => onToggleStatus(user)} style={{ ...smallButtonStyle, ...(user.is_active ? { background: '#fef2f2', color: '#b91c1c' } : { background: '#ecfdf5', color: '#047857' }) }}>
+                      {user.is_active ? 'Desactivar' : 'Activar'}
+                    </button>
                     <button type="button" onClick={() => onPassword(user)} style={smallButtonStyle}>
-                      Cambiar contraseña
+                      Contraseña
                     </button>
                   </>
                 )}
@@ -85,6 +93,15 @@ const headerCellStyle = {
 const cellStyle = {
   padding: '12px',
   verticalAlign: 'middle',
+} satisfies React.CSSProperties;
+
+const roleBadgeStyle = {
+  display: 'inline-flex',
+  alignItems: 'center',
+  padding: '5px 10px',
+  borderRadius: '999px',
+  fontWeight: 800,
+  fontSize: '12px',
 } satisfies React.CSSProperties;
 
 const smallButtonStyle = {

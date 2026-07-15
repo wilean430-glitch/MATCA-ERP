@@ -15,11 +15,13 @@ type AssignmentRow = {
   routes: { id: string; code: string; name: string } | { id: string; code: string; name: string }[] | null;
 };
 
+const allowedRoleNames = ['Administrador', 'Supervisor', 'Vendedor', 'Produccion', 'Prospectador', 'Prospector'];
+
 export async function getRoles() {
   const { data, error } = await supabase
     .from('roles')
     .select('id, name, description')
-    .in('name', ['Administrador', 'Supervisor', 'Vendedor', 'Produccion'])
+    .in('name', allowedRoleNames)
     .is('deleted_at', null)
     .order('name');
 

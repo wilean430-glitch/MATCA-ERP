@@ -23,6 +23,7 @@ export function UserForm({ mode, roles, user, onSubmit, onCancel }: UserFormProp
   const [values, setValues] = useState<UserFormValues>(emptyValues);
   const [avatarFile, setAvatarFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [validationMessage, setValidationMessage] = useState<string | null>(null);
 
   useEffect(() => {
     if (mode === 'edit' && user) {
@@ -38,18 +39,20 @@ export function UserForm({ mode, roles, user, onSubmit, onCancel }: UserFormProp
       setValues(emptyValues);
     }
     setAvatarFile(null);
+    setValidationMessage(null);
   }, [mode, user]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setValidationMessage(null);
 
     if (!values.full_name.trim() || !values.role_id) {
-      alert('Completa nombre y rol');
+      setValidationMessage('Completa el nombre completo y selecciona un rol para continuar.');
       return;
     }
 
     if (mode === 'create' && (!values.email.trim() || !values.password.trim())) {
-      alert('Correo y contraseña temporal son obligatorios');
+      setValidationMessage('Ingresa un correo y una contraseña temporal para crear el usuario.');
       return;
     }
 
@@ -119,6 +122,12 @@ export function UserForm({ mode, roles, user, onSubmit, onCancel }: UserFormProp
           </select>
         )}
       </div>
+
+      {validationMessage && (
+        <p role="alert" style={{ marginTop: '12px', color: '#b91c1c', fontWeight: 700 }}>
+          {validationMessage}
+        </p>
+      )}
 
       <div style={{ marginTop: '14px' }}>
         <button type="submit" disabled={submitting} style={primaryButtonStyle}>
