@@ -1,14 +1,29 @@
-import { useEffect, useState } from 'react';
-import { supabase } from '@/lib/supabase/client';
+import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { supabase } from '@/lib/supabase/client';
 
 type Store = {
   id: string;
   code: string | null;
   name: string;
-  operative_status: string;
-  priority: number;
-
+  operative_status: string | null;
+  priority: number | null;
+  commercial_name?: string | null;
+  legal_name?: string | null;
+  responsible?: string | null;
+  phone?: string | null;
+  whatsapp?: string | null;
+  address?: string | null;
+  reference?: string | null;
+  visit_day?: string | null;
+  visit_frequency?: string | null;
+  store_type?: string | null;
+  channel?: string | null;
+  experience?: string | null;
+  observations?: string | null;
+  route_id?: string | null;
+  created_at?: string | null;
+  updated_at?: string | null;
   store_locations?: {
     id: string;
     latitude: number | null;
@@ -18,51 +33,147 @@ type Store = {
   }[];
 };
 
+type StoreDraft = {
+  code: string;
+  name: string;
+  commercial_name: string;
+  legal_name: string;
+  responsible: string;
+  phone: string;
+  whatsapp: string;
+  address: string;
+  reference: string;
+  visit_day: string;
+  visit_frequency: string;
+  store_type: string;
+  channel: string;
+  experience: string;
+  observations: string;
+  route_id: string;
+  priority: string;
+  operative_status: string;
+};
+
+type RouteOption = {
+  id: string;
+  name: string;
+  code: string | null;
+};
+
+const emptyDraft: StoreDraft = {
+  code: '',
+  name: '',
+  commercial_name: '',
+  legal_name: '',
+  responsible: '',
+  phone: '',
+  whatsapp: '',
+  address: '',
+  reference: '',
+  visit_day: 'Lunes',
+  visit_frequency: 'Semanal',
+  store_type: 'Minorista',
+  channel: 'Directo',
+  experience: 'Buena',
+  observations: '',
+  route_id: '',
+  priority: '3',
+  operative_status: 'activa',
+};
+
+const classificationPalette: Record<string, { label: string; background: string; color: string }> = {
+  Excelente: { label: 'Excelente', background: '#dcfce7', color: '#166534' },
+  Buena: { label: 'Buena', background: '#dbeafe', color: '#1d4ed8' },
+  Regular: { label: 'Regular', background: '#fef3c7', color: '#92400e' },
+  Baja: { label: 'Baja', background: '#fee2e2', color: '#991b1b' },
+};
+
 export function StoresPage() {
   const navigate = useNavigate();
   const [stores, setStores] = useState<Store[]>([]);
+  const [routes, setRoutes] = useState<RouteOption[]>([]);
   const [loading, setLoading] = useState(true);
-
-  const [code, setCode] = useState('');
-  const [name, setName] = useState('');
-  const [contactName, setContactName] = useState('');
-  const [phone, setPhone] = useState('');
-  const [reference, setReference] = useState('');
-  const [priority, setPriority] = useState('3');
-
+  const [searchTerm, setSearchTerm] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'inactive'>('all');
+  const [classificationFilter, setClassificationFilter] = useState('all');
+  const [routeFilter, setRouteFilter] = useState('all');
+  const [dayFilter, setDayFilter] = useState('all');
+  const [typeFilter, setTypeFilter] = useState('all');
+  const [draft, setDraft] = useState<StoreDraft>(emptyDraft);
+  const [editingStoreId, setEditingStoreId] = useState<string | null>(null);
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
-  const [editingStoreId, setEditingStoreId] = useState<string | null>(null);
+  const [feedback, setFeedback] = useState<string | null>(null);
 
   const inputStyle = {
     width: '100%',
-    padding: '14px',
+    padding: '12px 13px',
     borderRadius: '10px',
     border: '1px solid #d9d9d9',
-    fontSize: '16px',
+    fontSize: '15px',
     outline: 'none',
-  };
+  } as const;
 
-async function loadStores() {
-  const { data, error } = await supabase
-    .from('stores')
-    .select(`
-      *,
-      store_locations(*)
-    `)
-    .is('deleted_at', null)
-    .order('name');
+  const filteredStores = useMemo(() => {
+    const term = searchTerm.trim().toLowerCase();
 
-  console.log(JSON.stringify(data, null, 2));
-  console.log(error);
+    return stores.filter((store) => {
+      const searchable = [store.name, store.commercial_name, store.responsible, store.address, store.reference, store.route_id]
+        .filter(Boolean)
+        .join(' ')
+        .toLowerCase();
+      const matchesText = !term || searchable.includes(term);
+      const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' ? (store.operative_status ?? 'activa') === 'activa' : (store.operative_status ?? 'activa') !== 'activa');
+      const matchesClassification = classificationFilter === 'all' || (store.experience ?? 'Buena') === classificationFilter;
+      const matchesRoute = routeFilter === 'all' || store.route_id === routeFilter;
+      const matchesDay = dayFilter === 'all' || (store.visit_day ?? '') === dayFilter;
+      const matchesType = typeFilter === 'all' || (store.store_type ?? '') === typeFilter;
 
-  setStores((data as Store[]) || []);
-  setLoading(false);
-}
+      return matchesText && matchesStatus && matchesClassification && matchesRoute && matchesDay && matchesType;
+    });
+  }, [classificationFilter, dayFilter, routeFilter, searchTerm, statusFilter, stores, typeFilter]);
+
+  async function loadRoutes() {
+    const { data, error } = await supabase.from('routes').select('id, name, code').order('name');
+    if (!error) {
+      setRoutes((data ?? []) as RouteOption[]);
+    }
+  }
+
+  async function loadStores() {
+    setLoading(true);
+    const { data, error } = await supabase
+      .from('stores')
+      .select(`
+        *,
+        store_locations(*)
+      `)
+      .is('deleted_at', null)
+      .order('name');
+
+    if (!error) {
+      setStores((data as Store[]) || []);
+    } else {
+      setFeedback(error.message);
+    }
+    setLoading(false);
+  }
+
+  useEffect(() => {
+    void Promise.all([loadRoutes(), loadStores()]);
+  }, []);
+
+  function resetForm() {
+    setDraft(emptyDraft);
+    setEditingStoreId(null);
+    setLatitude(null);
+    setLongitude(null);
+    setFeedback(null);
+  }
 
   function captureLocation() {
     if (!navigator.geolocation) {
-      alert('Tu dispositivo no soporta GPS');
+      setFeedback('Tu dispositivo no soporta GPS.');
       return;
     }
 
@@ -70,454 +181,331 @@ async function loadStores() {
       (position) => {
         setLatitude(position.coords.latitude);
         setLongitude(position.coords.longitude);
-
-        alert('Ubicación capturada correctamente');
+        setFeedback('Ubicación capturada correctamente.');
       },
       () => {
-        alert('No fue posible obtener la ubicación');
+        setFeedback('No fue posible obtener la ubicación.');
       },
-      {
-        enableHighAccuracy: true,
-      },
+      { enableHighAccuracy: true },
     );
   }
 
- async function updateStore() {
-  if (!editingStoreId) return;
-
-  const { error } = await supabase
-    .from('stores')
-    .update({
-      code: code || null,
-      name,
-      priority: Number(priority),
-    })
-    .eq('id', editingStoreId);
-
-  if (error) {
-    alert(error.message);
-    return;
-  }
-
-  // ACTUALIZAR CONTACTO
-  if (contactName || phone) {
-    await supabase
-      .from('store_contacts')
-      .upsert({
-        store_id: editingStoreId,
-        name: contactName || 'Principal',
-        phone: phone || null,
-        is_primary: true,
-      });
-  }
-
- // ACTUALIZAR GPS
-if (latitude && longitude) {
-
-  const { data: existingLocation } = await supabase
-    .from('store_locations')
-    .select('id')
-    .eq('store_id', editingStoreId)
-    .limit(1)
-    .maybeSingle();
-
-  if (existingLocation) {
-
-    await supabase
-      .from('store_locations')
-      .update({
-        latitude,
-        longitude,
-        reference: reference || null,
-      })
-      .eq('id', existingLocation.id);
-
-  } else {
-
-    await supabase
-      .from('store_locations')
-      .insert({
-        store_id: editingStoreId,
-        latitude,
-        longitude,
-        reference: reference || null,
-        is_primary: true,
-      });
-
-  }
-}
-
-  setEditingStoreId(null);
-
-  setCode('');
-  setName('');
-  setContactName('');
-  setPhone('');
-  setReference('');
-  setPriority('3');
-
-  setLatitude(null);
-  setLongitude(null);
-
-  await loadStores();
-
-  alert('Tienda actualizada correctamente');
-}
-    async function createStore() {
-  if (!name.trim()) {
-      alert('El nombre de la tienda es obligatorio');
+  async function createStore() {
+    if (!draft.name.trim()) {
+      setFeedback('El nombre comercial es obligatorio.');
       return;
     }
 
-    const { data: storeData, error: storeError } = await supabase
+    const { data, error } = await supabase
       .from('stores')
       .insert({
-        code: code || null,
-        name,
-        operative_status: 'activa',
-        priority: Number(priority),
+        code: draft.code || null,
+        name: draft.name.trim(),
+        operative_status: draft.operative_status,
+        priority: Number(draft.priority),
+        commercial_name: draft.commercial_name || null,
+        legal_name: draft.legal_name || null,
+        responsible: draft.responsible || null,
+        phone: draft.phone || null,
+        whatsapp: draft.whatsapp || null,
+        address: draft.address || null,
+        reference: draft.reference || null,
+        visit_day: draft.visit_day || null,
+        visit_frequency: draft.visit_frequency || null,
+        store_type: draft.store_type || null,
+        channel: draft.channel || null,
+        experience: draft.experience || null,
+        observations: draft.observations || null,
+        route_id: draft.route_id || null,
       })
       .select()
       .single();
 
-    if (storeError) {
-      alert(storeError.message);
+    if (error) {
+      setFeedback(error.message);
       return;
-    }
-
-    if (contactName || phone) {
-      await supabase.from('store_contacts').insert({
-        store_id: storeData.id,
-        name: contactName || 'Principal',
-        phone: phone || null,
-        is_primary: true,
-      });
     }
 
     if (latitude && longitude) {
       await supabase.from('store_locations').insert({
-        store_id: storeData.id,
+        store_id: data.id,
         latitude,
         longitude,
-        reference: reference || null,
+        reference: draft.reference || null,
         is_primary: true,
       });
     }
 
-    setCode('');
-    setName('');
-    setContactName('');
-    setPhone('');
-    setReference('');
-    setPriority('3');
-
-    setLatitude(null);
-    setLongitude(null);
-
+    resetForm();
+    await loadRoutes();
     await loadStores();
-
-    alert('Tienda guardada correctamente');
+    setFeedback('Tienda creada correctamente.');
   }
 
-  useEffect(() => {
-    loadStores();
-  }, []);
+  async function updateStore() {
+    if (!editingStoreId) return;
+
+    const { error } = await supabase
+      .from('stores')
+      .update({
+        code: draft.code || null,
+        name: draft.name.trim(),
+        operative_status: draft.operative_status,
+        priority: Number(draft.priority),
+        commercial_name: draft.commercial_name || null,
+        legal_name: draft.legal_name || null,
+        responsible: draft.responsible || null,
+        phone: draft.phone || null,
+        whatsapp: draft.whatsapp || null,
+        address: draft.address || null,
+        reference: draft.reference || null,
+        visit_day: draft.visit_day || null,
+        visit_frequency: draft.visit_frequency || null,
+        store_type: draft.store_type || null,
+        channel: draft.channel || null,
+        experience: draft.experience || null,
+        observations: draft.observations || null,
+        route_id: draft.route_id || null,
+      })
+      .eq('id', editingStoreId);
+
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+
+    if (latitude && longitude) {
+      const { data: existingLocation } = await supabase.from('store_locations').select('id').eq('store_id', editingStoreId).limit(1).maybeSingle();
+      if (existingLocation) {
+        await supabase.from('store_locations').update({ latitude, longitude, reference: draft.reference || null }).eq('id', existingLocation.id);
+      } else {
+        await supabase.from('store_locations').insert({ store_id: editingStoreId, latitude, longitude, reference: draft.reference || null, is_primary: true });
+      }
+    }
+
+    resetForm();
+    await loadRoutes();
+    await loadStores();
+    setFeedback('Tienda actualizada correctamente.');
+  }
+
+  async function toggleStatus(store: Store) {
+    const nextStatus = (store.operative_status ?? 'activa') === 'activa' ? 'inactiva' : 'activa';
+    const { error } = await supabase.from('stores').update({ operative_status: nextStatus }).eq('id', store.id);
+    if (error) {
+      setFeedback(error.message);
+      return;
+    }
+    await loadStores();
+    setFeedback(`Tienda ${nextStatus === 'activa' ? 'reactivada' : 'desactivada'} correctamente.`);
+  }
+
+  function startEdit(store: Store) {
+    setEditingStoreId(store.id);
+    setDraft({
+      code: store.code ?? '',
+      name: store.name,
+      commercial_name: store.commercial_name ?? '',
+      legal_name: store.legal_name ?? '',
+      responsible: store.responsible ?? '',
+      phone: store.phone ?? '',
+      whatsapp: store.whatsapp ?? '',
+      address: store.address ?? '',
+      reference: store.reference ?? '',
+      visit_day: store.visit_day ?? 'Lunes',
+      visit_frequency: store.visit_frequency ?? 'Semanal',
+      store_type: store.store_type ?? 'Minorista',
+      channel: store.channel ?? 'Directo',
+      experience: store.experience ?? 'Buena',
+      observations: store.observations ?? '',
+      route_id: store.route_id ?? '',
+      priority: String(store.priority ?? 3),
+      operative_status: store.operative_status ?? 'activa',
+    });
+    setLatitude(store.store_locations?.[0]?.latitude ?? null);
+    setLongitude(store.store_locations?.[0]?.longitude ?? null);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  const statusLabel = (store: Store) => ((store.operative_status ?? 'activa') === 'activa' ? 'Activa' : 'Inactiva');
+  const statusBadgeStyle = (store: Store) => ((store.operative_status ?? 'activa') === 'activa' ? { background: '#dcfce7', color: '#166534' } : { background: '#fee2e2', color: '#991b1b' });
 
   return (
-    <div className="page">
+    <div className="page" style={{ maxWidth: '1400px' }}>
       <p className="section-kicker">CATÁLOGO</p>
+      <h2 style={{ marginBottom: '8px' }}>🏪 Tiendas</h2>
+      <p style={{ color: '#64748b', marginBottom: '18px' }}>Administra tiendas con información comercial, operación, ubicación y estado.</p>
 
-      <h2 style={{ marginBottom: '10px' }}>
-        🏪 Tiendas
-      </h2>
+      {feedback && (
+        <div role="status" style={{ marginBottom: '16px', borderRadius: '10px', padding: '12px 14px', background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontWeight: 700 }}>
+          {feedback}
+        </div>
+      )}
 
-      <p
-        style={{
-          color: '#666',
-          marginBottom: '30px',
-        }}
-      >
-        Administra clientes, ubicaciones y prioridades de visita.
-      </p>
+      <div style={{ background: '#fff', borderRadius: '18px', padding: '22px', boxShadow: '0 2px 12px rgba(0,0,0,0.05)', marginBottom: '18px' }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+          <div>
+            <h3 style={{ margin: 0 }}>Ficha de tienda</h3>
+            <p style={{ margin: '4px 0 0', color: '#64748b' }}>{editingStoreId ? 'Edita la información comercial y operativa' : 'Registra una tienda y prepara su operación futura'}</p>
+          </div>
+          {editingStoreId && (
+            <button type="button" onClick={resetForm} style={{ padding: '10px 14px', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#fff' }}>
+              Cancelar edición
+            </button>
+          )}
+        </div>
 
-      <div
-        style={{
-          background: '#fff',
-          padding: '30px',
-          borderRadius: '18px',
-          boxShadow: '0 2px 12px rgba(0,0,0,0.05)',
-          marginBottom: '30px',
-        }}
-      >
-        <h3 style={{ marginBottom: '24px' }}>
-          Nueva tienda
-        </h3>
-
-        <div
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit,minmax(250px,1fr))',
-            gap: '14px',
-          }}
-        >
-          <input
-            placeholder="Código"
-            value={code}
-            onChange={(e) => setCode(e.target.value)}
-            style={inputStyle}
-          />
-
-          <input
-            placeholder="Nombre de tienda"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            style={inputStyle}
-          />
-
-          <input
-            placeholder="Nombre contacto"
-            value={contactName}
-            onChange={(e) => setContactName(e.target.value)}
-            style={inputStyle}
-          />
-
-          <input
-            placeholder="Teléfono"
-            value={phone}
-            onChange={(e) => setPhone(e.target.value)}
-            style={inputStyle}
-          />
-
-          <input
-            placeholder="Referencia"
-            value={reference}
-            onChange={(e) => setReference(e.target.value)}
-            style={inputStyle}
-          />
-
-          <select
-            value={priority}
-            onChange={(e) => setPriority(e.target.value)}
-            style={inputStyle}
-          >
-            <option value="1">⭐ Prioridad 1</option>
-            <option value="2">⭐⭐ Prioridad 2</option>
-            <option value="3">⭐⭐⭐ Prioridad 3</option>
-            <option value="4">⭐⭐⭐⭐ Prioridad 4</option>
-            <option value="5">⭐⭐⭐⭐⭐ Prioridad 5</option>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: '12px', marginTop: '16px' }}>
+          <input placeholder="Código" value={draft.code} onChange={(event) => setDraft((current) => ({ ...current, code: event.target.value }))} style={inputStyle} />
+          <input placeholder="Nombre comercial" value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} style={inputStyle} />
+          <input placeholder="Razón social" value={draft.legal_name} onChange={(event) => setDraft((current) => ({ ...current, legal_name: event.target.value }))} style={inputStyle} />
+          <input placeholder="Responsable" value={draft.responsible} onChange={(event) => setDraft((current) => ({ ...current, responsible: event.target.value }))} style={inputStyle} />
+          <input placeholder="Teléfono" value={draft.phone} onChange={(event) => setDraft((current) => ({ ...current, phone: event.target.value }))} style={inputStyle} />
+          <input placeholder="WhatsApp" value={draft.whatsapp} onChange={(event) => setDraft((current) => ({ ...current, whatsapp: event.target.value }))} style={inputStyle} />
+          <input placeholder="Dirección" value={draft.address} onChange={(event) => setDraft((current) => ({ ...current, address: event.target.value }))} style={inputStyle} />
+          <input placeholder="Referencias" value={draft.reference} onChange={(event) => setDraft((current) => ({ ...current, reference: event.target.value }))} style={inputStyle} />
+          <select value={draft.visit_day} onChange={(event) => setDraft((current) => ({ ...current, visit_day: event.target.value }))} style={inputStyle}>
+            {['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map((day) => <option key={day} value={day}>{day}</option>)}
+          </select>
+          <select value={draft.visit_frequency} onChange={(event) => setDraft((current) => ({ ...current, visit_frequency: event.target.value }))} style={inputStyle}>
+            {['Semanal', 'Quincenal', 'Mensual', 'Ocasional'].map((frequency) => <option key={frequency} value={frequency}>{frequency}</option>)}
+          </select>
+          <select value={draft.store_type} onChange={(event) => setDraft((current) => ({ ...current, store_type: event.target.value }))} style={inputStyle}>
+            {['Minorista', 'Mayorista', 'Distribuidor', 'Cadenita'].map((type) => <option key={type} value={type}>{type}</option>)}
+          </select>
+          <select value={draft.channel} onChange={(event) => setDraft((current) => ({ ...current, channel: event.target.value }))} style={inputStyle}>
+            {['Directo', 'Canal', 'Tienda propia', 'Coorporativo'].map((channel) => <option key={channel} value={channel}>{channel}</option>)}
+          </select>
+          <select value={draft.experience} onChange={(event) => setDraft((current) => ({ ...current, experience: event.target.value }))} style={inputStyle}>
+            {['Excelente', 'Buena', 'Regular', 'Baja'].map((value) => <option key={value} value={value}>{value}</option>)}
+          </select>
+          <select value={draft.route_id} onChange={(event) => setDraft((current) => ({ ...current, route_id: event.target.value }))} style={inputStyle}>
+            <option value="">Sin ruta asignada</option>
+            {routes.map((route) => <option key={route.id} value={route.id}>{route.name}</option>)}
+          </select>
+          <select value={draft.priority} onChange={(event) => setDraft((current) => ({ ...current, priority: event.target.value }))} style={inputStyle}>
+            {[1, 2, 3, 4, 5].map((priority) => <option key={priority} value={String(priority)}>{`Prioridad ${priority}`}</option>)}
+          </select>
+          <select value={draft.operative_status} onChange={(event) => setDraft((current) => ({ ...current, operative_status: event.target.value }))} style={inputStyle}>
+            <option value="activa">Activa</option>
+            <option value="inactiva">Inactiva</option>
           </select>
         </div>
 
-        <button
-          onClick={captureLocation}
-          style={{
-            marginTop: '20px',
-            marginRight: '12px',
-            background: '#2563eb',
-            color: '#fff',
-            border: 'none',
-            padding: '14px 24px',
-            borderRadius: '10px',
-            cursor: 'pointer',
-            fontWeight: 700,
-          }}
-        >
-          📍 Capturar ubicación
-        </button>
+        <textarea placeholder="Observaciones" value={draft.observations} onChange={(event) => setDraft((current) => ({ ...current, observations: event.target.value }))} style={{ ...inputStyle, marginTop: '12px', minHeight: '90px', resize: 'vertical' }} />
 
-        <button
-  onClick={
-    editingStoreId
-      ? updateStore
-      : createStore
-  }
-          style={{
-            marginTop: '20px',
-            background: '#4fd1a1',
-            color: '#fff',
-            border: 'none',
-            padding: '14px 24px',
-            borderRadius: '10px',
-            cursor: 'pointer',
-            fontWeight: 700,
-          }}
-        >
-          {editingStoreId
-  ? 'Actualizar tienda'
-  : 'Guardar tienda'}
-        </button>
+        <div style={{ marginTop: '14px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
+          <button type="button" onClick={captureLocation} style={{ padding: '11px 14px', borderRadius: '10px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: 700 }}>📍 Capturar GPS</button>
+          <button type="button" onClick={editingStoreId ? updateStore : createStore} style={{ padding: '11px 14px', borderRadius: '10px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 700 }}>{editingStoreId ? 'Actualizar tienda' : 'Guardar tienda'}</button>
+        </div>
 
-        {latitude && longitude && (
-          <div
-            style={{
-              marginTop: '15px',
-              color: '#166534',
-              fontWeight: 600,
-            }}
-          >
-            📍 Ubicación capturada
-            <br />
-            {latitude.toFixed(6)}, {longitude.toFixed(6)}
+        {latitude && longitude && <p style={{ marginTop: '10px', color: '#0f766e', fontWeight: 700 }}>GPS listo: {latitude.toFixed(6)}, {longitude.toFixed(6)}</p>}
+      </div>
+
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '12px', marginBottom: '16px' }}>
+        <Metric label="Tiendas" value={stores.length} />
+        <Metric label="Activas" value={stores.filter((store) => (store.operative_status ?? 'activa') === 'activa').length} />
+        <Metric label="Inactivas" value={stores.filter((store) => (store.operative_status ?? 'activa') !== 'activa').length} />
+      </div>
+
+      <div style={{ background: '#fff', borderRadius: '16px', padding: '16px', boxShadow: '0 2px 12px rgba(0,0,0,0.05)', marginBottom: '16px' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'center' }}>
+          <input value={searchTerm} onChange={(event) => setSearchTerm(event.target.value)} placeholder="Buscar tienda, responsable, dirección o ruta" style={{ flex: '1 1 260px', ...inputStyle }} />
+          <select value={statusFilter} onChange={(event) => setStatusFilter(event.target.value as 'all' | 'active' | 'inactive')} style={inputStyle}>
+            <option value="all">Todos los estados</option>
+            <option value="active">Activas</option>
+            <option value="inactive">Inactivas</option>
+          </select>
+          <select value={classificationFilter} onChange={(event) => setClassificationFilter(event.target.value)} style={inputStyle}>
+            <option value="all">Todas las clasificaciones</option>
+            <option value="Excelente">Excelente</option>
+            <option value="Buena">Buena</option>
+            <option value="Regular">Regular</option>
+            <option value="Baja">Baja</option>
+          </select>
+          <select value={routeFilter} onChange={(event) => setRouteFilter(event.target.value)} style={inputStyle}>
+            <option value="all">Todas las rutas</option>
+            {routes.map((route) => <option key={route.id} value={route.id}>{route.name}</option>)}
+          </select>
+          <select value={dayFilter} onChange={(event) => setDayFilter(event.target.value)} style={inputStyle}>
+            <option value="all">Todos los días</option>
+            {['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map((day) => <option key={day} value={day}>{day}</option>)}
+          </select>
+          <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} style={inputStyle}>
+            <option value="all">Todos los tipos</option>
+            {['Minorista', 'Mayorista', 'Distribuidor', 'Cadenita'].map((type) => <option key={type} value={type}>{type}</option>)}
+          </select>
+        </div>
+      </div>
+
+      <div style={{ background: '#fff', borderRadius: '18px', overflow: 'hidden', boxShadow: '0 2px 12px rgba(0,0,0,0.05)' }}>
+        {loading ? <p style={{ padding: '20px' }}>Cargando tiendas...</p> : (
+          <div style={{ display: 'grid', gap: '12px', padding: '16px' }}>
+            {filteredStores.map((store) => {
+              const classification = (store.experience ?? 'Buena') as keyof typeof classificationPalette;
+              const badge = classificationPalette[classification] ?? classificationPalette.Buena;
+              const routeName = routes.find((route) => route.id === store.route_id)?.name ?? 'Sin ruta';
+              const primaryLocation = store.store_locations?.[0];
+              const status = (store.operative_status ?? 'activa') === 'activa' ? 'Activa' : 'Inactiva';
+              return (
+                <div key={store.id} style={{ border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', background: '#f8fafc' }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
+                    <div>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+                        <strong style={{ fontSize: '18px' }}>{store.name}</strong>
+                        <span style={{ ...statusBadgeStyle(store), padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>{status}</span>
+                        <span style={{ ...badge, padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>{badge.label}</span>
+                      </div>
+                      <p style={{ margin: '6px 0 0', color: '#64748b' }}>{store.commercial_name || store.legal_name || 'Sin nombre comercial'}</p>
+                    </div>
+                    <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+                      <button type="button" onClick={() => startEdit(store)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#f59e0b', color: '#fff', fontWeight: 700 }}>Editar</button>
+                      <button type="button" onClick={() => toggleStatus(store)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 700 }}>{status === 'Activa' ? 'Desactivar' : 'Reactivar'}</button>
+                      <button type="button" onClick={() => navigate(`/visit/${store.id}`)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: 700 }}>Visitar</button>
+                    </div>
+                  </div>
+
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '10px', marginTop: '12px' }}>
+                    <InfoCard label="Responsable" value={store.responsible || 'Sin responsable'} />
+                    <InfoCard label="Teléfono" value={store.phone || 'Sin teléfono'} />
+                    <InfoCard label="Ruta" value={routeName} />
+                    <InfoCard label="Frecuencia" value={store.visit_frequency || 'Sin frecuencia'} />
+                    <InfoCard label="Día de visita" value={store.visit_day || 'Sin día'} />
+                    <InfoCard label="Tipo" value={store.store_type || 'Sin tipo'} />
+                    <InfoCard label="Canal" value={store.channel || 'Sin canal'} />
+                    <InfoCard label="GPS" value={primaryLocation?.latitude && primaryLocation?.longitude ? `${primaryLocation.latitude.toFixed(4)}, ${primaryLocation.longitude.toFixed(4)}` : 'Sin GPS'} />
+                  </div>
+
+                  <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '10px' }}>
+                    <MiniCard title="Total vendido" value="—" />
+                    <MiniCard title="Visitas" value="—" />
+                    <MiniCard title="Ticket promedio" value="—" />
+                    <MiniCard title="Última venta" value="—" />
+                    <MiniCard title="Última visita" value="—" />
+                    <MiniCard title="Días sin visitar" value="—" />
+                  </div>
+
+                  <div style={{ marginTop: '12px', color: '#64748b', fontSize: '14px' }}>
+                    <strong>Preparación futura:</strong> prospección, GPS, mapa, fotografía y geocercas listas para integrarse con esta ficha.
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
       </div>
-
-      {loading && <p>Cargando tiendas...</p>}
-
-      {!loading && (
-        <div
-          style={{
-            background: '#fff',
-            borderRadius: '18px',
-            overflow: 'hidden',
-            boxShadow: '0 2px 12px rgba(0,0,0,0.05)',
-          }}
-        >
-          <table
-            style={{
-              width: '100%',
-              borderCollapse: 'collapse',
-            }}
-          >
-           <thead>
-              <tr style={{ background: '#f7f8fa' }}>
-                <th style={{ padding: '16px', textAlign: 'left' }}>Código</th>
-                <th style={{ padding: '16px', textAlign: 'left' }}>Tienda</th>
-                <th style={{ padding: '16px', textAlign: 'left' }}>Prioridad</th>
-                <th style={{ padding: '16px', textAlign: 'left' }}>Estado</th>
-                <th>Ubicación</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-
-            <tbody> 
-              {stores.map((store) => (
-                <tr
-                  key={store.id}
-                  style={{
-                    borderTop: '1px solid #eee',
-                  }}
-                >
-                  <td style={{ padding: '16px' }}>
-                    {store.code || '-'}
-                  </td>
-
-                  <td
-                    style={{
-                      padding: '16px',
-                      fontWeight: 600,
-                    }}
-                  >
-                    {store.name}
-                  </td>
-
-                  <td style={{ padding: '16px' }}>
-                    {'⭐'.repeat(store.priority)}
-                  </td>
-
-                  <td style={{ padding: '16px' }}>
-                    <span
-                      style={{
-                        background: '#dcfce7',
-                        color: '#166534',
-                        padding: '6px 12px',
-                        borderRadius: '999px',
-                        fontSize: '12px',
-                        fontWeight: 700,
-                      }}
-                    >
-                      Activa
-                    </span>
-                  </td>
-                  <td style={{ padding: '16px' }}>
-  {store.store_locations &&
-  store.store_locations.length > 0 &&
-  store.store_locations[0].latitude !== null &&
-  store.store_locations[0].longitude !== null ? (
-    <button
-      onClick={() => {
-        const lat = store.store_locations![0].latitude;
-        const lng = store.store_locations![0].longitude;
-
-        window.open(
-          `https://www.google.com/maps?q=${lat},${lng}`,
-          '_blank'
-        );
-      }}
-      style={{
-        background: '#2563eb',
-        color: '#fff',
-        border: 'none',
-        borderRadius: '8px',
-        padding: '8px 12px',
-        cursor: 'pointer',
-        fontWeight: 600,
-      }}
-    >
-      🗺️ Ir
-    </button>
-  ) : (
-    <span
-      style={{
-        color: '#999',
-        fontSize: '12px',
-      }}
-    >
-      Sin GPS
-    </span>
-  )}
-</td>
-
-<td style={{ padding: '16px' }}>
-  <button
-    onClick={() => {
-      setEditingStoreId(store.id);
-
-      setCode(store.code || '');
-      setName(store.name);
-      setPriority(String(store.priority));
-
-      window.scrollTo({
-        top: 0,
-        behavior: 'smooth',
-      });
-    }}
-    style={{
-      background: '#f59e0b',
-      color: '#fff',
-      border: 'none',
-      borderRadius: '8px',
-      padding: '8px 12px',
-      cursor: 'pointer',
-      fontWeight: 600,
-    }}
-  >
-    ✏️ Editar
-  </button>
-  <button
-  onClick={() => {
-    navigate(`/visit/${store.id}`);
-  }}
-  style={{
-    background: '#10b981',
-    color: '#fff',
-    border: 'none',
-    borderRadius: '8px',
-    padding: '8px 12px',
-    cursor: 'pointer',
-    fontWeight: 600,
-    marginLeft: '8px',
-  }}
->
-  🚚 Visitar
-</button>
-</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
     </div>
   );
+}
+
+function Metric({ label, value }: { label: string; value: number }) {
+  return <div style={{ background: '#fff', borderRadius: '12px', padding: '14px', boxShadow: '0 2px 10px rgba(0,0,0,0.05)' }}><p style={{ margin: 0, color: '#64748b', fontSize: '13px' }}>{label}</p><strong style={{ fontSize: '22px' }}>{value}</strong></div>;
+}
+
+function InfoCard({ label, value }: { label: string; value: string }) {
+  return <div style={{ background: '#fff', borderRadius: '12px', padding: '10px 12px', border: '1px solid #e2e8f0' }}><p style={{ margin: 0, color: '#64748b', fontSize: '12px' }}>{label}</p><strong style={{ fontSize: '14px' }}>{value}</strong></div>;
+}
+
+function MiniCard({ title, value }: { title: string; value: string }) {
+  return <div style={{ background: '#fff', borderRadius: '12px', padding: '10px 12px', border: '1px solid #e2e8f0' }}><p style={{ margin: 0, color: '#64748b', fontSize: '12px' }}>{title}</p><strong style={{ fontSize: '15px' }}>{value}</strong></div>;
 }
