@@ -1,6 +1,7 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { AuthGuard } from '@/features/auth/AuthGuard';
+import { RequireRole } from '@/features/auth/RequireRole';
 import { LoginPage } from '@/pages/LoginPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RoleHomePage } from '@/pages/RoleHomePage';
@@ -59,7 +60,7 @@ export const router = createBrowserRouter([
       { path: 'produccion', element: <PlaceholderPage title="Produccion" /> },
       { path: 'compras', element: <PlaceholderPage title="Compras" /> },
       { path: 'prospectos', element: <PlaceholderPage title="Prospectos" /> },
-      { path: 'usuarios', element: <UsersPage /> },
+      { path: 'usuarios', element: <RequireRole allow={['Administrador']}><UsersPage /></RequireRole> },
       { path: 'reportes', element: <PlaceholderPage title="Reportes" /> },
       { path: 'configuracion', element: <PlaceholderPage title="Configuracion" /> },
     ],

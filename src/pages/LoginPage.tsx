@@ -29,13 +29,18 @@ export function LoginPage() {
     setError(null);
     setIsSubmitting(true);
 
-    const { error: signInError } = await signInWithPassword(email, password);
+    try {
+      const { error: signInError } = await signInWithPassword(email, password);
 
-    if (signInError) {
-      setError(signInError.message);
+      if (signInError) {
+        setError(signInError.message || 'No fue posible iniciar sesión.');
+      }
+    } catch (authFailure) {
+      const message = authFailure instanceof Error ? authFailure.message : 'No fue posible iniciar sesión.';
+      setError(message);
+    } finally {
+      setIsSubmitting(false);
     }
-
-    setIsSubmitting(false);
   }
 
   return (
