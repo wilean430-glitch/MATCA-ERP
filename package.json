@@ -23,6 +23,7 @@
     "dexie": "^4.0.8",
     "zod": "^3.23.8",
     "react-hook-form": "^7.53.0"
+    ,"@hookform/resolvers": "^3.1.0"
   },
   "devDependencies": {
     "@types/node": "^22.7.4",
