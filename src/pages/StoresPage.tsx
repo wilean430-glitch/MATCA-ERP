@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '@/lib/supabase/client';
+import { buildStoreAnalytics, StoreAnalytics } from '@/pages/storeAnalytics';
 
 type Store = {
   id: string;
@@ -104,6 +105,7 @@ export function StoresPage() {
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [storeAnalytics, setStoreAnalytics] = useState<Record<string, StoreAnalytics>>({});
 
   const inputStyle = {
     width: '100%',
@@ -152,7 +154,20 @@ export function StoresPage() {
       .order('name');
 
     if (!error) {
-      setStores((data as Store[]) || []);
+      const normalizedStores = (data as Store[]) || [];
+      setStores(normalizedStores);
+
+      const analyticsByStoreId = Object.fromEntries(
+        normalizedStores.map((store) => {
+          const history = [] as Array<Record<string, unknown>>;
+          const visits = [] as Array<Record<string, unknown>>;
+          const products = [] as Array<Record<string, unknown>>;
+
+          const analytics = buildStoreAnalytics({ history, visits, products, referenceDate: new Date() });
+          return [store.id, analytics];
+        }),
+      );
+      setStoreAnalytics(analyticsByStoreId);
     } else {
       setFeedback(error.message);
     }
@@ -447,14 +462,18 @@ export function StoresPage() {
               const routeName = routes.find((route) => route.id === store.route_id)?.name ?? 'Sin ruta';
               const primaryLocation = store.store_locations?.[0];
               const status = (store.operative_status ?? 'activa') === 'activa' ? 'Activa' : 'Inactiva';
+              const analytics = storeAnalytics[store.id] ?? buildStoreAnalytics({ history: [], visits: [], products: [] });
+              const classificationBadge = classificationPalette[analytics.classification] ?? classificationPalette.Buena;
+              const isWarning = Boolean(analytics.warning);
               return (
-                <div key={store.id} style={{ border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', background: '#f8fafc' }}>
+                <div key={store.id} style={{ border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', background: isWarning ? '#fff7ed' : '#f8fafc' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <strong style={{ fontSize: '18px' }}>{store.name}</strong>
                         <span style={{ ...statusBadgeStyle(store), padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>{status}</span>
-                        <span style={{ ...badge, padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>{badge.label}</span>
+                        <span style={{ background: classificationBadge.background, color: classificationBadge.color, padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>{analytics.classification}</span>
+                        {isWarning && <span style={{ background: '#fef3c7', color: '#92400e', padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>Sin visita por {analytics.daysWithoutVisit} días</span>}
                       </div>
                       <p style={{ margin: '6px 0 0', color: '#64748b' }}>{store.commercial_name || store.legal_name || 'Sin nombre comercial'}</p>
                     </div>
@@ -477,12 +496,17 @@ export function StoresPage() {
                   </div>
 
                   <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '10px' }}>
-                    <MiniCard title="Total vendido" value="—" />
-                    <MiniCard title="Visitas" value="—" />
-                    <MiniCard title="Ticket promedio" value="—" />
-                    <MiniCard title="Última venta" value="—" />
-                    <MiniCard title="Última visita" value="—" />
-                    <MiniCard title="Días sin visitar" value="—" />
+                    <MiniCard title="Total vendido" value={analytics.totalSold > 0 ? `$${analytics.totalSold.toFixed(2)}` : 'Sin ventas'} />
+                    <MiniCard title="Visitas" value={analytics.visitCount > 0 ? String(analytics.visitCount) : 'Sin registros'} />
+                    <MiniCard title="Ticket promedio" value={analytics.averageTicket > 0 ? `$${analytics.averageTicket.toFixed(2)}` : 'Sin datos'} />
+                    <MiniCard title="Última venta" value={analytics.lastSaleDate ? new Date(analytics.lastSaleDate).toLocaleDateString() : 'Sin ventas'} />
+                    <MiniCard title="Última visita" value={analytics.lastVisitDate ? new Date(analytics.lastVisitDate).toLocaleDateString() : 'Sin visitas'} />
+                    <MiniCard title="Días sin visitar" value={analytics.daysWithoutVisit > 0 ? `${analytics.daysWithoutVisit}` : 'Sin datos'} />
+                  </div>
+
+                  <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '10px' }}>
+                    <MiniCard title="Productos favoritos" value={analytics.favoriteProducts.length > 0 ? analytics.favoriteProducts.join(', ') : 'Sin historial'} />
+                    <MiniCard title="Promedio de compra" value={analytics.averagePurchase > 0 ? `$${analytics.averagePurchase.toFixed(2)}` : 'Sin datos'} />
                   </div>
 
                   <div style={{ marginTop: '12px', color: '#64748b', fontSize: '14px' }}>
