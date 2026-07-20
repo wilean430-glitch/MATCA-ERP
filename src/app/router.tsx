@@ -3,9 +3,24 @@ import { AppShell } from '@/components/layout/AppShell';
 import { AuthGuard } from '@/features/auth/AuthGuard';
 import { RequireRole } from '@/features/auth/RequireRole';
 import { LoginPage } from '@/pages/LoginPage';
+import { InventoryDetailPage } from '@/pages/InventoryDetailPage';
+import { InventoryPage } from '@/pages/InventoryPage';
 import { NotFoundPage } from '@/pages/NotFoundPage';
 import { RoleHomePage } from '@/pages/RoleHomePage';
 import { PlaceholderPage } from '@/pages/PlaceholderPage';
+import { ProductCreatePage } from '@/pages/ProductCreatePage';
+import { ProductEditPage } from '@/pages/ProductEditPage';
+import { ProductViewPage } from '@/pages/ProductViewPage';
+import { PurchaseCreatePage } from '@/pages/PurchaseCreatePage';
+import { PurchasesPage } from '@/pages/PurchasesPage';
+import { PurchaseViewPage } from '@/pages/PurchaseViewPage';
+import { ProductionCreatePage } from '@/pages/ProductionCreatePage';
+import { ProductionPage } from '@/pages/ProductionPage';
+import { ProductionViewPage } from '@/pages/ProductionViewPage';
+import RecipeCreatePage from '@/pages/RecipeCreatePage';
+import RecipeDetailPage from '@/pages/RecipeDetailPage';
+import RecipeEditPage from '@/pages/RecipeEditPage';
+import RecipesPage from '@/pages/RecipesPage';
 import { RoutesPage } from '@/pages/RoutesPage';
 import { ProductsPage } from '@/pages/ProductsPage';
 import { StoresPage } from '@/pages/StoresPage';
@@ -32,17 +47,14 @@ export const router = createBrowserRouter([
     ),
     children: [
       {
-  path: 'test',
-  element: <div>RUTA TEST FUNCIONANDO</div>,
-},
-      {
   path: 'visit/:storeId',
   element: <VisitPage />,
 },
       { index: true, element: <RoleHomePage /> },
       { path: 'ruta', element: <RouteExecutionPage /> },
       { path: 'visitas', element: <PlaceholderPage title="Visitas" /> },
-      { path: 'inventario', element: <PlaceholderPage title="Inventario" /> },
+      { path: 'inventario', element: <InventoryPage /> },
+      { path: 'inventario/:id', element: <InventoryDetailPage /> },
       { path: 'cierre', element: <RouteClosurePage /> },
       { path: 'recepcion', element: <RouteReceptionPage /> },
       { path: 'recepcion/:routeClosureId', element: <RouteReceptionDetailPage /> },
@@ -51,14 +63,25 @@ export const router = createBrowserRouter([
       { path: 'vendedores', element: <PlaceholderPage title="Vendedores" /> },
       { path: 'alertas', element: <PlaceholderPage title="Alertas" /> },
       { path: 'productos', element: <ProductsPage /> },
+      { path: 'productos/nuevo', element: <ProductCreatePage /> },
+      { path: 'productos/:id', element: <ProductViewPage /> },
+      { path: 'productos/:id/editar', element: <ProductEditPage /> },
       { path: 'tiendas', element: <StoresPage /> },
       { path: 'rutas', element: <RoutesPage /> },
       { path: 'asignaciones-ruta', element: <AdminRouteAssignmentsPage /> },
       { path: 'carga', element: <PlaceholderPage title="Planeacion de carga" /> },
       { path: 'ventas', element: <PlaceholderPage title="Ventas" /> },
       { path: 'cambios', element: <PlaceholderPage title="Cambios" /> },
-      { path: 'produccion', element: <PlaceholderPage title="Produccion" /> },
-      { path: 'compras', element: <PlaceholderPage title="Compras" /> },
+      { path: 'produccion', element: <ProductionPage /> },
+      { path: 'produccion/nueva', element: <ProductionCreatePage /> },
+      { path: 'produccion/:id', element: <ProductionViewPage /> },
+      { path: 'recetas', element: <RecipesPage /> },
+      { path: 'recetas/nueva', element: <RecipeCreatePage /> },
+      { path: 'recetas/:id', element: <RecipeDetailPage /> },
+      { path: 'recetas/:id/editar', element: <RecipeEditPage /> },
+      { path: 'compras', element: <PurchasesPage /> },
+      { path: 'compras/nueva', element: <PurchaseCreatePage /> },
+      { path: 'compras/:id', element: <PurchaseViewPage /> },
       { path: 'prospectos', element: <PlaceholderPage title="Prospectos" /> },
       { path: 'usuarios', element: <RequireRole allow={['Administrador']}><UsersPage /></RequireRole> },
       { path: 'reportes', element: <PlaceholderPage title="Reportes" /> },

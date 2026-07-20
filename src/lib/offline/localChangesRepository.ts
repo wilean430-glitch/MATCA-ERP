@@ -1,6 +1,7 @@
 import { offlineDb } from '@/lib/offline/db';
 import { createLocalId, nowIso } from '@/lib/offline/offlineTypes';
 import { enqueueOfflineOperation } from '@/lib/offline/sync-engine';
+import { applyChangeReceptionToInventory, getCachedProducts } from '@/lib/offline/localInventoryRepository';
 
 function toRemotePayload(payload: Record<string, unknown>) {
   const {
@@ -78,4 +79,85 @@ export async function getCachedChanges(storeId: string) {
 
 export async function getCachedChangeItems() {
   return offlineDb.changeItems.toArray();
+}
+
+export async function applyChangeToInventoryIfNeeded(changeId: string, actor: string) {
+  const change = await offlineDb.changes.get(changeId);
+  if (!change) {
+    throw new Error('No existe el cambio local para aplicar inventario.');
+  }
+
+  if (change.inventory_applied_at || change.inventoryAppliedAt) {
+    return {
+      change,
+      applied: false,
+      movementIds: Array.isArray(change.inventory_movement_ids) ? change.inventory_movement_ids : [],
+    };
+  }
+
+  const changeItems = await offlineDb.changeItems.where('change_id').equals(changeId).toArray();
+  const cachedProducts = await getCachedProducts();
+  const productById = new Map<string, Record<string, unknown>>();
+  for (const product of cachedProducts) {
+    const productId = String(product.id ?? product.local_id ?? product.remote_id ?? '');
+    if (!productId) continue;
+    productById.set(productId, product as Record<string, unknown>);
+  }
+
+  const normalizedItems = new Map<string, { quantity: number; productName: string; productSku: string; unit?: string }>();
+  for (const item of changeItems) {
+    if (String(item.direction ?? '') !== 'received') {
+      continue;
+    }
+
+    const productId = String(item.product_id ?? '');
+    if (!productId) continue;
+
+    const product =
+      productById.get(productId) ??
+      cachedProducts.find((entry) => String(entry.local_id ?? entry.remote_id ?? entry.id) === productId) ??
+      null;
+
+    const isRawMaterial = product
+      ? product.is_raw_material === true || String(product.item_type ?? '') === 'MATERIA_PRIMA'
+      : false;
+    if (isRawMaterial) {
+      continue;
+    }
+
+    const current = normalizedItems.get(productId);
+    normalizedItems.set(productId, {
+      quantity: Number(current?.quantity ?? 0) + Number(item.quantity ?? 0),
+      productName: String(product?.name ?? current?.productName ?? 'Producto'),
+      productSku: String(product?.sku ?? current?.productSku ?? '-'),
+      unit: String(product?.unit ?? current?.unit ?? ''),
+    });
+  }
+
+  const inventoryResult = await applyChangeReceptionToInventory({
+    changeId,
+    actor: actor.trim() || String(change.seller_id ?? 'Sistema'),
+    sellerId: change.seller_id ? String(change.seller_id) : null,
+    storeId: change.store_id ? String(change.store_id) : null,
+    visitId: change.visit_id ? String(change.visit_id) : null,
+    items: [...normalizedItems.entries()].map(([productId, item]) => ({
+      productId,
+      quantity: Number(item.quantity),
+      productName: item.productName,
+      productSku: item.productSku,
+      unit: item.unit,
+    })),
+  });
+
+  const updatedChange = await saveLocalChange({
+    id: changeId,
+    inventory_applied_at: inventoryResult.appliedAt,
+    inventory_movement_ids: inventoryResult.movementIds,
+  });
+
+  return {
+    change: updatedChange,
+    applied: true,
+    movementIds: inventoryResult.movementIds,
+  };
 }

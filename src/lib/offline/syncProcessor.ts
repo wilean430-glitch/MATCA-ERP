@@ -9,13 +9,14 @@ import {
   markSyncRecordSynced,
   markSyncRecordWaitingForDependency,
 } from '@/lib/offline/sync-engine';
-import { nowIso, SyncQueueRecord, SyncStatus } from '@/lib/offline/offlineTypes';
+import { createLocalId, nowIso, SyncQueueRecord, SyncStatus } from '@/lib/offline/offlineTypes';
 
 let isSyncRunning = false;
 let autoSyncStarted = false;
 let autoSyncIntervalId: number | null = null;
 
 const syncEntities = [
+  { entityName: 'product', tableName: 'products', localTable: 'products' },
   { entityName: 'visit', tableName: 'visits', localTable: 'visits' },
   { entityName: 'route_execution', tableName: 'route_executions', localTable: 'routeExecutions' },
   { entityName: 'sale', tableName: 'sales', localTable: 'sales' },
@@ -24,6 +25,8 @@ const syncEntities = [
   { entityName: 'change', tableName: 'change_headers', localTable: 'changes' },
   { entityName: 'change_item', tableName: 'change_items', localTable: 'changeItems' },
   { entityName: 'inventory', tableName: 'movements', localTable: 'inventory' },
+  { entityName: 'route_load', tableName: 'seller_loads', localTable: 'routeLoads' },
+  { entityName: 'route_load_item', tableName: 'seller_load_items', localTable: 'routeLoadItems' },
   { entityName: 'route_closure', tableName: 'route_closures', localTable: 'routeClosures' },
   { entityName: 'route_closure_item', tableName: 'route_closure_items', localTable: 'routeClosureItems' },
   { entityName: 'route_reception', tableName: 'route_receptions', localTable: 'routeReceptions' },
@@ -40,6 +43,29 @@ const localAuthoritativeFieldsByEntity: Record<string, string[]> = {
 };
 const candidateColumnsByEntity: Record<string, string[]> = {
   route_execution: ['id', 'route_id', 'seller_id', 'status', 'started_at', 'completed_at', 'current_store_id', 'created_at', 'updated_at'],
+  product: [
+    'id',
+    'sku',
+    'name',
+    'internal_code',
+    'barcode',
+    'category',
+    'brand',
+    'unit',
+    'weight',
+    'cost_price',
+    'sale_price',
+    'iva_percent',
+    'photo_path',
+    'description',
+    'stock_max',
+    'current_stock',
+    'is_production',
+    'is_raw_material',
+    'is_active',
+    'created_at',
+    'updated_at',
+  ],
   visit: [
     'id',
     'client_uuid',
@@ -97,6 +123,29 @@ const candidateColumnsByEntity: Record<string, string[]> = {
   change: ['id', 'store_id', 'visit_id', 'seller_id', 'change_type', 'created_at', 'updated_at'],
   change_item: ['id', 'change_id', 'product_id', 'quantity', 'direction', 'created_at', 'updated_at'],
   inventory: ['id', 'store_id', 'visit_id', 'seller_id', 'product_id', 'quantity', 'reason', 'notes', 'created_at'],
+  route_load: [
+    'id',
+    'load_plan_id',
+    'route_plan_id',
+    'seller_id',
+    'status',
+    'loaded_at',
+    'received_at',
+    'inventory_applied_at',
+    'inventory_movement_ids',
+    'created_at',
+    'updated_at',
+  ],
+  route_load_item: [
+    'id',
+    'seller_load_id',
+    'product_id',
+    'quantity',
+    'planned_quantity',
+    'loaded_quantity',
+    'created_at',
+    'updated_at',
+  ],
   route_closure: [
     'id',
     'route_id',
@@ -154,6 +203,7 @@ const dependenciesByEntity: Record<string, Array<{ field: string; parentEntity: 
   change: [{ field: 'visit_id', parentEntity: 'visit', parentLocalTable: 'visits' }],
   change_item: [{ field: 'change_id', parentEntity: 'change', parentLocalTable: 'changes' }],
   inventory: [{ field: 'visit_id', parentEntity: 'visit', parentLocalTable: 'visits' }],
+  route_load_item: [{ field: 'seller_load_id', parentEntity: 'route_load', parentLocalTable: 'routeLoads' }],
   route_closure: [{ field: 'route_execution_id', parentEntity: 'route_execution', parentLocalTable: 'routeExecutions' }],
   route_closure_item: [{ field: 'route_closure_id', parentEntity: 'route_closure', parentLocalTable: 'routeClosures' }],
   route_reception: [{ field: 'route_closure_id', parentEntity: 'route_closure', parentLocalTable: 'routeClosures' }],
@@ -178,7 +228,7 @@ function ensureRemotePayloadId(record: SyncQueueRecord, payload: Record<string, 
   if (!('id' in payload)) return;
   if (isUuid(payload.id) && !localIdPrefixes.test(String(payload.id))) return;
 
-  payload.id = isUuid(record.payload.remote_id) ? record.payload.remote_id : crypto.randomUUID();
+  payload.id = isUuid(record.payload.remote_id) ? record.payload.remote_id : createLocalId('sync');
 }
 
 function normalizeRemotePayload(record: SyncQueueRecord, payload: Record<string, unknown>) {

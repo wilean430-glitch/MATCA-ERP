@@ -14,6 +14,8 @@ export type LocalPayment = LocalEntityBase & Record<string, unknown>;
 export type LocalChange = LocalEntityBase & Record<string, unknown>;
 export type LocalChangeItem = LocalEntityBase & Record<string, unknown>;
 export type LocalInventoryItem = LocalEntityBase & Record<string, unknown>;
+export type LocalRouteLoad = LocalEntityBase & Record<string, unknown>;
+export type LocalRouteLoadItem = LocalEntityBase & Record<string, unknown>;
 export type LocalRouteClosure = LocalEntityBase & Record<string, unknown>;
 export type LocalRouteClosureItem = LocalEntityBase & Record<string, unknown>;
 export type LocalRouteReception = LocalEntityBase & RouteReception & Record<string, unknown>;
@@ -38,6 +40,8 @@ export class MatcaOfflineDb extends Dexie {
   changes!: Table<LocalChange, string>;
   changeItems!: Table<LocalChangeItem, string>;
   inventory!: Table<LocalInventoryItem, string>;
+  routeLoads!: Table<LocalRouteLoad, string>;
+  routeLoadItems!: Table<LocalRouteLoadItem, string>;
   routeClosures!: Table<LocalRouteClosure, string>;
   routeClosureItems!: Table<LocalRouteClosureItem, string>;
   routeReceptions!: Table<LocalRouteReception, string>;
@@ -137,6 +141,31 @@ export class MatcaOfflineDb extends Dexie {
       changes: 'local_id, remote_id, visit_id, store_id, seller_id, sync_status',
       changeItems: 'local_id, remote_id, change_id, product_id, sync_status',
       inventory: 'local_id, [product_id+seller_id], product_id, seller_id, sync_status',
+      routeLoads: 'local_id, remote_id, seller_id, status, sync_status',
+      routeLoadItems: 'local_id, remote_id, seller_load_id, product_id, sync_status',
+      routeClosures: 'local_id, remote_id, route_id, route_execution_id, seller_id, status, reception_status, reception_id, sync_status',
+      routeClosureItems: 'local_id, remote_id, route_closure_id, product_id, sync_status',
+      routeReceptions: 'local_id, remote_id, route_closure_id, supervisor_id, received_at, sync_status',
+      routeReceptionItems: 'local_id, remote_id, route_reception_id, product_id, sync_status',
+      authProfiles: 'user_id, updated_at',
+      syncQueue: '++id, localId, entityName, tableName, status, createdAt',
+    });
+
+    this.version(7).stores({
+      routeAssignments: 'local_id, remote_id, user_id, route_id, assigned_date, sync_status',
+      routeExecutions: 'local_id, remote_id, route_id, seller_id, status, sync_status',
+      routeStops: 'local_id, remote_id, route_id, store_id, sequence, sync_status',
+      stores: 'local_id, remote_id, id, code, name, sync_status',
+      products: 'local_id, remote_id, id, name, sync_status',
+      visits: 'local_id, remote_id, store_id, route_id, seller_id, status, sync_status',
+      sales: 'local_id, remote_id, visit_id, store_id, seller_id, sync_status',
+      saleItems: 'local_id, remote_id, sale_id, product_id, sync_status',
+      payments: 'local_id, remote_id, visit_id, store_id, seller_id, sync_status',
+      changes: 'local_id, remote_id, visit_id, store_id, seller_id, sync_status',
+      changeItems: 'local_id, remote_id, change_id, product_id, sync_status',
+      inventory: 'local_id, [product_id+seller_id], product_id, seller_id, sync_status',
+      routeLoads: 'local_id, remote_id, seller_id, status, sync_status',
+      routeLoadItems: 'local_id, remote_id, seller_load_id, product_id, sync_status',
       routeClosures: 'local_id, remote_id, route_id, route_execution_id, seller_id, status, reception_status, reception_id, sync_status',
       routeClosureItems: 'local_id, remote_id, route_closure_id, product_id, sync_status',
       routeReceptions: 'local_id, remote_id, route_closure_id, supervisor_id, received_at, sync_status',

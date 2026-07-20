@@ -33,12 +33,22 @@ export async function getProducts(): Promise<Product[]> {
 }
 
 export async function getProductById(id: string): Promise<Product | null> {
-  const { data, error } = await supabase.from('products').select('*').eq('id', id).limit(1).single();
-  if (error) {
-    console.warn('getProductById supabase error', error);
-    return null;
+  try {
+    const { data, error } = await supabase.from('products').select('*').eq('id', id).limit(1).single();
+    if (error) throw error;
+    if (data) return data as Product;
+  } catch (err) {
+    console.warn('getProductById supabase error, falling back to cache', err);
+    // fallback to cache
+    try {
+      const cached = await getCachedProducts();
+      const found = cached.find((p) => String(p.id) === String(id) || String(p.local_id) === String(id) || String(p.remote_id) === String(id));
+      return (found as unknown) as Product | null;
+    } catch (e) {
+      return null;
+    }
   }
-  return data as Product;
+  return null;
 }
 
 export async function createProduct(payload: ProductCreate) {
@@ -51,16 +61,24 @@ export async function createProduct(payload: ProductCreate) {
 
   const { data, error } = await supabase.from('products').insert(final).select();
   if (error) {
-    // enqueue offline operation instead of failing hard
+    // enqueue offline operation and return a local simulated result instead of throwing
     const localId = String((payload as any).id ?? 'local_' + Date.now());
+    const simulated = { ...(final as Record<string, unknown>), id: localId, remote_id: null };
     await enqueueOfflineOperation({
       localId,
       entityName: 'product',
       tableName: 'products',
       operation: 'upsert',
-      payload: final,
+      payload: simulated,
     });
-    throw error;
+    try {
+      // cache simulated product locally
+      // @ts-ignore
+      await cacheProducts([simulated]);
+    } catch (e) {
+      console.warn('cacheProducts failed', e);
+    }
+    return [(simulated as unknown) as Product];
   }
 
   // cache
@@ -79,16 +97,23 @@ export async function createProduct(payload: ProductCreate) {
 export async function updateProduct(id: string, payload: ProductUpdate) {
   const { data, error } = await supabase.from('products').update(payload).eq('id', id).select();
   if (error) {
-    // enqueue offline operation
-    const localId = String(payload['id'] ?? id);
+    // enqueue offline operation and return simulated local result
+    const localId = String((payload as any).id ?? id ?? 'local_' + Date.now());
+    const simulated = { ...(payload as Record<string, unknown>), id: localId };
     await enqueueOfflineOperation({
       localId,
       entityName: 'product',
       tableName: 'products',
       operation: 'upsert',
-      payload: { id, ...payload } as Record<string, unknown>,
+      payload: simulated,
     });
-    throw error;
+    try {
+      // @ts-ignore
+      await cacheProducts([simulated]);
+    } catch (e) {
+      console.warn('cacheProducts failed', e);
+    }
+    return [(simulated as unknown) as Product];
   }
 
   if (data) {
@@ -112,7 +137,9 @@ export async function searchProducts(q: string) {
   const { data, error } = await supabase
     .from('products')
     .select('*')
-    .or(`name.ilike.%${q}%,sku.ilike.%${q}%,barcode.ilike.%${q}%`)
+    .or(
+      `name.ilike.%${q}%,sku.ilike.%${q}%,barcode.ilike.%${q}%,internal_code.ilike.%${q}%,category.ilike.%${q}%,brand.ilike.%${q}%`,
+    )
     .order('name');
   if (error) {
     console.warn('searchProducts supabase error', error);

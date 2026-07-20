@@ -1,6 +1,7 @@
 import { offlineDb } from '@/lib/offline/db';
 import { createLocalId, nowIso } from '@/lib/offline/offlineTypes';
 import { enqueueOfflineOperation } from '@/lib/offline/sync-engine';
+import { applySaleConfirmationToInventory, getCachedProducts } from '@/lib/offline/localInventoryRepository';
 
 function toRemotePayload(payload: Record<string, unknown>) {
   const {
@@ -124,4 +125,82 @@ export async function saveLocalPayment(payload: Record<string, unknown>) {
 
 export async function getCachedPayments(storeId: string) {
   return offlineDb.payments.where('store_id').equals(storeId).toArray();
+}
+
+export async function applySaleToInventoryIfNeeded(saleId: string, actor: string) {
+  const sale = await offlineDb.sales.get(saleId);
+  if (!sale) {
+    throw new Error('No existe la venta local para aplicar inventario.');
+  }
+
+  if (sale.inventory_applied_at || sale.inventoryAppliedAt) {
+    return {
+      sale,
+      applied: false,
+      movementIds: Array.isArray(sale.inventory_movement_ids) ? sale.inventory_movement_ids : [],
+    };
+  }
+
+  const saleItems = await offlineDb.saleItems.where('sale_id').equals(saleId).toArray();
+  const cachedProducts = await getCachedProducts();
+  const productById = new Map<string, Record<string, unknown>>();
+  for (const product of cachedProducts) {
+    const productId = String(product.id ?? product.local_id ?? product.remote_id ?? '');
+    if (!productId) continue;
+    productById.set(productId, product as Record<string, unknown>);
+  }
+
+  const normalizedItems = new Map<string, { quantity: number; productName: string; productSku: string; unit?: string }>();
+  for (const item of saleItems) {
+    const productId = String(item.product_id ?? '');
+    if (!productId) continue;
+
+    const product =
+      productById.get(productId) ??
+      cachedProducts.find((entry) => String(entry.local_id ?? entry.remote_id ?? entry.id) === productId) ??
+      null;
+
+    const isRawMaterial = product
+      ? product.is_raw_material === true || String(product.item_type ?? '') === 'MATERIA_PRIMA'
+      : false;
+    if (isRawMaterial) {
+      continue;
+    }
+
+    const current = normalizedItems.get(productId);
+    normalizedItems.set(productId, {
+      quantity: Number(current?.quantity ?? 0) + Number(item.quantity ?? 0),
+      productName: String(product?.name ?? current?.productName ?? 'Producto'),
+      productSku: String(product?.sku ?? current?.productSku ?? '-'),
+      unit: String(product?.unit ?? current?.unit ?? ''),
+    });
+  }
+
+  const inventoryResult = await applySaleConfirmationToInventory({
+    saleId,
+    saleNumber: String(sale.sale_number ?? sale.id ?? saleId),
+    actor: actor.trim() || String(sale.seller_id ?? 'Sistema'),
+    sellerId: sale.seller_id ? String(sale.seller_id) : null,
+    storeId: sale.store_id ? String(sale.store_id) : null,
+    visitId: sale.visit_id ? String(sale.visit_id) : null,
+    items: [...normalizedItems.entries()].map(([productId, item]) => ({
+      productId,
+      quantity: Number(item.quantity),
+      productName: item.productName,
+      productSku: item.productSku,
+      unit: item.unit,
+    })),
+  });
+
+  const updatedSale = await saveLocalSale({
+    id: saleId,
+    inventory_applied_at: inventoryResult.appliedAt,
+    inventory_movement_ids: inventoryResult.movementIds,
+  });
+
+  return {
+    sale: updatedSale,
+    applied: true,
+    movementIds: inventoryResult.movementIds,
+  };
 }

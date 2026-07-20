@@ -3,6 +3,7 @@ import { nowIso, SyncOperation, SyncQueueRecord } from '@/lib/offline/offlineTyp
 import type { Table } from 'dexie';
 
 const entityLocalTables: Record<string, string> = {
+  product: 'products',
   visit: 'visits',
   sale: 'sales',
   sale_item: 'saleItems',
@@ -10,6 +11,8 @@ const entityLocalTables: Record<string, string> = {
   change: 'changes',
   change_item: 'changeItems',
   inventory: 'inventory',
+  route_load: 'routeLoads',
+  route_load_item: 'routeLoadItems',
   route_execution: 'routeExecutions',
   route_closure: 'routeClosures',
   route_closure_item: 'routeClosureItems',
@@ -27,6 +30,7 @@ const childEntityDependencies: Record<string, Array<{ entityName: string; field:
   ],
   sale: [{ entityName: 'sale_item', field: 'sale_id' }],
   change: [{ entityName: 'change_item', field: 'change_id' }],
+  route_load: [{ entityName: 'route_load_item', field: 'seller_load_id' }],
   route_closure: [
     { entityName: 'route_closure_item', field: 'route_closure_id' },
     { entityName: 'route_reception', field: 'route_closure_id' },

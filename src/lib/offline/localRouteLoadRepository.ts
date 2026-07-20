@@ -1,0 +1,249 @@
+import { offlineDb } from '@/lib/offline/db';
+import { createLocalId, nowIso } from '@/lib/offline/offlineTypes';
+import { enqueueOfflineOperation } from '@/lib/offline/sync-engine';
+import { applyRouteLoadToSellerInventory, getCachedProducts } from '@/lib/offline/localInventoryRepository';
+
+function toRemotePayload(payload: Record<string, unknown>) {
+  const {
+    local_id,
+    remote_id,
+    sync_status,
+    sync_error,
+    created_offline_at,
+    updated_offline_at,
+    ...remotePayload
+  } = payload;
+
+  return remotePayload;
+}
+
+export async function saveLocalRouteLoad(payload: Record<string, unknown>) {
+  const localId = String(payload.id ?? payload.local_id ?? createLocalId('route_load'));
+  const now = nowIso();
+  const existing = await offlineDb.routeLoads.get(localId);
+  const syncPayload = toRemotePayload({ ...(existing ?? {}), ...payload, id: localId });
+  const record = {
+    ...(existing ?? {}),
+    ...payload,
+    id: localId,
+    local_id: localId,
+    remote_id: existing?.remote_id ?? null,
+    sync_status: 'pending' as const,
+    created_offline_at: String(existing?.created_offline_at ?? payload.created_at ?? now),
+    updated_offline_at: now,
+  };
+
+  await offlineDb.routeLoads.put(record);
+  await enqueueOfflineOperation({
+    localId,
+    entityName: 'route_load',
+    tableName: 'seller_loads',
+    operation: existing?.remote_id ? 'update' : 'upsert',
+    payload: syncPayload,
+  });
+
+  return record;
+}
+
+export async function saveLocalRouteLoadItem(payload: Record<string, unknown>) {
+  const localId = String(payload.id ?? payload.local_id ?? createLocalId('route_load_item'));
+  const now = nowIso();
+  const existing = await offlineDb.routeLoadItems.get(localId);
+  const syncPayload = toRemotePayload({ ...(existing ?? {}), ...payload, id: localId });
+  const record = {
+    ...(existing ?? {}),
+    ...payload,
+    id: localId,
+    local_id: localId,
+    remote_id: existing?.remote_id ?? null,
+    sync_status: 'pending' as const,
+    created_offline_at: String(existing?.created_offline_at ?? payload.created_at ?? now),
+    updated_offline_at: now,
+  };
+
+  await offlineDb.routeLoadItems.put(record);
+  await enqueueOfflineOperation({
+    localId,
+    entityName: 'route_load_item',
+    tableName: 'seller_load_items',
+    operation: existing?.remote_id ? 'update' : 'upsert',
+    payload: syncPayload,
+  });
+
+  return record;
+}
+
+export async function getCachedRouteLoadsBySeller(sellerId: string) {
+  const loads = await offlineDb.routeLoads.where('seller_id').equals(sellerId).toArray();
+  return loads.sort((left, right) => getRouteLoadTimestamp(right) - getRouteLoadTimestamp(left));
+}
+
+function getRouteLoadTimestamp(record: Record<string, unknown>) {
+  const value = record.updated_offline_at ?? record.updated_at ?? record.received_at ?? record.loaded_at ?? record.created_offline_at ?? record.created_at;
+  if (!value) return 0;
+
+  const time = new Date(String(value)).getTime();
+  return Number.isFinite(time) ? time : 0;
+}
+
+export async function receiveRouteLoad(routeLoadId: string, actor: string) {
+  const routeLoad = await offlineDb.routeLoads.get(routeLoadId);
+  if (!routeLoad) {
+    throw new Error('No existe la carga de ruta local.');
+  }
+
+  if (routeLoad.inventory_applied_at || routeLoad.inventoryAppliedAt) {
+    return {
+      routeLoad,
+      applied: false,
+      movementIds: Array.isArray(routeLoad.inventory_movement_ids) ? routeLoad.inventory_movement_ids : [],
+    };
+  }
+
+  const sellerId = String(routeLoad.seller_id ?? '');
+  if (!sellerId) {
+    throw new Error('La carga no tiene vendedor asociado.');
+  }
+
+  const routeLoadItems = await offlineDb.routeLoadItems.where('seller_load_id').equals(routeLoadId).toArray();
+  const cachedProducts = await getCachedProducts();
+  const productById = new Map<string, Record<string, unknown>>();
+  for (const product of cachedProducts) {
+    const productId = String(product.id ?? product.local_id ?? product.remote_id ?? '');
+    if (!productId) continue;
+    productById.set(productId, product as Record<string, unknown>);
+  }
+
+  const normalizedItems = new Map<string, { quantity: number; productName: string; productSku: string; unit?: string }>();
+  for (const item of routeLoadItems) {
+    const productId = String(item.product_id ?? '');
+    if (!productId) continue;
+
+    const product =
+      productById.get(productId) ??
+      cachedProducts.find((entry) => String(entry.local_id ?? entry.remote_id ?? entry.id) === productId) ??
+      null;
+
+    const isRawMaterial = product
+      ? product.is_raw_material === true || String(product.item_type ?? '') === 'MATERIA_PRIMA'
+      : false;
+    if (isRawMaterial) {
+      continue;
+    }
+
+    const requestedQuantity = Number(item.quantity ?? item.planned_quantity ?? item.loaded_quantity ?? 0);
+    if (!Number.isFinite(requestedQuantity) || requestedQuantity <= 0) {
+      continue;
+    }
+
+    const current = normalizedItems.get(productId);
+    normalizedItems.set(productId, {
+      quantity: Number(current?.quantity ?? 0) + requestedQuantity,
+      productName: String(product?.name ?? current?.productName ?? 'Producto'),
+      productSku: String(product?.sku ?? current?.productSku ?? '-'),
+      unit: String(product?.unit ?? current?.unit ?? ''),
+    });
+  }
+
+  const inventoryResult: { routeLoad: Record<string, unknown>; applied: boolean; movementIds: string[] } = await offlineDb.transaction('rw', [
+    offlineDb.products,
+    offlineDb.inventory,
+    offlineDb.routeLoads,
+    offlineDb.routeLoadItems,
+    offlineDb.syncQueue,
+  ], async () => {
+    const result = await applyRouteLoadToSellerInventory({
+      routeLoadId,
+      routeLoadNumber: String(routeLoad.load_number ?? routeLoad.id ?? routeLoadId),
+      actor: actor.trim() || 'Sistema',
+      sellerId,
+      items: [...normalizedItems.entries()].map(([productId, item]) => ({
+        productId,
+        quantity: Number(item.quantity),
+        productName: item.productName,
+        productSku: item.productSku,
+        unit: item.unit,
+      })),
+    });
+
+    const updatedRouteLoad = await saveLocalRouteLoad({
+      id: routeLoadId,
+      inventory_applied_at: result.appliedAt,
+      inventory_movement_ids: result.movementIds,
+      status: 'received',
+      loaded_at: result.appliedAt,
+      received_at: result.appliedAt,
+      updated_at: result.appliedAt,
+    });
+
+    return {
+      routeLoad: updatedRouteLoad,
+      applied: true,
+      movementIds: result.movementIds,
+    };
+  });
+
+  return inventoryResult;
+}
+
+export async function createRouteLoad(input: {
+  sellerId: string;
+  actor: string;
+  routePlanId?: string | null;
+  loadPlanId?: string | null;
+  items: Array<{ productId: string; quantity: number }>;
+}) {
+  const now = nowIso();
+  const routeLoad = await offlineDb.transaction('rw', [offlineDb.routeLoads, offlineDb.routeLoadItems, offlineDb.syncQueue], async () => {
+    const createdRouteLoad = await saveLocalRouteLoad({
+      seller_id: input.sellerId,
+      route_plan_id: input.routePlanId ?? null,
+      load_plan_id: input.loadPlanId ?? null,
+      load_number: `CRG-${now.slice(0, 10)}-${Math.random().toString(36).slice(2, 6).toUpperCase()}`,
+      status: 'pending',
+      created_at: now,
+      updated_at: now,
+    });
+
+    for (const item of input.items) {
+      if (!Number.isFinite(item.quantity) || item.quantity <= 0) continue;
+
+      await saveLocalRouteLoadItem({
+        seller_load_id: createdRouteLoad.id,
+        product_id: item.productId,
+        quantity: Number(item.quantity),
+        planned_quantity: Number(item.quantity),
+        loaded_quantity: Number(item.quantity),
+        created_at: now,
+        updated_at: now,
+      });
+    }
+
+    return createdRouteLoad;
+  });
+
+  return {
+    routeLoad,
+    applied: false,
+    movementIds: [],
+  };
+}
+
+export async function createRouteLoadAndApplyInventory(input: {
+  sellerId: string;
+  actor: string;
+  routePlanId?: string | null;
+  loadPlanId?: string | null;
+  items: Array<{ productId: string; quantity: number }>;
+}) {
+  const result = await createRouteLoad(input);
+  return receiveRouteLoad(String(result.routeLoad.id), input.actor);
+}
+
+export async function applyRouteLoadInventoryIfNeeded(routeLoadId: string, actor: string) {
+  return receiveRouteLoad(routeLoadId, actor);
+}
+
+export async function getCachedRouteLoadItems(routeLoadId: string) {
+  return offlineDb.routeLoadItems.where('seller_load_id').equals(routeLoadId).toArray();
+}

@@ -1,12 +1,24 @@
 import { getTodayDateKey, normalizeRouteStop } from '@/domain/routes/routeExecution';
 import { RouteAssignment, RouteExecution, RouteStoreStop } from '@/domain/routes/types';
-import { cacheRouteAssignment, cacheRouteExecution, cacheRouteStops } from '@/lib/offline/localRouteRepository';
+import { cacheProducts } from '@/lib/offline/localInventoryRepository';
+import { createRouteLoad } from '@/lib/offline/localRouteLoadRepository';
+import { cacheRouteAssignment, cacheRouteStops } from '@/lib/offline/localRouteRepository';
+import { offlineDb } from '@/lib/offline/db';
+import { nowIso } from '@/lib/offline/offlineTypes';
 import { supabase } from '@/lib/supabase/client';
 
 type StoreRow = {
   id: string;
   code: string | null;
   name: string;
+};
+
+type ProductRow = {
+  id: string;
+  name: string;
+  current_stock?: number | null;
+  item_type?: string | null;
+  is_raw_material?: boolean | null;
 };
 
 type RouteRow = {
@@ -29,7 +41,7 @@ type LoadPlanRow = {
 
 type DevRouteResult = {
   assignment: RouteAssignment;
-  execution: RouteExecution;
+  execution: RouteExecution | null;
   stops: RouteStoreStop[];
   sellerLoadId: string;
 };
@@ -57,9 +69,6 @@ export async function createDevTestRouteForSeller(sellerId: string): Promise<Dev
     throw new Error('Necesitas conexion para crear una ruta de prueba en Supabase.');
   }
 
-  const existing = await getReusableDevRoute(sellerId);
-  if (existing) return existing;
-
   await deactivateExistingDevAssignments(sellerId);
 
   const stores = await getThreeAvailableStores();
@@ -67,61 +76,17 @@ export async function createDevTestRouteForSeller(sellerId: string): Promise<Dev
   const routeStops = await createRouteStores(route.id, stores);
   const assignment = await createRouteAssignment(route, sellerId);
   const routePlanId = await createRoutePlan(route.id, sellerId);
-  const sellerLoadId = await createSellerLoad(routePlanId, route.id, sellerId);
-  const execution = await createRouteExecution(assignment, sellerId, routeStops[0]?.store_id ?? null, sellerLoadId);
+  const loadPlanId = await createLoadPlan(routePlanId, route.id, sellerId);
+  const sellerLoad = await createLocalSellerLoad(routePlanId, loadPlanId, sellerId);
+  const sellerLoadId = String(sellerLoad.routeLoad.id);
 
   await cacheRouteAssignment({ ...assignment, seller_load_id: sellerLoadId });
   await cacheRouteStops(routeStops as unknown as Record<string, unknown>[]);
-  await cacheRouteExecution({ ...execution, seller_load_id: sellerLoadId });
 
   return {
     assignment: { ...assignment, seller_load_id: sellerLoadId },
-    execution: { ...execution, seller_load_id: sellerLoadId },
+    execution: null,
     stops: routeStops,
-    sellerLoadId,
-  };
-}
-
-async function getReusableDevRoute(sellerId: string): Promise<DevRouteResult | null> {
-  const prefix = getDevRouteCodePrefix(sellerId);
-  const { data: routes, error: routesError } = await supabase.from('routes').select('id, code, name').ilike('code', `${prefix}%`).limit(10);
-  if (routesError) throw routesError;
-
-  const routeIds = (routes ?? []).map((route) => route.id);
-  if (routeIds.length === 0) return null;
-
-  const { data: executions, error: executionsError } = await supabase
-    .from('route_executions')
-    .select('id,route_assignment_id,route_id,seller_id,started_at,completed_at,current_store_id,status')
-    .eq('seller_id', sellerId)
-    .eq('status', 'active')
-    .in('route_id', routeIds)
-    .limit(1);
-
-  if (executionsError) throw executionsError;
-
-  const execution = executions?.[0] as RouteExecution | undefined;
-  if (!execution) return null;
-
-  const route = routes?.find((item) => item.id === execution.route_id) as RouteRow | undefined;
-  if (!route) return null;
-
-  const [assignment, stops, sellerLoadId] = await Promise.all([
-    getAssignmentForRoute(route, sellerId),
-    getRouteStops(route.id),
-    getSellerLoadIdForRoute(route.id, sellerId),
-  ]);
-
-  if (!assignment || !sellerLoadId) return null;
-
-  await cacheRouteAssignment({ ...assignment, seller_load_id: sellerLoadId });
-  await cacheRouteStops(stops as unknown as Record<string, unknown>[]);
-  await cacheRouteExecution({ ...execution, seller_load_id: sellerLoadId });
-
-  return {
-    assignment: { ...assignment, seller_load_id: sellerLoadId },
-    execution: { ...execution, seller_load_id: sellerLoadId },
-    stops,
     sellerLoadId,
   };
 }
@@ -154,6 +119,41 @@ async function deactivateExistingDevAssignments(sellerId: string) {
     .in('route_id', routeIds);
 
   if (executionError) throw executionError;
+
+  await archiveLocalDevRouteState(sellerId, routeIds);
+}
+
+async function archiveLocalDevRouteState(sellerId: string, routeIds: string[]) {
+  const now = nowIso();
+  const routeIdSet = new Set(routeIds);
+  const [assignments, executions] = await Promise.all([
+    offlineDb.routeAssignments.where('user_id').equals(sellerId).toArray(),
+    offlineDb.routeExecutions.where('seller_id').equals(sellerId).toArray(),
+  ]);
+
+  await offlineDb.transaction('rw', [offlineDb.routeAssignments, offlineDb.routeExecutions], async () => {
+    for (const assignment of assignments) {
+      if (!routeIdSet.has(String(assignment.route_id ?? ''))) continue;
+
+      await offlineDb.routeAssignments.put({
+        ...assignment,
+        is_active: false,
+        updated_offline_at: now,
+      });
+    }
+
+    for (const execution of executions) {
+      if (!routeIdSet.has(String(execution.route_id ?? ''))) continue;
+
+      await offlineDb.routeExecutions.put({
+        ...execution,
+        status: 'completed',
+        completed_at: execution.completed_at ?? now,
+        current_store_id: null,
+        updated_offline_at: now,
+      });
+    }
+  });
 }
 
 async function getThreeAvailableStores() {
@@ -344,6 +344,38 @@ async function createSellerLoad(routePlanId: string, routeId: string, sellerId: 
   );
 
   return String((data as SellerLoadRow).id);
+}
+
+async function createLocalSellerLoad(routePlanId: string, loadPlanId: string, sellerId: string) {
+  const items = await getDevLoadItems();
+  return createRouteLoad({
+    sellerId,
+    actor: 'Modo de pruebas',
+    routePlanId,
+    loadPlanId,
+    items,
+  });
+}
+
+async function getDevLoadItems() {
+  const { data, error } = await supabase.from('products').select('*').order('name').limit(50);
+  if (error) throw error;
+
+  const products = ((data ?? []) as ProductRow[]).filter((product) => {
+    const isRawMaterial = product.is_raw_material === true || String(product.item_type ?? '') === 'MATERIA_PRIMA';
+    return !isRawMaterial && Number(product.current_stock ?? 0) > 0;
+  });
+
+  if (products.length === 0) {
+    throw new Error('No hay productos terminados con stock disponible para crear la carga de prueba.');
+  }
+
+  await cacheProducts(data as Record<string, unknown>[]);
+
+  return products.slice(0, 3).map((product) => ({
+    productId: product.id,
+    quantity: Math.max(1, Math.min(5, Math.floor(Number(product.current_stock ?? 0)))),
+  }));
 }
 
 async function createRouteExecution(assignment: RouteAssignment, sellerId: string, currentStoreId: string | null, sellerLoadId: string) {

@@ -55,6 +55,8 @@ export const navigationByRole: Record<AppRole, NavigationItem[]> = {
     { label: 'Cambios', path: '/cambios', icon: ClipboardList },
     { label: 'Recepción', path: '/recepcion', icon: Download },
     { label: 'Produccion', path: '/produccion', icon: Factory },
+    { label: 'Recetas', path: '/recetas', icon: ClipboardList },
+    { label: 'Compras', path: '/compras', icon: Truck },
     { label: 'Usuarios', path: '/usuarios', icon: UserCog },
     { label: 'Reportes', path: '/reportes', icon: BarChart3 },
     { label: 'Config', path: '/configuracion', icon: Settings },
@@ -66,6 +68,7 @@ export const navigationByRole: Record<AppRole, NavigationItem[]> = {
   ],
   Produccion: [
     { label: 'Produccion', path: '/produccion', icon: Factory },
+    { label: 'Recetas', path: '/recetas', icon: ClipboardList },
     { label: 'Inventario', path: '/inventario', icon: Boxes },
     { label: 'Compras', path: '/compras', icon: Truck },
     { label: 'Reportes', path: '/reportes', icon: BarChart3 },

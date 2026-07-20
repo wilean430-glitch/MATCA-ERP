@@ -1,25 +1,105 @@
 import { useEffect, useState } from 'react';
-import {
-  useParams,
-  useNavigate,
-  useSearchParams,
-} from 'react-router-dom';
-import { supabase } from '@/lib/supabase/client';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthProvider';
-import { calculateRouteProgress } from '@/domain/routes/routeExecution';
-import { saveLocalVisit, getCachedOpenVisit, getCachedVisits } from '@/lib/offline/localVisitRepository';
 import {
+  calculateRouteProgress,
+  completeRouteExecutionOffline,
+  getActiveSellerRouteExecutionOfflineFirst,
+  getPrimaryLocation,
+} from '@/domain/routes/routeExecution';
+import { RouteStoreStop } from '@/domain/routes/types';
+import { isProductInType } from '@/features/products/productTypes';
+import {
+  applyChangeToInventoryIfNeeded,
+  getCachedChangeItems,
+  getCachedChanges,
+  saveLocalChange,
+  saveLocalChangeItem,
+} from '@/lib/offline/localChangesRepository';
+import { cacheProducts, getCachedProducts } from '@/lib/offline/localInventoryRepository';
+import { getCachedRouteStops, getCachedStore, saveCachedRouteProgress } from '@/lib/offline/localRouteRepository';
+import {
+  applySaleToInventoryIfNeeded,
+  getCachedPayments,
+  getCachedSaleItems,
+  getCachedSales,
+  saveLocalPayment,
   saveLocalSale,
   saveLocalSaleItem,
-  getCachedSales,
-  getCachedSaleItems,
-  saveLocalPayment,
-  getCachedPayments,
 } from '@/lib/offline/localSalesRepository';
-import { saveLocalChange, saveLocalChangeItem, getCachedChanges, getCachedChangeItems } from '@/lib/offline/localChangesRepository';
-import { adjustLocalInventory, cacheProducts, getCachedProducts } from '@/lib/offline/localInventoryRepository';
-import { getCachedRouteStops, getCachedStore, saveCachedRouteProgress } from '@/lib/offline/localRouteRepository';
+import { getCachedOpenVisit, getCachedVisits, saveLocalVisit } from '@/lib/offline/localVisitRepository';
+import { supabase } from '@/lib/supabase/client';
 import { processSyncQueue, startAutoSync } from '@/lib/offline/syncProcessor';
+
+type GuidedStep = 'sale' | 'change' | 'remission' | 'payment' | 'receipt' | 'finish';
+
+type CompletionState = {
+  nextStop: RouteStoreStop | null;
+  remainingStores: number;
+  routeCompleted: boolean;
+};
+
+type JourneySummary = {
+  visitedStores: number;
+  salesCount: number;
+  soldProducts: number;
+  changedProducts: number;
+  collected: number;
+  elapsedMinutes: number;
+};
+
+const guidedSteps: Array<{ key: GuidedStep; label: string }> = [
+  { key: 'sale', label: 'Registrar venta' },
+  { key: 'change', label: 'Registrar cambios' },
+  { key: 'remission', label: 'Generar remision' },
+  { key: 'payment', label: 'Registrar pago' },
+  { key: 'receipt', label: 'Generar recibo' },
+  { key: 'finish', label: 'Finalizar visita' },
+];
+
+const pageStyle = {
+  minHeight: '100vh',
+  padding: '18px',
+  background: '#eef2f7',
+} satisfies React.CSSProperties;
+
+const panelStyle = {
+  background: '#fff',
+  border: '1px solid #d6dee8',
+  borderRadius: '10px',
+  padding: '18px',
+  marginTop: '14px',
+} satisfies React.CSSProperties;
+
+const primaryButtonStyle = {
+  width: '100%',
+  padding: '16px',
+  border: 'none',
+  borderRadius: '10px',
+  background: '#2563eb',
+  color: '#fff',
+  fontWeight: 800,
+  cursor: 'pointer',
+} satisfies React.CSSProperties;
+
+const secondaryButtonStyle = {
+  width: '100%',
+  padding: '14px',
+  border: '1px solid #cbd5e1',
+  borderRadius: '10px',
+  background: '#fff',
+  color: '#17202a',
+  fontWeight: 800,
+  cursor: 'pointer',
+} satisfies React.CSSProperties;
+
+const inputStyle = {
+  width: '100%',
+  padding: '12px',
+  border: '1px solid #cbd5e1',
+  borderRadius: '8px',
+  marginTop: '6px',
+} satisfies React.CSSProperties;
 
 function mergeById<T extends { id?: unknown; local_id?: unknown }>(remote: T[], local: T[]) {
   const merged = new Map<string, T>();
@@ -32,1081 +112,383 @@ function mergeById<T extends { id?: unknown; local_id?: unknown }>(remote: T[], 
 export function VisitPage() {
   const { storeId } = useParams();
   const [searchParams] = useSearchParams();
-  const navigate =
-  useNavigate();
+  const navigate = useNavigate();
   const { user } = useAuth();
   const routeId = searchParams.get('routeId');
-const [products, setProducts] = useState<any[]>([]);
-  const [storeName, setStoreName] = useState('');
-  const [visitId,setVisitId] =
-  useState('');
+
+  const [products, setProducts] = useState<any[]>([]);
+  const [store, setStore] = useState<Record<string, any> | null>(null);
+  const [visitId, setVisitId] = useState('');
+  const [step, setStep] = useState<GuidedStep>('sale');
+  const [remissionGenerated, setRemissionGenerated] = useState(false);
+  const [receiptGenerated, setReceiptGenerated] = useState(false);
+  const [completion, setCompletion] = useState<CompletionState | null>(null);
+  const [journeySummary, setJourneySummary] = useState<JourneySummary | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const [selectedProductId, setSelectedProductId] = useState('');
+  const [quantity, setQuantity] = useState(1);
+  const [saleItems, setSaleItems] = useState<any[]>([]);
+  const [sales, setSales] = useState<any[]>([]);
+  const [saleItemsData, setSaleItemsData] = useState<any[]>([]);
+  const [paymentAmount, setPaymentAmount] = useState('');
+  const [paymentReference, setPaymentReference] = useState('');
+  const [payments, setPayments] = useState<any[]>([]);
+
+  const [changeType, setChangeType] = useState('');
+  const [movementProductId, setMovementProductId] = useState('');
+  const [movementQuantity, setMovementQuantity] = useState(1);
+  const [returnedItems, setReturnedItems] = useState<any[]>([]);
+  const [deliveredItems, setDeliveredItems] = useState<any[]>([]);
+  const [changes, setChanges] = useState<any[]>([]);
+  const [changeItems, setChangeItems] = useState<any[]>([]);
+
+  const flowKey = user?.id && storeId ? `matca-guided-visit:${routeId ?? 'sin-ruta'}:${storeId}:${user.id}` : '';
+  const saleProducts = products.filter((product) => isProductInType(product, 'PRODUCTO_TERMINADO'));
+  const currentLocation = getPrimaryLocation(
+    store
+      ? ({
+          store_id: String(store.id ?? storeId),
+          stores: store as RouteStoreStop['stores'],
+        } as RouteStoreStop)
+      : null,
+  );
+
+  const currentVisitSales = sales.filter((sale) => sale.visit_id === visitId);
+  const currentVisitSaleIds = currentVisitSales.map((sale) => sale.id);
+  const currentVisitSaleItems = saleItemsData.filter((item) => currentVisitSaleIds.includes(item.sale_id));
+  const currentVisitChanges = changes.filter((change) => change.visit_id === visitId);
+  const currentVisitChangeIds = currentVisitChanges.map((change) => change.id);
+  const currentVisitChangeItems = changeItems.filter((item) => currentVisitChangeIds.includes(item.change_id));
+  const currentVisitPayments = payments.filter((payment) => payment.visit_id === visitId);
+  const currentVisitTotal = currentVisitSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
+  const currentVisitCollected = currentVisitPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
+  const currentVisitBalance = Math.max(currentVisitTotal - currentVisitCollected, 0);
+  const saleDraftTotal = saleItems.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
+  const hasSale = currentVisitSales.length > 0 && currentVisitSaleItems.length > 0 && currentVisitTotal > 0;
+  const hasChangeStepDone = currentVisitChanges.length > 0 || localStorage.getItem(`${flowKey}:no-change`) === '1';
+  const deliveredItemsTotal = deliveredItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const returnedItemsTotal = returnedItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
+  const canSaveChange = Boolean(changeType) && deliveredItemsTotal > 0 && returnedItemsTotal > 0 && deliveredItemsTotal === returnedItemsTotal;
+  const canSavePayment = hasSale && Number(paymentAmount) > 0 && Number(paymentAmount) <= currentVisitBalance;
+
+  const activeStepIndex = guidedSteps.findIndex((item) => item.key === step);
+
+  useEffect(() => startAutoSync(), []);
 
   useEffect(() => {
+    if (!storeId || !user?.id) return;
 
-  if (!storeId || !user?.id) return;
+    setLoading(true);
+    void bootVisit();
+  }, [storeId, user?.id]);
 
-  createVisit();
+  useEffect(() => {
+    if (!flowKey) return;
 
-  loadProducts();
-  loadPayments();
-  loadSales();
-  loadSaleItems();
-  loadMovements();
-  loadChanges();
-  loadChangeItems();
-  loadStore();
+    const savedStep = localStorage.getItem(`${flowKey}:step`) as GuidedStep | null;
+    if (savedStep && guidedSteps.some((item) => item.key === savedStep)) setStep(savedStep);
+    setRemissionGenerated(localStorage.getItem(`${flowKey}:remission`) === '1');
+    setReceiptGenerated(localStorage.getItem(`${flowKey}:receipt`) === '1');
+  }, [flowKey]);
 
-}, [storeId, user?.id]);
-
-useEffect(() => startAutoSync(), []);
-
-async function finalizeVisit() {
-
-  let currentVisitId = visitId;
-
-if (!currentVisitId && user?.id) {
-
-  const cachedOpenVisit =
-    await getCachedOpenVisit(
-      String(storeId),
-      user.id
-    );
-
-  if (cachedOpenVisit) {
-    currentVisitId = String(
-      cachedOpenVisit.id ??
-      cachedOpenVisit.local_id
-    );
-
-    setVisitId(currentVisitId);
-  }
-}
-
-if (!currentVisitId) {
-  alert(
-    'No hay visita activa'
-  );
-  return;
-}
-
-  await saveLocalVisit({
-    id: currentVisitId,
-    store_id: storeId,
-    seller_id: user?.id,
-    route_id: routeId || null,
-    status: 'cerrada',
-    departure_at: new Date().toISOString(),
-  });
-
-  if (routeId && user?.id) {
-    const [routeStops, routeVisits] = await Promise.all([
-      getCachedRouteStops(routeId),
-      getCachedVisits(routeId, user.id),
-    ]);
-    const progress = calculateRouteProgress(routeStops as never, routeVisits as never);
-    await saveCachedRouteProgress(routeId, user.id, progress.nextStop?.store_id ?? null);
+  function advanceStep(nextStep: GuidedStep) {
+    setStep(nextStep);
+    if (flowKey) localStorage.setItem(`${flowKey}:step`, nextStep);
   }
 
-  void processSyncQueue();
+  async function bootVisit() {
+    try {
+      await Promise.all([loadProducts(), loadStore()]);
 
-  alert(
-    'Visita finalizada correctamente'
-  );
+      if (routeId && user?.id) {
+        const routeVisits = await getCachedVisits(routeId, user.id);
+        const closedVisit = routeVisits.find(
+          (visit) => visit.store_id === storeId && (visit.status === 'cerrada' || visit.status === 'completada'),
+        );
 
-  navigate('/ruta');
-}
+        if (closedVisit) {
+          setVisitId(String(closedVisit.id ?? closedVisit.local_id));
+          await refreshCommercialData();
+          await showCompletion();
+          return;
+        }
+      }
 
-
-async function createVisit() {
-  const currentUserId = user?.id;
-
-  if (!currentUserId) return;
-
-  const cachedOpenVisit = await getCachedOpenVisit(String(storeId), currentUserId);
-
-  if (cachedOpenVisit) {
-    setVisitId(String(cachedOpenVisit.id ?? cachedOpenVisit.local_id));
-    return;
-  }
-
-  const localVisit = await saveLocalVisit({
-    store_id: storeId,
-    seller_id: currentUserId,
-    route_id: routeId || null,
-    arrival_at: new Date().toISOString(),
-    status: 'en_curso',
-  });
-
-  setVisitId(String(localVisit.id));
-  void processSyncQueue();
-}
-async function loadProducts() {
-  const cached = await getCachedProducts();
-  if (cached.length > 0) setProducts(cached);
-  if (!navigator.onLine) return;
-
-  const { data, error } = await supabase.from('products').select('*').order('name');
-  if (error || !data) return;
-  await cacheProducts(data);
-  setProducts(data);
-}
-
-async function loadSales() {
-  if (!storeId) return;
-  const cached = await getCachedSales(storeId);
-  setSales(cached);
-  if (!navigator.onLine) return;
-
-  const { data } = await supabase
-    .from('sales')
-    .select('*')
-    .eq('store_id', storeId);
-
-  if (data) setSales(mergeById(data, cached));
-}
-async function loadPayments() {
-  if (!storeId) return;
-  const cached = await getCachedPayments(storeId);
-  setPayments(cached);
-  if (!navigator.onLine) return;
-
-  const { data } = await supabase
-    .from('payments')
-    .select('*')
-    .eq('store_id', storeId)
-    .order('created_at', {
-      ascending: false,
-    });
-
-  if (data) setPayments(mergeById(data, cached));
-}
-async function loadMovements() {
-  if (!navigator.onLine) return;
-
-  const { data } = await supabase
-    .from('movements')
-    .select('*')
-    .eq('store_id', storeId)
-    .order('created_at', {
-      ascending: false,
-    });
-    
-
-  if (data) {
-    setMovements(data);
-  }
-}
-async function loadChanges() {
-  if (!storeId) return;
-  const cached = await getCachedChanges(storeId);
-  setChanges(cached);
-  if (!navigator.onLine) return;
-
-  const { data } = await supabase
-    .from('change_headers')
-    .select('*')
-    .eq('store_id', storeId)
-    .order('created_at', {
-      ascending: false,
-    });
-
-  if (data) setChanges(mergeById(data, cached));
-}
-async function loadSaleItems() {
-  const cached = await getCachedSaleItems();
-  setSaleItemsData(cached);
-  if (!navigator.onLine) return;
-
-  const { data } =
-    await supabase
-      .from('sale_items')
-      .select('*');
-
-  if (data) setSaleItemsData(mergeById(data, cached));
-}
-async function loadChangeItems() {
-  const cached = await getCachedChangeItems();
-  setChangeItems(cached);
-  if (!navigator.onLine) return;
-
-  const { data } = await supabase
-    .from('change_items')
-    .select('*');
-
-  if (data) setChangeItems(mergeById(data, cached));
-}
-  async function loadStore() {
-    const cached = await getCachedStore(String(storeId));
-    if (cached?.name) setStoreName(String(cached.name));
-    if (!navigator.onLine) return;
-
-    const { data } = await supabase
-      .from('stores')
-      .select('name')
-      .eq('id', storeId)
-      .single();
-
-    if (data) {
-      setStoreName(data.name);
+      await createVisit();
+      await refreshCommercialData();
+    } finally {
+      setLoading(false);
     }
   }
-const [showSaleForm, setShowSaleForm] = useState(false);
-const [showPaymentForm, setShowPaymentForm] =
-  useState(false);
-  const [showMovementForm,
-  setShowMovementForm] =
-  useState(false);
-  const [changeType, setChangeType] =
-  useState('');
 
-const [showDeliveredSection,
-  setShowDeliveredSection] =
-  useState(false);
-  const [returnedItems,
-  setReturnedItems] =
-  useState<any[]>([]);
-  const [deliveredItems,
-  setDeliveredItems] =
-  useState<any[]>([]);
-  const [movementProductId,
-  setMovementProductId] =
-  useState('');
+  async function createVisit() {
+    const currentUserId = user?.id;
+    if (!currentUserId || !storeId) return;
 
-const [movementQuantity,
-  setMovementQuantity] =
-  useState(1);
-
-const [movementReason,
-  setMovementReason] =
-  useState('');
-
-const [movementNotes,
-  setMovementNotes] =
-  useState('');
-const [selectedProductId, setSelectedProductId] = useState('');
-const [quantity, setQuantity] = useState(1);
-const [paymentAmount, setPaymentAmount] =
-  useState('');
-  const [payments, setPayments] =
-  useState<any[]>([]);
-  const [sales, setSales] =
-  useState<any[]>([]);
-  const [saleItemsData,
-  setSaleItemsData] =
-  useState<any[]>([]);
-  const [paymentReference, setPaymentReference] =
-  useState('');
-const [saleItems, setSaleItems] = useState<any[]>([]);
-const [movements, setMovements] =
-  useState<any[]>([]);
-  const [changes, setChanges] =
-  useState<any[]>([]);
-  const [showVisitSummary,
-  setShowVisitSummary] =
-  useState(false);
-  
-  const [changeItems,
-  setChangeItems] =
-  useState<any[]>([]);
-const totalSold = sales.reduce(
-  (sum, sale) => sum + Number(sale.total || 0),
-  0
-);
-
-const totalCollected = payments.reduce(
-  (sum, payment) => sum + Number(payment.amount || 0),
-  0
-);
-
-const pendingBalance =
-  totalSold - totalCollected;
-  const currentVisitSales = sales.filter(
-  (sale) =>
-    sale.visit_id === visitId
-);
-const currentVisitSaleIds =
-  currentVisitSales.map(
-    (sale) => sale.id
-  );
-  const currentVisitSaleItems =
-  saleItemsData.filter(
-    (item) =>
-      currentVisitSaleIds.includes(
-        item.sale_id
-      )
-  );
-  const currentVisitChanges =
-  changes.filter(
-    (change) =>
-      change.visit_id === visitId
-  );
-
-const currentVisitChangeIds =
-  currentVisitChanges.map(
-    (change) => change.id
-  );
-
-const currentVisitChangeItems =
-  changeItems.filter(
-    (item) =>
-      currentVisitChangeIds.includes(
-        item.change_id
-      )
-  );
-  const changedPieces =
-  currentVisitChangeItems
-    .filter(
-      (item) =>
-        item.direction ===
-        'received'
-    )
-    .reduce(
-      (sum, item) =>
-        sum +
-        Number(item.quantity || 0),
-      0
-    );
-const currentVisitPayments =
-  payments.filter(
-    (payment) =>
-      payment.visit_id === visitId
-  );
-
-const currentVisitCollected =
-  currentVisitPayments.reduce(
-    (sum, payment) =>
-      sum + Number(payment.amount || 0),
-    0
-  );
-
-const currentVisitTotal =
-  currentVisitSales.reduce(
-    (sum, sale) =>
-      sum + Number(sale.total || 0),
-    0
-  );
-const saleDraftTotal = saleItems.reduce(
-  (sum, item) => sum + Number(item.subtotal || 0),
-  0
-);
-const hasValidSaleDraft =
-  saleItems.length > 0 &&
-  saleDraftTotal > 0;
-const hasValidCurrentVisitSale =
-  currentVisitSales.length > 0 &&
-  currentVisitSaleItems.length > 0 &&
-  currentVisitTotal > 0;
-const paymentAmountNumber = Number(paymentAmount);
-const canRegisterPayment =
-  hasValidCurrentVisitSale &&
-  pendingBalance > 0 &&
-  paymentAmountNumber > 0 &&
-  paymentAmountNumber <= pendingBalance;
-const deliveredItemsTotal = deliveredItems.reduce(
-  (sum, item) => sum + Number(item.quantity || 0),
-  0
-);
-const returnedItemsTotal = returnedItems.reduce(
-  (sum, item) => sum + Number(item.quantity || 0),
-  0
-);
-const canRegisterChange =
-  deliveredItemsTotal > 0 &&
-  returnedItemsTotal > 0 &&
-  deliveredItemsTotal === returnedItemsTotal;
-  return (
-  <div style={{ padding: '24px' }}>
-      <h1>🚚 Visita de tienda</h1>
-
-      <div
-        style={{
-          background: '#fff',
-          borderRadius: '12px',
-          padding: '24px',
-          marginTop: '20px',
-        }}
-      >
-        <h2>{storeName}</h2>
-
-        <p>
-          <strong>ID:</strong> {storeId}
-        </p>
-        <div
-  style={{
-    background: '#f8fafc',
-    
-    border: '1px solid #ddd',
-    borderRadius: '12px',
-    padding: '16px',
-    marginTop: '20px',
-    marginBottom: '20px',
-  }}
-  
-  
->
-  <h3>💳 Estado de Cuenta</h3>
-
-  <p>
-    <strong>Total vendido:</strong> $
-    {totalSold.toFixed(2)}
-  </p>
-  
-
-  <p>
-    <strong>Total cobrado:</strong> $
-    {totalCollected.toFixed(2)}
-  </p>
-
-  <p>
-    <strong>Saldo pendiente:</strong> $
-    {pendingBalance.toFixed(2)}
-  </p>
-
-  <p>
-    <strong>Estado:</strong>{' '}
-    {pendingBalance <= 0
-      ? '🟢 PAGADO'
-      : '🟠 PENDIENTE'}
-  </p>
-  
-</div>
-<div
-  style={{
-    background: '#fefce8',
-    border: '1px solid #ddd',
-    borderRadius: '12px',
-    padding: '16px',
-    marginBottom: '20px',
-  }}
->
-  <h3>📅 Resumen de esta visita</h3>
-
-  <p>
-    <strong>Vendido hoy:</strong> $
-    {currentVisitTotal.toFixed(2)}
-  </p>
-
-
-   
-
-  <p>
-  </p>
-</div>
-
-{showVisitSummary && (
-  <div
-    style={{
-      marginTop: '20px',
-      padding: '20px',
-      border: '1px solid #ddd',
-      borderRadius: '12px',
-      background: '#fafafa',
-    }}
-  >
-    <h3>
-      📝 Generar nota
-    </h3>
-<hr />
-<h4>
-🛒 Ventas
-</h4>
-
-{currentVisitSaleItems.map(
-  (item, index) => {
-    const product =
-      products.find(
-        (p) =>
-          p.id ===
-          item.product_id
-      );
-
-    return (
-      <div key={index}>
-        • {product?.name}
-        {' x'}
-        {item.quantity}
-      </div>
-    );
-  }
-)}
-<hr />
-
-<h4>
-  🔄 Cambios
-</h4>
-
-<p>
-  📥 Recibido
-</p>
-
-{currentVisitChangeItems
-  .filter(
-    (item) =>
-      item.direction ===
-      'received'
-  )
-  .map((item, index) => {
-    const product =
-      products.find(
-        (p) =>
-          p.id ===
-          item.product_id
-      );
-
-    return (
-      <div key={index}>
-        • {product?.name}
-        {' x'}
-        {item.quantity}
-      </div>
-    );
-  })}
-  <p
-  style={{
-    marginTop: '10px',
-  }}
->
-  📤 Entregado
-</p>
-
-
-{currentVisitChangeItems
-  .filter(
-    (item) =>
-      item.direction ===
-      'delivered'
-  )
-  .map((item, index) => {
-    const product =
-      products.find(
-        (p) =>
-          p.id ===
-          item.product_id
-      );
-
-    return (
-      <div key={index}>
-        • {product?.name}
-        {' x'}
-        {item.quantity}
-      </div>
-    );
-  })}
-  <p>
-  🔄 Piezas cambiadas:
-  {' '}
-  {changedPieces}
-</p>
-   <p>
-  🛒 Ventas:
-  {' '}
-  ${currentVisitTotal}
-</p>
-
-   <p>
-  💰 Cobros:
-  {' '}
-  ${currentVisitCollected}
-</p>
-
-  <p>
-  📌 Pendiente:
-  {' '}
-  ${pendingBalance.toFixed(2)}
-</p>
-  </div>
-)}
-<div
-  style={{
-    display: 'flex',
-    gap: '12px',
-    marginTop: '20px',
-    flexWrap: 'wrap',
-  }}
->
-<button
-  onClick={() => {
-    setShowSaleForm(!showSaleForm);
-
-    setShowPaymentForm(false);
-    setShowMovementForm(false);
-  }}
->
-  📦 Venta
-</button>
-         <button
-  onClick={() => {
-    setShowPaymentForm(
-      !showPaymentForm
-    );
-
-    setShowSaleForm(false);
-    setShowMovementForm(false);
-  }}
->
-  💰 Cobro
-</button>
-<button
-  onClick={() => {
-    setShowMovementForm(
-      !showMovementForm
-    );
-
-    setShowSaleForm(false);
-    setShowPaymentForm(false);
-  }}
->
-  🔄 Movimiento
-</button>
-
-          <button
-  onClick={() => {
-    setShowVisitSummary(
-      !showVisitSummary
-    );
-
-    setShowSaleForm(false);
-    setShowPaymentForm(false);
-    setShowMovementForm(false);
-  }}
->
-  📝 Nota
-</button>
-</div>
-
-        <div
-          style={{
-            display: 'flex',
-            gap: '12px',
-            marginTop: '20px',
-            flexWrap: 'wrap',
-          }}
-        >
-            {showSaleForm && (
-  <div
-    style={{
-      marginTop: '24px',
-      padding: '20px',
-      border: '1px solid #ddd',
-      borderRadius: '12px',
-      background: '#fafafa',
-    }}
-    
-  >
-    <h3>📦 Registrar venta</h3>
- 
-<hr style={{ marginTop: '20px' }} />
-
-
-    <div style={{ marginTop: '12px' }}>
-      <label>Producto</label>
-
- <select
-  value={selectedProductId}
-  onChange={(e) => setSelectedProductId(e.target.value)}
-  style={{
-    width: '100%',
-    padding: '10px',
-    marginTop: '6px',
-  }}
->
-    <option value="">
-  Selecciona un producto
-</option>
-  {products.map((product) => (
-    <option
-      key={product.id}
-      value={product.id}
-    >
-      {product.name}
-    </option>
-  ))}
-</select>
-    </div>
-
-    <div style={{ marginTop: '12px' }}>
-      <label>Cantidad</label>
-
-      <input
-  type="number"
-  value={quantity}
-  onChange={(e) => setQuantity(Number(e.target.value))}
-        style={{
-          width: '100%',
-          padding: '10px',
-          marginTop: '6px',
-        }}
-      />
-    </div>
-    <button
-  onClick={() => {
-    const product = products.find(
-      (p) => p.id === selectedProductId
-    );
-
-    if (!product) {
-      alert('Selecciona un producto');
+    const cachedOpenVisit = await getCachedOpenVisit(String(storeId), currentUserId);
+    if (cachedOpenVisit) {
+      setVisitId(String(cachedOpenVisit.id ?? cachedOpenVisit.local_id));
       return;
     }
 
-    const newItem = {
-  product_id: product.id,
-  product_name: product.name,
-  quantity,
-  unit_price: product.sale_price,
-  subtotal: quantity * product.sale_price,
-};
+    const localVisit = await saveLocalVisit({
+      store_id: storeId,
+      seller_id: currentUserId,
+      route_id: routeId || null,
+      arrival_at: new Date().toISOString(),
+      status: 'en_curso',
+    });
 
-    const existingItem = saleItems.find(
-  (item) => item.product_id === product.id
-);
+    setVisitId(String(localVisit.id));
+    void processSyncQueue();
+  }
 
-if (existingItem) {
-  setSaleItems(
-    saleItems.map((item) =>
-      item.product_id === product.id
-        ? {
-            ...item,
-            quantity: item.quantity + quantity,
-            subtotal:
-              (item.quantity + quantity) *
-              item.unit_price,
-          }
-        : item
-    )
-  );
-} else {
-  setSaleItems([...saleItems, newItem]);
-}
+  async function refreshCommercialData() {
+    if (!storeId) return;
+    await Promise.all([loadSales(), loadPayments(), loadSaleItems(), loadChanges(), loadChangeItems()]);
+  }
+
+  async function loadProducts() {
+    const cached = await getCachedProducts();
+    if (cached.length > 0) setProducts(cached);
+    if (!navigator.onLine) return;
+
+    const { data, error } = await supabase.from('products').select('*').order('name');
+    if (error || !data) return;
+    await cacheProducts(data);
+    setProducts(data);
+  }
+
+  async function loadStore() {
+    if (!storeId) return;
+
+    const cached = await getCachedStore(String(storeId));
+    if (cached) setStore(cached);
+    if (!navigator.onLine) return;
+
+    const { data } = await supabase.from('stores').select('id,code,name').eq('id', storeId).single();
+    if (data) setStore((current) => ({ ...(current ?? {}), ...data }));
+  }
+
+  async function loadSales() {
+    if (!storeId) return;
+    const cached = await getCachedSales(storeId);
+    setSales(cached);
+    if (!navigator.onLine) return;
+
+    const { data } = await supabase.from('sales').select('*').eq('store_id', storeId);
+    if (data) setSales(mergeById(data, cached));
+  }
+
+  async function loadPayments() {
+    if (!storeId) return;
+    const cached = await getCachedPayments(storeId);
+    setPayments(cached);
+    if (!navigator.onLine) return;
+
+    const { data } = await supabase.from('payments').select('*').eq('store_id', storeId).order('created_at', { ascending: false });
+    if (data) setPayments(mergeById(data, cached));
+  }
+
+  async function loadSaleItems() {
+    const cached = await getCachedSaleItems();
+    setSaleItemsData(cached);
+    if (!navigator.onLine) return;
+
+    const { data } = await supabase.from('sale_items').select('*');
+    if (data) setSaleItemsData(mergeById(data, cached));
+  }
+
+  async function loadChanges() {
+    if (!storeId) return;
+    const cached = await getCachedChanges(storeId);
+    setChanges(cached);
+    if (!navigator.onLine) return;
+
+    const { data } = await supabase.from('change_headers').select('*').eq('store_id', storeId).order('created_at', { ascending: false });
+    if (data) setChanges(mergeById(data, cached));
+  }
+
+  async function loadChangeItems() {
+    const cached = await getCachedChangeItems();
+    setChangeItems(cached);
+    if (!navigator.onLine) return;
+
+    const { data } = await supabase.from('change_items').select('*');
+    if (data) setChangeItems(mergeById(data, cached));
+  }
+
+  function addSaleItem() {
+    const product = saleProducts.find((item) => item.id === selectedProductId);
+    if (!product) {
+      alert('Selecciona un producto.');
+      return;
+    }
+
+    if (quantity <= 0) {
+      alert('La cantidad debe ser mayor que cero.');
+      return;
+    }
+
+    const unitPrice = Number(product.sale_price ?? product.price ?? 0);
+    const existingItem = saleItems.find((item) => item.product_id === product.id);
+    if (existingItem) {
+      setSaleItems(
+        saleItems.map((item) =>
+          item.product_id === product.id
+            ? { ...item, quantity: item.quantity + quantity, subtotal: (item.quantity + quantity) * item.unit_price }
+            : item,
+        ),
+      );
+    } else {
+      setSaleItems([
+        ...saleItems,
+        {
+          product_id: product.id,
+          product_name: product.name,
+          quantity,
+          unit_price: unitPrice,
+          subtotal: quantity * unitPrice,
+        },
+      ]);
+    }
 
     setSelectedProductId('');
     setQuantity(1);
-  }}
->
-  ➕ Agregar producto
-</button>
-<div style={{ marginTop: '20px' }}>
-  <h4>🛒 Productos de la venta</h4>
-
-  {saleItems.map((item, index) => (
-    <div
-      key={index}
-      style={{
-        border: '1px solid #ddd',
-        padding: '10px',
-        marginBottom: '8px',
-        borderRadius: '8px',
-      }}
-    >
-      <strong>{item.product_name}</strong>
-
-<br />
-
-Cantidad: {item.quantity}
-<br />
-
-<button
-  onClick={() => {
-    setReturnedItems(
-      returnedItems.filter(
-        (_, i) => i !== index
-      )
-    );
-  }}
->
-  🗑 Eliminar
-</button>
-<br />
-
-<button
-  onClick={() => {
-    setSaleItems(
-      saleItems.map((saleItem, i) =>
-        i === index
-          ? {
-              ...saleItem,
-              quantity: Math.max(
-                1,
-                saleItem.quantity - 1
-              ),
-              subtotal:
-                Math.max(
-                  1,
-                  saleItem.quantity - 1
-                ) * saleItem.unit_price,
-            }
-          : saleItem
-      )
-    );
-  }}
->
-  ➖
-</button>
-
-<span style={{ margin: '0 10px' }}>
-  {item.quantity}
-</span>
-
-<button
-  onClick={() => {
-    setSaleItems(
-      saleItems.map((saleItem, i) =>
-        i === index
-          ? {
-              ...saleItem,
-              quantity: saleItem.quantity + 1,
-              subtotal:
-                (saleItem.quantity + 1) *
-                saleItem.unit_price,
-            }
-          : saleItem
-      )
-    );
-  }}
->
-  ➕
-</button>
-
-<br />
-
-Precio: ${item.unit_price}
-
-<br />
-
-Subtotal: ${item.subtotal}
-<br />
-
-<button
-  onClick={() => {
-    setSaleItems(
-      saleItems.filter(
-        (_, i) => i !== index
-      )
-    );
-  }}
->
-  🗑 Eliminar
-</button>
-    </div>
-  ))}
-  <hr />
-
-<p>
-  <p>
-  Subtotal: $
-
-  {saleItems.reduce(
-    (sum, item) => sum + item.subtotal,
-    0
-  )}
-</p>
-
-<p>
-  Descuento: $0
-</p>
-
-<p
-  style={{
-    fontSize: '20px',
-    fontWeight: 'bold',
-  }}
->
-  TOTAL: $
-
-  {saleItems.reduce(
-    (sum, item) => sum + item.subtotal,
-    0
-  )}
-</p>
-</p>
-</div>
-
-
-<button
-  onClick={async () => {
-   const saleSubtotal = saleItems.reduce(
-  (sum, item) => sum + item.subtotal,
-  0
-);
-
-if (saleItems.length === 0 || saleSubtotal <= 0) {
-  alert('Debes agregar al menos un producto antes de guardar la venta.');
-  return;
-}
-
-const saleData = {
-  visit_id: visitId,
-  store_id: storeId,
-  seller_id: user?.id,
-
-  subtotal: saleSubtotal,
-  discount_total: 0,
-  total: saleSubtotal,
-};
-
-  if (!visitId || !user?.id) {
-    alert('No hay visita activa');
-    return;
   }
 
-  const localSale = await saveLocalSale(saleData);
-  const saleId = String(localSale.id);
-  const localItems: Array<Awaited<ReturnType<typeof saveLocalSaleItem>>> = [];
+  async function saveSale() {
+    if (!visitId || !storeId || !user?.id) {
+      alert('No hay visita activa.');
+      return;
+    }
 
-  for (const item of saleItems) {
-    const localItem = await saveLocalSaleItem({
-      sale_id: saleId,
-      product_id: item.product_id,
-      quantity: item.quantity,
-      unit_price: item.unit_price,
-      discount_amount: 0,
-      subtotal: item.subtotal,
+    if (saleItems.length === 0 || saleDraftTotal <= 0) {
+      alert('Debes agregar al menos un producto antes de guardar la venta.');
+      return;
+    }
+
+    const localSale = await saveLocalSale({
+      visit_id: visitId,
+      store_id: storeId,
+      seller_id: user.id,
+      subtotal: saleDraftTotal,
+      discount_total: 0,
+      total: saleDraftTotal,
     });
-    localItems.push(localItem);
-    await adjustLocalInventory(item.product_id, user.id, -Number(item.quantity), {
-      storeId,
-      visitId,
-      reason: 'sale',
-    });
-  }
+    const saleId = String(localSale.id);
+    const localItems: any[] = [];
 
-setSales((current) => mergeById(current, [localSale]));
-setSaleItemsData((current) => mergeById(current, localItems));
-
-setSaleItems([]);
-setSelectedProductId('');
-setQuantity(1);
-void processSyncQueue();
-alert('Venta completa guardada');
-  }}
-  style={{
-    marginTop: '16px',
-    background: hasValidSaleDraft ? '#10b981' : '#94a3b8',
-    color: '#fff',
-    border: 'none',
-    padding: '12px 18px',
-    borderRadius: '8px',
-    cursor: hasValidSaleDraft ? 'pointer' : 'not-allowed',
-    width: '100%',
-  }}
-  disabled={!hasValidSaleDraft}
->
-  <div style={{ marginTop: '10px' }}>
-    Producto: {selectedProductId}
-    <br />
-    Cantidad: {quantity}
-  </div>
-
- Guardar venta
-</button>
-  </div>
-)}
- {showPaymentForm && (
-  <div
-    style={{
-      marginTop: '24px',
-      padding: '20px',
-      border: '1px solid #ddd',
-      borderRadius: '12px',
-      background: '#fafafa',
-    }}
-  >
-    <h3>💰 Registrar cobro</h3>
-
-    <input
-  type="number"
-  placeholder="Monto recibido"
-  value={paymentAmount}
-  onChange={(e) =>
-    setPaymentAmount(
-      e.target.value
-    )
-  }
-  style={{
-    width: '100%',
-    padding: '10px',
-    marginTop: '10px',
-  }}
-/>
-<p>
-  Monto capturado: $
-  {paymentAmount || 0}
-</p>
-{pendingBalance > 0 ? (
-  <button
-    onClick={() => {
-      if (!hasValidCurrentVisitSale) {
-        alert('Debes agregar al menos un producto antes de registrar un pago.');
-        return;
-      }
-
-      setPaymentAmount(
-        pendingBalance.toString()
+    for (const item of saleItems) {
+      localItems.push(
+        await saveLocalSaleItem({
+          sale_id: saleId,
+          product_id: item.product_id,
+          quantity: item.quantity,
+          unit_price: item.unit_price,
+          discount_amount: 0,
+          subtotal: item.subtotal,
+        }),
       );
-    }}
-    disabled={!hasValidCurrentVisitSale}
-    style={{
-      marginTop: '10px',
-      width: '100%',
-      padding: '10px',
-      cursor: hasValidCurrentVisitSale ? 'pointer' : 'not-allowed',
-      opacity: hasValidCurrentVisitSale ? 1 : 0.6,
-    }}
-  >
-    💰 Liquidar cuenta
-  </button>
-) : (
-  <div
-    style={{
-      marginTop: '10px',
-      textAlign: 'center',
-      padding: '10px',
-    }}
-  >
-    🟢 Cuenta liquidada
-  </div>
-)}
+    }
 
-<input
-  placeholder="Referencia (opcional)"
-  value={paymentReference}
-  onChange={(e) =>
-    setPaymentReference(
-      e.target.value
-    )
+    const saleWithInventory = await applySaleToInventoryIfNeeded(saleId, user.email ?? user.id);
+    setSales((current) => mergeById(current, [saleWithInventory.sale]));
+    setSaleItemsData((current) => mergeById(current, localItems));
+    setSaleItems([]);
+    void processSyncQueue();
+    advanceStep('change');
   }
-  style={{
-    width: '100%',
-    padding: '10px',
-    marginTop: '10px',
-  }}
-/><button
-  onClick={async () => {
-    const amount = Number(paymentAmount);
 
-if (!hasValidCurrentVisitSale) {
-  alert(
-    'Debes agregar al menos un producto antes de registrar un pago.'
-  );
-  return;
-}
+  function addChangeItem(direction: 'received' | 'delivered') {
+    const product = products.find((item) => item.id === movementProductId);
+    if (!product) {
+      alert('Selecciona un producto.');
+      return;
+    }
 
-if (amount <= 0) {
-  alert(
-    'El monto del pago debe ser mayor que cero.'
-  );
-  return;
-}
+    if (movementQuantity <= 0) {
+      alert('La cantidad debe ser mayor que cero.');
+      return;
+    }
 
-if (amount > pendingBalance) {
-  alert(
-    'No puedes cobrar más de lo que debe la tienda'
-  );
-  return;
-}
+    const setter = direction === 'received' ? setReturnedItems : setDeliveredItems;
+    const currentItems = direction === 'received' ? returnedItems : deliveredItems;
+    const existingItem = currentItems.find((item) => item.product_id === product.id);
+    const nextItems = existingItem
+      ? currentItems.map((item) =>
+          item.product_id === product.id ? { ...item, quantity: item.quantity + movementQuantity } : item,
+        )
+      : [...currentItems, { product_id: product.id, product_name: product.name, quantity: movementQuantity }];
 
-    if (!visitId || !user?.id) {
-      alert('No hay visita activa');
+    setter(nextItems);
+    setMovementProductId('');
+    setMovementQuantity(1);
+  }
+
+  async function saveChange() {
+    if (!visitId || !storeId || !user?.id) {
+      alert('No hay visita activa.');
+      return;
+    }
+
+    if (!canSaveChange) {
+      alert('Debes capturar cantidades recibidas y entregadas iguales.');
+      return;
+    }
+
+    const localChange = await saveLocalChange({
+      store_id: storeId,
+      visit_id: visitId,
+      seller_id: user.id,
+      change_type: changeType,
+      created_at: new Date().toISOString(),
+    });
+    const changeId = String(localChange.id);
+    const localItems: any[] = [];
+
+    for (const item of returnedItems) {
+      localItems.push(await saveLocalChangeItem({ change_id: changeId, product_id: item.product_id, quantity: item.quantity, direction: 'received' }));
+    }
+    for (const item of deliveredItems) {
+      localItems.push(await saveLocalChangeItem({ change_id: changeId, product_id: item.product_id, quantity: item.quantity, direction: 'delivered' }));
+    }
+
+    const changeWithInventory = await applyChangeToInventoryIfNeeded(changeId, user.email ?? user.id);
+    setChanges((current) => mergeById(current, [changeWithInventory.change]));
+    setChangeItems((current) => mergeById(current, localItems));
+    setReturnedItems([]);
+    setDeliveredItems([]);
+    setChangeType('');
+    void processSyncQueue();
+    advanceStep('remission');
+  }
+
+  function skipChange() {
+    if (flowKey) localStorage.setItem(`${flowKey}:no-change`, '1');
+    advanceStep('remission');
+  }
+
+  function generateRemission() {
+    if (!hasSale) {
+      alert('Debes registrar la venta antes de generar la remision.');
+      return;
+    }
+
+    setRemissionGenerated(true);
+    if (flowKey) localStorage.setItem(`${flowKey}:remission`, '1');
+    advanceStep('payment');
+  }
+
+  async function savePayment() {
+    if (!visitId || !storeId || !user?.id) {
+      alert('No hay visita activa.');
+      return;
+    }
+
+    if (!canSavePayment) {
+      alert('El pago debe ser mayor que cero y no exceder el saldo de la visita.');
       return;
     }
 
@@ -1120,883 +502,364 @@ if (amount > pendingBalance) {
       paid_at: new Date().toISOString(),
     });
 
-  setPayments((current) => mergeById(current, [localPayment]));
-
-  setPaymentAmount('');
-  setPaymentReference('');
-
-  void processSyncQueue();
-  alert('Cobro guardado');
-  }}
-  disabled={!canRegisterPayment}
-  style={{
-    marginTop: '12px',
-    background: canRegisterPayment ? '#10b981' : '#94a3b8',
-    color: '#fff',
-    border: 'none',
-    padding: '12px',
-    borderRadius: '8px',
-    cursor: canRegisterPayment ? 'pointer' : 'not-allowed',
-    width: '100%',
-  }}
->
-  Guardar cobro
-</button>
-<h4>
-  💰 Historial de cobros
-</h4>
-
-{payments.map((payment, index) => (
-  <div
-    key={index}
-    style={{
-      border: '1px solid #ddd',
-      padding: '10px',
-      marginBottom: '8px',
-      borderRadius: '8px',
-      marginTop: '8px',
-    }}
-  >
-    <strong>
-      ${payment.amount}
-    </strong>
-
-    <br />
-
-    Ref:
-    {' '}
-    {payment.reference || '-'}
-  </div>
-))}
-  </div>
-  )}
-  {showMovementForm && (
-  <div
-    style={{
-      marginTop: '24px',
-      padding: '20px',
-      border: '1px solid #ddd',
-      borderRadius: '12px',
-      background: '#fafafa',
-    }}
-  >
-    <h3>
-  🔄 Cambio de Producto
-</h3>
-
-    <div style={{ marginTop: '12px' }}>
-  <label>
-    Tipo de cambio
-  </label>
-  
-  <select
-    value={changeType}
-    onChange={(e) =>
-      setChangeType(
-        e.target.value
-      )
-    }
-    style={{
-      width: '100%',
-      padding: '10px',
-      marginTop: '6px',
-    }}
-  >
-    <option value="">
-      Selecciona una opción
-    </option>
-
-    <option value="vencido">
-      Producto vencido
-    </option>
-
-    <option value="danado">
-      Producto dañado
-    </option>
-
-    <option value="rotacion">
-      Baja rotación / cambio de sabor
-    </option>
-  </select>
-</div>
-{changeType && (
-  <div
-    style={{
-      marginTop: '20px',
-      padding: '12px',
-      background: '#f8fafc',
-      borderRadius: '8px',
-    }}
-  >
-    <strong>
-      📥 Productos retirados de tienda
-    </strong>
-
-    <p>
-      Captura los productos que la tienda te entrega.
-    </p>
-  </div>
-)}
-{changeType && (
-
-    <div style={{ marginTop: '12px' }}>
-  <label>Producto</label>
-
-  <select
-    value={movementProductId}
-    onChange={(e) =>
-      setMovementProductId(
-        e.target.value
-      )
-    }
-    style={{
-      width: '100%',
-      padding: '10px',
-      marginTop: '6px',
-    }}
-  >
-    <option value="">
-      Selecciona un producto
-    </option>
-
-    {products.map((product) => (
-      <option
-        key={product.id}
-        value={product.id}
-      >
-        {product.name}
-      </option>
-    ))}
-  </select>
-</div>
-)}
-<div style={{ marginTop: '12px' }}>
-  <label>Cantidad</label>
-
-  <input
-    type="number"
-    value={movementQuantity}
-    onChange={(e) =>
-      setMovementQuantity(
-        Number(e.target.value)
-      )
-    }
-    style={{
-      width: '100%',
-      padding: '10px',
-      marginTop: '6px',
-    }}
-  />
-</div>
-
-<div style={{ marginTop: '12px' }}>
- 
-</div>
-<div style={{ marginTop: '12px' }}>
-  
-</div>
-<button
-  onClick={() => {
-    const product = products.find(
-      (p) => p.id === movementProductId
-    );
-
-    if (!product) {
-      alert(
-        'Selecciona un producto'
-      );
-      return;
-    }
-
-    const existingItem =
-  returnedItems.find(
-    (item) =>
-      item.product_id ===
-      product.id
-  );
-
-if (existingItem) {
-  setReturnedItems(
-    returnedItems.map(
-      (item) =>
-        item.product_id ===
-        product.id
-          ? {
-              ...item,
-              quantity:
-                item.quantity +
-                movementQuantity,
-            }
-          : item
-    )
-  );
-} else {
-  setReturnedItems([
-    ...returnedItems,
-    {
-      product_id:
-        product.id,
-      product_name:
-        product.name,
-      quantity:
-        movementQuantity,
-    },
-  ]);
-}
-
-    setMovementProductId('');
-    setMovementQuantity(1);
-  }}
-  style={{
-    marginTop: '12px',
-    width: '100%',
-  }}
->
-  ➕ Agregar producto retirado
-</button>
-<div style={{ marginTop: '20px' }}>
-  <h4>
-    📥 Productos retirados
-  </h4>
-
-  {returnedItems.map(
-  (item, index) => (
-    <div
-      key={index}
-      style={{
-        border: '1px solid #ddd',
-        padding: '10px',
-        marginTop: '8px',
-        borderRadius: '8px',
-      }}
-    >
-      {item.product_name}
-
-      <br />
-
-      Cantidad:
-      {' '}
-      {item.quantity}
-      <br />
-{!showDeliveredSection && (
-<button
-  onClick={() => {
-    setReturnedItems(
-      returnedItems.map(
-        (returnedItem, i) =>
-          i === index
-            ? {
-                ...returnedItem,
-                quantity: Math.max(
-                  1,
-                  returnedItem.quantity - 1
-                ),
-              }
-            : returnedItem
-      )
-    );
-  }}
->
-  ➖
-</button>
-)}
-
-<span
-  style={{
-    margin: '0 10px',
-  }}
->
-  {item.quantity}
-</span>
-{!showDeliveredSection && (
-<button
-  onClick={() => {
-    setReturnedItems(
-      returnedItems.map(
-        (returnedItem, i) =>
-          i === index
-            ? {
-                ...returnedItem,
-                quantity:
-                  returnedItem.quantity + 1,
-              }
-            : returnedItem
-      )
-    );
-  }}
->
-  ➕
-</button>
-)}
-      <br />
-{!showDeliveredSection && (
-      <button
-        onClick={() => {
-          setReturnedItems(
-            returnedItems.filter(
-              (_, i) => i !== index
-            )
-          );
-        }}
-      >
-        🗑 Eliminar
-      </button>
-      )}
-    </div>
-  )
-)}
- 
-
-  <p
-    style={{
-      marginTop: '10px',
-      fontWeight: 'bold',
-    }}
-  >
-    Total retirado:
-    {' '}
-    {returnedItems.reduce(
-      (sum, item) =>
-        sum + item.quantity,
-      0
-    )}
-    {' '}
-    piezas
-  </p>
-</div>
-<button
-  onClick={() => {
-  if (
-    returnedItems.length === 0
-  ) {
-    alert(
-      'Agrega al menos un producto retirado'
-    );
-    return;
+    setPayments((current) => mergeById(current, [localPayment]));
+    setPaymentAmount('');
+    setPaymentReference('');
+    void processSyncQueue();
+    advanceStep('receipt');
   }
 
-  setShowDeliveredSection(
-    true
-  );
-}}
-  style={{
-    marginTop: '12px',
-    width: '100%',
-    padding: '10px',
-  }}
->
-  ➡ Continuar
-</button>
- {showDeliveredSection && (
-  <div
-    style={{
-      marginTop: '20px',
-      padding: '12px',
-      background: '#f0fdf4',
-      borderRadius: '8px',
-    }}
-  >
-    <h4>
-      📤 Productos entregados a tienda
-    </h4>
-
-    <p>
-      Debes entregar exactamente{' '}
-      {
-        returnedItems.reduce(
-          (sum, item) =>
-            sum +
-            item.quantity,
-          0
-        )
-      }{' '}
-      piezas.
-    </p>
-  </div>
-)}
-{showDeliveredSection && (
-<>
-<div style={{ marginTop: '12px' }}>
-  <label>
-    Producto
-  </label>
-
-  <select
-    value={movementProductId}
-    onChange={(e) =>
-      setMovementProductId(
-        e.target.value
-      )
-    }
-    style={{
-      width: '100%',
-      padding: '10px',
-      marginTop: '6px',
-    }}
-  >
-    <option value="">
-      Selecciona un producto
-    </option>
-
-    {products.map((product) => (
-      <option
-        key={product.id}
-        value={product.id}
-      >
-        {product.name}
-      </option>
-    ))}
-  </select>
-</div>
-
-<div style={{ marginTop: '12px' }}>
-  <label>
-    Cantidad
-  </label>
-
-  <input
-    type="number"
-    value={movementQuantity}
-    onChange={(e) =>
-      setMovementQuantity(
-        Number(e.target.value)
-      )
-    }
-    style={{
-      width: '100%',
-      padding: '10px',
-      marginTop: '6px',
-    }}
-  />
-</div>
-<button
-  onClick={() => {
-    const product = products.find(
-      (p) => p.id === movementProductId
-    );
-
-    if (!product) {
-      alert(
-        'Selecciona un producto'
-      );
+  function generateReceipt() {
+    if (currentVisitBalance > 0) {
+      alert('Registra el pago antes de generar el recibo.');
       return;
     }
 
-   const existingItem =
-  deliveredItems.find(
-    (item) =>
-      item.product_id ===
-      product.id
-  );
+    setReceiptGenerated(true);
+    if (flowKey) localStorage.setItem(`${flowKey}:receipt`, '1');
+    advanceStep('finish');
+  }
 
-if (existingItem) {
-  setDeliveredItems(
-    deliveredItems.map(
-      (item) =>
-        item.product_id ===
-        product.id
-          ? {
-              ...item,
-              quantity:
-                item.quantity +
-                movementQuantity,
-            }
-          : item
-    )
-  );
-} else {
-  setDeliveredItems([
-    ...deliveredItems,
-    {
-      product_id:
-        product.id,
-      product_name:
-        product.name,
-      quantity:
-        movementQuantity,
-    },
-  ]);
-}
-    setMovementProductId('');
-    setMovementQuantity(1);
-  }}
-  style={{
-    marginTop: '12px',
-    width: '100%',
-  }}
->
-  ➕ Agregar producto entregado
-</button>
-<div style={{ marginTop: '20px' }}>
-  <h4>
-    📤 Productos entregados
-  </h4>
-
-  {deliveredItems.map(
-    (item, index) => (
-      <div
-        key={index}
-        style={{
-          border:
-            '1px solid #ddd',
-          padding: '10px',
-          marginTop: '8px',
-          borderRadius: '8px',
-        }}
-      >
-        {item.product_name}
-
-        <br />
-
-        Cantidad:
-        {' '}
-        {item.quantity}
-        <br />
-
-<button
-  onClick={() => {
-    setDeliveredItems(
-      deliveredItems.map(
-        (deliveredItem, i) =>
-          i === index
-            ? {
-                ...deliveredItem,
-                quantity: Math.max(
-                  1,
-                  deliveredItem.quantity - 1
-                ),
-              }
-            : deliveredItem
-      )
-    );
-  }}
->
-  ➖
-</button>
-
-<span
-  style={{
-    margin: '0 10px',
-  }}
->
-  {item.quantity}
-</span>
-
-<button
-  onClick={() => {
-    setDeliveredItems(
-      deliveredItems.map(
-        (deliveredItem, i) =>
-          i === index
-            ? {
-                ...deliveredItem,
-                quantity:
-                  deliveredItem.quantity + 1,
-              }
-            : deliveredItem
-      )
-    );
-  }}
->
-  ➕
-</button>
-        <br />
-
-<button
-  onClick={() => {
-    setDeliveredItems(
-      deliveredItems.filter(
-        (_, i) => i !== index
-      )
-    );
-  }}
->
-  🗑 Eliminar
-</button>
-      </div>
-    )
-  )}
-
-  <p
-    style={{
-      marginTop: '10px',
-      fontWeight: 'bold',
-    }}
-  >
-    Total entregado:
-    {' '}
-    {deliveredItems.reduce(
-      (sum, item) =>
-        sum + item.quantity,
-      0
-    )}
-    {' '}
-    piezas
-  </p>
-  <p
-  style={{
-    fontWeight: 'bold',
-    color:
-      deliveredItems.reduce(
-        (sum, item) =>
-          sum + item.quantity,
-        0
-      ) ===
-      returnedItems.reduce(
-        (sum, item) =>
-          sum + item.quantity,
-        0
-      )
-        ? 'green'
-        : 'red',
-  }}
->
-  Estado:
-
-  {' '}
-
-  {deliveredItems.reduce(
-    (sum, item) =>
-      sum + item.quantity,
-    0
-  ) ===
-  returnedItems.reduce(
-    (sum, item) =>
-      sum + item.quantity,
-    0
-  )
-    ? '✅ Cantidades cuadradas'
-    : '❌ Cantidades no cuadran'}
-</p>
-</div>
-</>
-)}
-<button
-disabled={!canRegisterChange}
-  onClick={async () => {
-    if (!visitId || !user?.id) {
-      alert('No hay visita activa');
+  async function finalizeVisit() {
+    if (!visitId || !storeId || !user?.id) {
+      alert('No hay visita activa.');
       return;
     }
 
-    if (!canRegisterChange) {
-      alert('Debes capturar productos entregados y recibidos antes de guardar un cambio.');
+    if (step !== 'finish' || !hasSale || !hasChangeStepDone || !remissionGenerated || !receiptGenerated) {
+      alert('Completa los pasos obligatorios antes de finalizar la visita.');
       return;
     }
 
-    const localChange = await saveLocalChange({
+    await saveLocalVisit({
+      id: visitId,
       store_id: storeId,
-      visit_id: visitId,
       seller_id: user.id,
-      change_type: changeType,
-      created_at: new Date().toISOString(),
+      route_id: routeId || null,
+      status: 'cerrada',
+      departure_at: new Date().toISOString(),
     });
 
-const changeId = String(localChange.id);
-const localChangeItems: Array<Awaited<ReturnType<typeof saveLocalChangeItem>>> = [];
-for (const item of returnedItems) {
-  const localItem = await saveLocalChangeItem({
-      change_id: changeId,
-      product_id: item.product_id,
-      quantity: item.quantity,
-      direction: 'received',
+    await showCompletion();
+    void processSyncQueue();
+  }
+
+  async function showCompletion() {
+    if (!routeId || !user?.id) {
+      setCompletion({ nextStop: null, remainingStores: 0, routeCompleted: true });
+      return;
+    }
+
+    const [routeStops, routeVisits] = await Promise.all([getCachedRouteStops(routeId), getCachedVisits(routeId, user.id)]);
+    const progress = calculateRouteProgress(routeStops as unknown as RouteStoreStop[], routeVisits as never);
+    await saveCachedRouteProgress(routeId, user.id, progress.nextStop?.store_id ?? null);
+    setCompletion({
+      nextStop: progress.nextStop,
+      remainingStores: progress.pendingStores,
+      routeCompleted: !progress.nextStop,
     });
-  localChangeItems.push(localItem);
-  await adjustLocalInventory(item.product_id, user.id, Number(item.quantity), {
-    storeId,
-    visitId,
-    reason: 'change_received',
-  });
-}
-for (const item of deliveredItems) {
-  const localItem = await saveLocalChangeItem({
-      change_id: changeId,
-      product_id: item.product_id,
-      quantity: item.quantity,
-      direction: 'delivered',
-    });
-  localChangeItems.push(localItem);
-  await adjustLocalInventory(item.product_id, user.id, -Number(item.quantity), {
-    storeId,
-    visitId,
-    reason: 'change_delivered',
-  });
-}
-setReturnedItems([]);
-setDeliveredItems([]);
+  }
 
-setMovementProductId('');
-setMovementQuantity(1);
+  async function finishJourney() {
+    if (!routeId || !user?.id) return;
 
-setShowDeliveredSection(false);
+    const activeExecution = await getActiveSellerRouteExecutionOfflineFirst(user.id).catch(() => null);
+    if (activeExecution?.status === 'active') {
+      await completeRouteExecutionOffline(activeExecution.id);
+    }
 
-setChanges((current) => mergeById(current, [localChange]));
-setChangeItems((current) => mergeById(current, localChangeItems));
-void processSyncQueue();
+    const routeStops = (await getCachedRouteStops(routeId)) as unknown as RouteStoreStop[];
+    setJourneySummary(await buildJourneySummary(routeStops));
+    void processSyncQueue();
+  }
 
-alert('Cambio guardado');
-  }}
-  style={{
-    marginTop: '16px',
-    background: '#f59e0b',
-    color: '#fff',
-    border: 'none',
-    padding: '12px',
-    borderRadius: '8px',
-    cursor: 'pointer',
-    width: '100%',
-    opacity:
-  deliveredItems.reduce(
-    (sum, item) =>
-      sum + item.quantity,
-    0
-  ) !==
-  returnedItems.reduce(
-    (sum, item) =>
-      sum + item.quantity,
-    0
-  )
-    ? 0.5
-    : 1,
-  }}
->
-  💾 Guardar movimiento
-  
-</button>
-<hr style={{ marginTop: '20px' }} />
+  async function buildJourneySummary(routeStops: RouteStoreStop[]): Promise<JourneySummary> {
+    const storeIds = routeStops.map((stop) => stop.store_id);
+    const [routeVisits, storeSales, storePayments, storeChanges, allSaleItems, allChangeItems] = await Promise.all([
+      user?.id && routeId ? getCachedVisits(routeId, user.id) : Promise.resolve([]),
+      Promise.all(storeIds.map((id) => getCachedSales(id))),
+      Promise.all(storeIds.map((id) => getCachedPayments(id))),
+      Promise.all(storeIds.map((id) => getCachedChanges(id))),
+      getCachedSaleItems(),
+      getCachedChangeItems(),
+    ]);
+    const flatSales = storeSales.flat();
+    const flatPayments = storePayments.flat();
+    const flatChanges = storeChanges.flat();
+    const saleIds = new Set(flatSales.map((sale) => sale.id));
+    const changeIds = new Set(flatChanges.map((change) => change.id));
+    const firstArrival = routeVisits
+      .map((visit) => (visit.arrival_at ? new Date(String(visit.arrival_at)).getTime() : 0))
+      .filter(Boolean)
+      .sort((left, right) => left - right)[0];
 
+    return {
+      visitedStores: routeVisits.filter((visit) => visit.status === 'cerrada' || visit.status === 'completada').length,
+      salesCount: flatSales.length,
+      soldProducts: allSaleItems.filter((item) => saleIds.has(item.sale_id)).reduce((sum, item) => sum + Number(item.quantity || 0), 0),
+      changedProducts: allChangeItems
+        .filter((item) => changeIds.has(item.change_id) && item.direction === 'received')
+        .reduce((sum, item) => sum + Number(item.quantity || 0), 0),
+      collected: flatPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
+      elapsedMinutes: firstArrival ? Math.max(Math.round((Date.now() - firstArrival) / 60000), 0) : 0,
+    };
+  }
 
-<h4>
-  🔄 Historial de movimientos
-</h4>
+  function goToNextStore() {
+    if (!completion?.nextStop || !routeId) return;
+    navigate(`/visit/${completion.nextStop.store_id}?routeId=${routeId}&activation=MANUAL&guided=1`);
+  }
 
-{changes.map((change) => (
-  <div
-    key={change.id}
-    style={{
-      border: '1px solid #ddd',
-      padding: '12px',
-      borderRadius: '8px',
-      marginTop: '10px',
-    }}
-  >
-    <strong>
-      Tipo:
-    </strong>{' '}
-    {change.change_type}
+  const storeName = String(store?.name ?? 'Tienda sin nombre');
 
-    <br />
-
-    <strong>
-      Fecha:
-    </strong>{' '}
-    {new Date(
-      change.created_at
-    ).toLocaleString()}
-    <hr />
-
-<div style={{ marginTop: '10px' }}>
-  <strong>
-    📥 Recibidos
-  </strong>
-
-  {changeItems
-    .filter(
-      (item) =>
-        item.change_id ===
-          change.id &&
-        item.direction ===
-          'received'
-    )
-    .map((item, index) => {
-      const product =
-        products.find(
-          (p) =>
-            p.id ===
-            item.product_id
-        );
-
-      return (
-        <div key={index}>
-          • {product?.name} - {item.quantity}
-        </div>
-      );
-    })}
-</div>
-
-<div style={{ marginTop: '10px' }}>
-  <strong>
-    📤 Entregados
-  </strong>
-
-  {changeItems
-    .filter(
-      (item) =>
-        item.change_id ===
-          change.id &&
-        item.direction ===
-          'delivered'
-    )
-    .map((item, index) => {
-      const product =
-        products.find(
-          (p) =>
-            p.id ===
-            item.product_id
-        );
-
-      return (
-        <div key={index}>
-          • {product?.name} - {item.quantity}
-        </div>
-      );
-    })}
-</div>
-  </div>
-))}
-  </div>
-  )}
-<button
-  onClick={() => {
-    if (pendingBalance > 0) {
-  const confirmar =
-    window.confirm(
-      `La tienda aún debe $${pendingBalance.toFixed(2)}.
-¿Deseas finalizar la visita?`
+  if (loading) {
+    return (
+      <div style={pageStyle}>
+        <p>Cargando visita...</p>
+      </div>
     );
+  }
 
-  if (!confirmar) return;
+  if (journeySummary) {
+    return (
+      <div style={pageStyle}>
+        <section style={panelStyle}>
+          <p className="section-kicker">Resumen de jornada</p>
+          <h1>Jornada finalizada</h1>
+          <Summary label="Tiendas visitadas" value={journeySummary.visitedStores} />
+          <Summary label="Ventas realizadas" value={journeySummary.salesCount} />
+          <Summary label="Productos vendidos" value={journeySummary.soldProducts} />
+          <Summary label="Productos cambiados" value={journeySummary.changedProducts} />
+          <Summary label="Cobranza" value={`$${journeySummary.collected.toFixed(2)}`} />
+          <Summary label="Tiempo de jornada" value={`${journeySummary.elapsedMinutes} min`} />
+          <button type="button" style={{ ...primaryButtonStyle, marginTop: '16px' }} onClick={() => navigate('/liquidacion')}>
+            IR A LIQUIDACION
+          </button>
+        </section>
+      </div>
+    );
+  }
 
-  finalizeVisit();
-  return;
-}
+  if (completion) {
+    const nextLocation = getPrimaryLocation(completion.nextStop);
 
-const confirmar =
-  window.confirm(
-    '¿Finalizar visita?'
-  );
+    return (
+      <div style={pageStyle}>
+        <section style={panelStyle}>
+          <h1>{completion.routeCompleted ? 'RUTA COMPLETADA' : 'VISITA COMPLETADA'}</h1>
+          {completion.routeCompleted ? (
+            <>
+              <p>Has terminado todas las visitas programadas.</p>
+              <button type="button" onClick={() => void finishJourney()} style={primaryButtonStyle}>
+                FINALIZAR JORNADA
+              </button>
+            </>
+          ) : (
+            <>
+              <p>La visita fue registrada correctamente.</p>
+              <Summary label="Proxima tienda" value={completion.nextStop?.stores?.name ?? 'Tienda sin nombre'} />
+              <Summary label="Direccion" value={nextLocation?.address ?? 'Sin direccion registrada'} />
+              <Summary label="Distancia" value="No disponible" />
+              <Summary label="Tiendas restantes" value={completion.remainingStores} />
+              <button type="button" onClick={goToNextStore} style={{ ...primaryButtonStyle, marginTop: '16px' }}>
+                IR A LA SIGUIENTE TIENDA
+              </button>
+            </>
+          )}
+        </section>
+      </div>
+    );
+  }
 
-if (confirmar) {
-  finalizeVisit();
-}
+  return (
+    <div style={pageStyle}>
+      <section style={panelStyle}>
+        <p className="section-kicker">Visita en curso</p>
+        <h1>{storeName}</h1>
+        <Summary label="Direccion" value={currentLocation?.address ?? 'Sin direccion registrada'} />
+        <Summary label="Responsable" value={String(store?.responsible ?? store?.manager ?? 'No registrado')} />
+        <Summary label="Horario" value={String(store?.schedule ?? store?.business_hours ?? 'No registrado')} />
+        <Summary label="Observaciones" value={currentLocation?.reference ?? String(store?.notes ?? 'Sin observaciones')} />
+        <Summary label="Distancia" value="No disponible" />
+        <Summary label="Estado" value="En curso" />
+      </section>
 
-  }}
-  style={{
-    width: '100%',
-    marginTop: '20px',
-    padding: '14px',
-    background: '#16a34a',
-    color: 'white',
-    border: 'none',
-    borderRadius: '8px',
-  }}
->
-  🏁 Finalizar visita
-</button>
-  
+      <section style={panelStyle}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '6px' }}>
+          {guidedSteps.map((item, index) => (
+            <div
+              key={item.key}
+              title={item.label}
+              style={{
+                height: '8px',
+                borderRadius: '999px',
+                background: index <= activeStepIndex ? '#2563eb' : '#dbe4ef',
+              }}
+            />
+          ))}
         </div>
-      </div>
-      </div>
-    
+        <h2>{guidedSteps[activeStepIndex]?.label}</h2>
+        {renderCurrentStep()}
+      </section>
+    </div>
   );
-} 
+
+  function renderCurrentStep() {
+    if (step === 'sale') {
+      return (
+        <div style={{ display: 'grid', gap: '12px' }}>
+          <label>
+            Producto
+            <select value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)} style={inputStyle}>
+              <option value="">Selecciona un producto</option>
+              {saleProducts.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Cantidad
+            <input type="number" min="1" value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} style={inputStyle} />
+          </label>
+          <button type="button" onClick={addSaleItem} style={secondaryButtonStyle}>
+            AGREGAR PRODUCTO
+          </button>
+          {saleItems.map((item) => (
+            <Summary key={item.product_id} label={item.product_name} value={`${item.quantity} - $${Number(item.subtotal).toFixed(2)}`} />
+          ))}
+          <Summary label="Total" value={`$${saleDraftTotal.toFixed(2)}`} />
+          <button type="button" onClick={() => void saveSale()} disabled={saleItems.length === 0} style={primaryButtonStyle}>
+            GUARDAR VENTA
+          </button>
+        </div>
+      );
+    }
+
+    if (step === 'change') {
+      return (
+        <div style={{ display: 'grid', gap: '12px' }}>
+          <label>
+            Tipo de cambio
+            <select value={changeType} onChange={(event) => setChangeType(event.target.value)} style={inputStyle}>
+              <option value="">Selecciona una opcion</option>
+              <option value="vencido">Producto vencido</option>
+              <option value="danado">Producto danado</option>
+              <option value="rotacion">Baja rotacion</option>
+            </select>
+          </label>
+          <label>
+            Producto
+            <select value={movementProductId} onChange={(event) => setMovementProductId(event.target.value)} style={inputStyle}>
+              <option value="">Selecciona un producto</option>
+              {products.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Cantidad
+            <input
+              type="number"
+              min="1"
+              value={movementQuantity}
+              onChange={(event) => setMovementQuantity(Number(event.target.value))}
+              style={inputStyle}
+            />
+          </label>
+          <button type="button" onClick={() => addChangeItem('received')} style={secondaryButtonStyle}>
+            AGREGAR RETIRADO
+          </button>
+          <button type="button" onClick={() => addChangeItem('delivered')} style={secondaryButtonStyle}>
+            AGREGAR ENTREGADO
+          </button>
+          <Summary label="Retirado" value={returnedItemsTotal} />
+          <Summary label="Entregado" value={deliveredItemsTotal} />
+          <button type="button" onClick={() => void saveChange()} disabled={!canSaveChange} style={primaryButtonStyle}>
+            GUARDAR CAMBIO
+          </button>
+          <button type="button" onClick={skipChange} style={secondaryButtonStyle}>
+            NO HUBO CAMBIOS
+          </button>
+        </div>
+      );
+    }
+
+    if (step === 'remission') {
+      return (
+        <div>
+          <Summary label="Venta" value={`$${currentVisitTotal.toFixed(2)}`} />
+          <Summary label="Productos vendidos" value={currentVisitSaleItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)} />
+          <Summary label="Productos cambiados" value={currentVisitChangeItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)} />
+          <button type="button" onClick={generateRemission} style={{ ...primaryButtonStyle, marginTop: '16px' }}>
+            GENERAR REMISION
+          </button>
+        </div>
+      );
+    }
+
+    if (step === 'payment') {
+      return (
+        <div style={{ display: 'grid', gap: '12px' }}>
+          <Summary label="Saldo de la visita" value={`$${currentVisitBalance.toFixed(2)}`} />
+          {currentVisitBalance > 0 ? (
+            <>
+              <label>
+                Monto recibido
+                <input type="number" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} style={inputStyle} />
+              </label>
+              <label>
+                Referencia
+                <input value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} style={inputStyle} />
+              </label>
+              <button type="button" onClick={() => setPaymentAmount(currentVisitBalance.toString())} style={secondaryButtonStyle}>
+                LIQUIDAR CUENTA
+              </button>
+              <button type="button" onClick={() => void savePayment()} disabled={!canSavePayment} style={primaryButtonStyle}>
+                GUARDAR PAGO
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => advanceStep('receipt')} style={primaryButtonStyle}>
+              CONTINUAR
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    if (step === 'receipt') {
+      return (
+        <div>
+          <Summary label="Cobrado" value={`$${currentVisitCollected.toFixed(2)}`} />
+          <button type="button" onClick={generateReceipt} style={primaryButtonStyle}>
+            GENERAR RECIBO
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div>
+        <Summary label="Venta" value={`$${currentVisitTotal.toFixed(2)}`} />
+        <Summary label="Cobrado" value={`$${currentVisitCollected.toFixed(2)}`} />
+        <Summary label="Saldo" value={`$${currentVisitBalance.toFixed(2)}`} />
+        <button type="button" onClick={() => void finalizeVisit()} style={primaryButtonStyle}>
+          FINALIZAR VISITA
+        </button>
+      </div>
+    );
+  }
+}
+
+function Summary({ label, value }: { label: string; value: string | number }) {
+  return (
+    <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '8px 0', borderBottom: '1px solid #edf2f7' }}>
+      <span style={{ color: '#64748b' }}>{label}</span>
+      <strong style={{ textAlign: 'right' }}>{value}</strong>
+    </div>
+  );
+}

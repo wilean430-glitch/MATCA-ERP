@@ -44,7 +44,7 @@ export async function saveLocalVisit(payload: Record<string, unknown>) {
   const existing = await findExistingVisit(requestedId, payload);
   const localId = String(existing?.local_id ?? existing?.id ?? requestedId);
   const existingRemoteId = existing?.remote_id;
-  const remoteVisitId = isUuid(existingRemoteId) ? String(existingRemoteId) : isUuid(localId) ? localId : crypto.randomUUID();
+  const remoteVisitId = isUuid(existingRemoteId) ? String(existingRemoteId) : isUuid(localId) ? localId : createLocalId('visit_remote');
   const record = {
     ...(existing ?? {}),
     ...payload,

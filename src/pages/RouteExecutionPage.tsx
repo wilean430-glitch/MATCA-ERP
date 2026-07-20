@@ -21,6 +21,12 @@ import { useArrivalDetection } from '@/features/seller/route-execution/useArriva
 import {
   getCachedRouteAssignmentForRoute,
 } from '@/lib/offline/localRouteRepository';
+import { getLocalInventoryForSeller } from '@/lib/offline/localInventoryRepository';
+import {
+  getCachedRouteLoadItems,
+  getCachedRouteLoadsBySeller,
+  receiveRouteLoad,
+} from '@/lib/offline/localRouteLoadRepository';
 
 type VisitActivation = 'AUTOMATICA' | 'MANUAL';
 type RouteScreenState = 'NO_ROUTE' | 'ROUTE_ASSIGNED' | 'ROUTE_ACTIVE' | 'ROUTE_COMPLETED';
@@ -68,6 +74,10 @@ export function RouteExecutionPage() {
   const [gpsEnabled, setGpsEnabled] = useState(false);
   const [autoOpening, setAutoOpening] = useState(false);
   const [creatingDevRoute, setCreatingDevRoute] = useState(false);
+  const [pendingLoad, setPendingLoad] = useState<Record<string, unknown> | null>(null);
+  const [pendingLoadItems, setPendingLoadItems] = useState<Record<string, unknown>[]>([]);
+  const [loadReceived, setLoadReceived] = useState(false);
+  const [sellerInventory, setSellerInventory] = useState<Record<string, unknown>[]>([]);
 
   const progress = useMemo(() => calculateRouteProgress(stops, visits), [stops, visits]);
   const nextLocation = getPrimaryLocation(progress.nextStop);
@@ -87,6 +97,17 @@ export function RouteExecutionPage() {
     setRouteLoadMessage('');
 
     try {
+      const [sellerLoads, inventory] = await Promise.all([
+        getCachedRouteLoadsBySeller(user.id).catch(() => []),
+        getLocalInventoryForSeller(user.id).catch(() => []),
+      ]);
+      const currentPendingLoad =
+        sellerLoads.find((load) => !load.inventory_applied_at && !load.inventoryAppliedAt && load.status !== 'received') ?? null;
+
+      setPendingLoad(currentPendingLoad);
+      setPendingLoadItems(currentPendingLoad ? await getCachedRouteLoadItems(String(currentPendingLoad.id)) : []);
+      setSellerInventory(inventory);
+
       const activeExecution = await getActiveSellerRouteExecutionOfflineFirst(user.id);
 
       if (!activeExecution) {
@@ -179,6 +200,7 @@ export function RouteExecutionPage() {
       const query = new URLSearchParams({
         routeId: assignment.route_id,
         activation,
+        guided: '1',
       });
 
       navigate(`/visit/${stop.store_id}?${query.toString()}`);
@@ -208,12 +230,17 @@ export function RouteExecutionPage() {
 
   async function startRoute() {
     if (!assignment || !user) return;
+    if (execution?.status === 'active') {
+      if (progress.nextStop) openVisit(progress.nextStop, 'MANUAL');
+      return;
+    }
 
     try {
       const startedExecution = await startRouteExecution(assignment, user.id, progress.nextStop?.store_id ?? null);
       setExecution(startedExecution);
       setGpsEnabled(true);
       setRouteState('ROUTE_ACTIVE');
+      if (progress.nextStop) openVisit(progress.nextStop, 'MANUAL');
     } catch (error) {
       const message =
         error instanceof Error
@@ -222,6 +249,22 @@ export function RouteExecutionPage() {
             ? String((error as { message: unknown }).message)
             : 'No fue posible iniciar la ruta';
 
+      alert(message);
+    }
+  }
+
+  async function receivePendingLoad() {
+    if (!pendingLoad || !user) return;
+
+    try {
+      await receiveRouteLoad(String(pendingLoad.id), user.email ?? user.id);
+      setPendingLoad(null);
+      setPendingLoadItems([]);
+      setLoadReceived(true);
+      setSellerInventory(await getLocalInventoryForSeller(user.id).catch(() => []));
+      void loadRoute();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'No fue posible recibir la carga';
       alert(message);
     }
   }
@@ -279,7 +322,47 @@ export function RouteExecutionPage() {
         </>
       )}
 
-      {routeState !== 'NO_ROUTE' && assignment && (
+      {pendingLoad && (
+        <section style={panelStyle}>
+          <p className="section-kicker">Carga pendiente</p>
+          <h2>Carga pendiente</h2>
+          <p>
+            <strong>Supervisor:</strong> {String(pendingLoad.created_by ?? pendingLoad.loaded_by ?? pendingLoad.actor ?? 'No registrado')}
+          </p>
+          <p>
+            <strong>Folio:</strong> {String(pendingLoad.load_number ?? pendingLoad.id)}
+          </p>
+          <div style={{ marginTop: '14px' }}>
+            <strong>Productos:</strong>
+            {pendingLoadItems.length === 0 ? (
+              <p>Sin productos cargados localmente.</p>
+            ) : (
+              <div style={{ display: 'grid', gap: '8px', marginTop: '10px' }}>
+                {pendingLoadItems.map((item) => (
+                  <div key={String(item.id)} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
+                    <span>{String(item.product_name ?? item.product_id ?? 'Producto')}</span>
+                    <strong>{Number(item.quantity ?? item.loaded_quantity ?? item.planned_quantity ?? 0)}</strong>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+          <button type="button" onClick={() => void receivePendingLoad()} style={{ ...primaryButtonStyle, marginTop: '18px' }}>
+            RECIBIR CARGA
+          </button>
+        </section>
+      )}
+
+      {!pendingLoad && loadReceived && (
+        <section style={{ ...panelStyle, borderColor: '#16a34a', background: '#f0fdf4' }}>
+          <h3>Carga recibida correctamente.</h3>
+          <button type="button" onClick={() => void startRoute()} style={primaryButtonStyle}>
+            INICIAR JORNADA
+          </button>
+        </section>
+      )}
+
+      {routeState !== 'NO_ROUTE' && assignment && !pendingLoad && (
         <>
           <p className="section-kicker">{getRouteStateLabel(routeState)}</p>
           <h2>
@@ -288,7 +371,7 @@ export function RouteExecutionPage() {
         </>
       )}
 
-      {routeState !== 'NO_ROUTE' && assignment && (
+      {routeState !== 'NO_ROUTE' && assignment && !pendingLoad && (
       <section style={panelStyle}>
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: '12px' }}>
           <Metric label="Tiendas" value={progress.totalStores} />
@@ -319,12 +402,16 @@ export function RouteExecutionPage() {
       </section>
       )}
 
-      {routeState === 'ROUTE_ASSIGNED' && (
+      {routeState === 'ROUTE_ASSIGNED' && assignment && !pendingLoad && !loadReceived && (
         <section style={panelStyle}>
-          <h3>Ruta lista para iniciar</h3>
-          <p>Esta ruta ya esta asignada. Presiona iniciar cuando comiences tu trabajo en campo.</p>
+          <h3>INICIAR JORNADA</h3>
+          <p>Fecha: {new Date().toLocaleDateString()}</p>
+          <p>Hora: {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
+          <p>Ruta: {assignment.routes?.code} - {assignment.routes?.name}</p>
+          <p>Tiendas: {progress.totalStores}</p>
+          <p>Inventario disponible: {sellerInventory.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0)} piezas</p>
           <button type="button" onClick={() => void startRoute()} style={primaryButtonStyle}>
-            INICIAR RUTA
+            COMENZAR
           </button>
         </section>
       )}
@@ -336,9 +423,9 @@ export function RouteExecutionPage() {
         </section>
       )}
 
-      {routeState === 'ROUTE_ACTIVE' && isRouteActive && (
+      {routeState === 'ROUTE_ACTIVE' && isRouteActive && !pendingLoad && (
         <section style={panelStyle}>
-          <h3>Tienda actual</h3>
+          <h3>Siguiente tienda</h3>
 
           {!progress.nextStop && <p>Ruta finalizada.</p>}
 
@@ -360,7 +447,7 @@ export function RouteExecutionPage() {
                 )}
 
                 <button type="button" onClick={() => openVisit(progress.nextStop!, 'MANUAL')} style={primaryButtonStyle}>
-                  Activar visita manualmente
+                  ABRIR VISITA
                 </button>
               </div>
 

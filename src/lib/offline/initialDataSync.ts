@@ -9,6 +9,9 @@ type InitialDataSyncResult = {
   stores: number;
   routeAssignments: number;
   routeStops: number;
+  routeLoads: number;
+  routeLoadItems: number;
+  sellerInventory: number;
   routeClosures: number;
   routeClosureItems: number;
 };
@@ -30,7 +33,7 @@ async function cacheStores(stores: Record<string, unknown>[]) {
   );
 }
 
-async function cacheSyncedRemoteRows(tableName: 'routeClosures' | 'routeClosureItems', rows: Record<string, unknown>[]) {
+async function cacheSyncedRemoteRows(tableName: 'routeLoads' | 'routeLoadItems' | 'routeClosures' | 'routeClosureItems', rows: Record<string, unknown>[]) {
   const table = offlineDb.table(tableName);
   const now = nowIso();
 
@@ -60,12 +63,15 @@ async function cacheSyncedRemoteRows(tableName: 'routeClosures' | 'routeClosureI
 export async function syncInitialOfflineData(_userId: string): Promise<InitialDataSyncResult> {
   if (!navigator.onLine) {
     return {
-      products: 0,
-      stores: 0,
-      routeAssignments: 0,
-      routeStops: 0,
-      routeClosures: 0,
-      routeClosureItems: 0,
+        products: 0,
+        stores: 0,
+        routeAssignments: 0,
+        routeStops: 0,
+        routeLoads: 0,
+        routeLoadItems: 0,
+        sellerInventory: 0,
+        routeClosures: 0,
+        routeClosureItems: 0,
     };
   }
 
@@ -103,7 +109,23 @@ export async function syncInitialOfflineData(_userId: string): Promise<InitialDa
   const visibleAssignments = (routeAssignments ?? []) as Record<string, unknown>[];
 
   const routeIds = [...new Set(visibleAssignments.map((assignment) => assignment.route_id).filter(Boolean).map(String))];
-  const sellerLoadsByRouteAndSeller = await getSellerLoadsByRouteAndSeller(routeIds);
+  const { sellerLoadsByRouteAndSeller, sellerLoads } = await getSellerLoadsByRouteAndSeller(routeIds);
+  await cacheSyncedRemoteRows('routeLoads', sellerLoads);
+
+  const sellerLoadIds = sellerLoads.map((sellerLoad) => sellerLoad.id).filter(Boolean).map(String);
+  let sellerLoadItems: Record<string, unknown>[] = [];
+
+  if (sellerLoadIds.length > 0) {
+    const { data, error } = await supabase.from('seller_load_items').select('*').in('seller_load_id', sellerLoadIds);
+    if (!error) {
+      sellerLoadItems = (data ?? []) as Record<string, unknown>[];
+      await cacheSyncedRemoteRows('routeLoadItems', sellerLoadItems);
+    } else {
+      console.warn('[initialDataSync] seller_load_items could not be cached', error);
+    }
+  }
+
+  const sellerInventoryRows = await rebuildSellerInventoryFromMovements();
 
   for (const assignment of visibleAssignments) {
     const sellerLoadId = sellerLoadsByRouteAndSeller.get(`${String(assignment.route_id)}:${String(assignment.user_id)}`) ?? null;
@@ -171,6 +193,9 @@ export async function syncInitialOfflineData(_userId: string): Promise<InitialDa
     stores: stores?.length ?? 0,
     routeAssignments: visibleAssignments.length,
     routeStops: routeStops.length,
+    routeLoads: sellerLoads.length,
+    routeLoadItems: sellerLoadItems.length,
+    sellerInventory: sellerInventoryRows,
     routeClosures: cachedRouteClosures.length,
     routeClosureItems: routeClosureItems.length,
   };
@@ -178,20 +203,21 @@ export async function syncInitialOfflineData(_userId: string): Promise<InitialDa
 
 async function getSellerLoadsByRouteAndSeller(routeIds: string[]) {
   const sellerLoadsByRouteAndSeller = new Map<string, string>();
-  if (routeIds.length === 0) return sellerLoadsByRouteAndSeller;
+  if (routeIds.length === 0) return { sellerLoadsByRouteAndSeller, sellerLoads: [] as Record<string, unknown>[] };
 
   const { data, error } = await supabase
     .from('seller_loads')
-    .select('id, route_plan_id, seller_id, created_at')
+    .select('*')
     .in('route_plan_id', routeIds)
     .order('created_at', { ascending: false });
 
   if (error) {
     console.warn('[initialDataSync] seller_loads could not be cached', error);
-    return sellerLoadsByRouteAndSeller;
+    return { sellerLoadsByRouteAndSeller, sellerLoads: [] as Record<string, unknown>[] };
   }
 
-  for (const sellerLoad of (data ?? []) as Record<string, unknown>[]) {
+  const sellerLoads = (data ?? []) as Record<string, unknown>[];
+  for (const sellerLoad of sellerLoads) {
     const routePlanId = String(sellerLoad.route_plan_id ?? '');
     const sellerId = String(sellerLoad.seller_id ?? '');
     const id = String(sellerLoad.id ?? '');
@@ -203,5 +229,53 @@ async function getSellerLoadsByRouteAndSeller(routeIds: string[]) {
     }
   }
 
-  return sellerLoadsByRouteAndSeller;
+  return { sellerLoadsByRouteAndSeller, sellerLoads };
+}
+
+async function rebuildSellerInventoryFromMovements() {
+  const { data, error } = await supabase
+    .from('movements')
+    .select('id, product_id, seller_id, quantity, created_at')
+    .not('seller_id', 'is', null)
+    .order('created_at', { ascending: true });
+
+  if (error) {
+    console.warn('[initialDataSync] seller inventory could not be rebuilt from movements', error);
+    return 0;
+  }
+
+  const totals = new Map<string, { product_id: string; seller_id: string; quantity: number; updated_at: string }>();
+
+  for (const movement of (data ?? []) as Record<string, unknown>[]) {
+    const productId = String(movement.product_id ?? '');
+    const sellerId = String(movement.seller_id ?? '');
+    const quantity = Number(movement.quantity ?? 0);
+    if (!productId || !sellerId || !Number.isFinite(quantity)) continue;
+
+    const key = `${productId}:${sellerId}`;
+    const current = totals.get(key);
+    totals.set(key, {
+      product_id: productId,
+      seller_id: sellerId,
+      quantity: Number(current?.quantity ?? 0) + quantity,
+      updated_at: String(movement.created_at ?? nowIso()),
+    });
+  }
+
+  const now = nowIso();
+  const rows = [...totals.values()].map((row) => ({
+    local_id: `${row.product_id}:${row.seller_id}`,
+    product_id: row.product_id,
+    seller_id: row.seller_id,
+    quantity: row.quantity,
+    sync_status: 'synced' as const,
+    created_offline_at: now,
+    updated_offline_at: row.updated_at || now,
+  }));
+
+  if (rows.length > 0) {
+    await offlineDb.inventory.bulkPut(rows);
+  }
+
+  return rows.length;
 }

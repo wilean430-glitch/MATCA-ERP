@@ -87,12 +87,12 @@ export async function getCachedRouteVisits(routeId: string, sellerId: string) {
 
 export async function getCachedRouteAssignment(userId: string) {
   const assignments = await offlineDb.routeAssignments.where('user_id').equals(userId).toArray();
-  return sortByMostRecent(assignments)[0] ?? null;
+  return sortByMostRecent(assignments.filter((assignment) => assignment.is_active !== false))[0] ?? null;
 }
 
 export async function getCachedRouteAssignmentForRoute(userId: string, routeId: string) {
   const assignments = await offlineDb.routeAssignments.where('user_id').equals(userId).toArray();
-  return sortByMostRecent(assignments.filter((assignment) => assignment.route_id === routeId))[0] ?? null;
+  return sortByMostRecent(assignments.filter((assignment) => assignment.route_id === routeId && assignment.is_active !== false))[0] ?? null;
 }
 
 async function findExistingRouteExecution(localId: string, payload: Record<string, unknown>) {

@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 export const ProductSchema = z.object({
   id: z.string().optional(),
+  item_type: z.enum(['PRODUCTO_TERMINADO', 'MATERIA_PRIMA']).optional(),
   sku: z.string().min(1, 'SKU es obligatorio'),
   name: z.string().min(1, 'Nombre es obligatorio'),
   flavor: z.string().nullable().optional(),
