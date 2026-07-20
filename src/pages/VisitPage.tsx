@@ -1,67 +1,43 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type CSSProperties } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthProvider';
+import { getActiveSellerRouteExecutionOfflineFirst, getPrimaryLocation, updateRouteExecutionCurrentStoreOffline } from '@/domain/routes/routeExecution';
+import type { RouteStoreStop, RouteVisit } from '@/domain/routes/types';
+import type { VisitaTienda } from '@/domain/seller-operation';
+import { calculateSellerRouteProgress } from '@/features/seller/operation/sellerRouteProgress';
 import {
-  calculateRouteProgress,
-  completeRouteExecutionOffline,
-  getActiveSellerRouteExecutionOfflineFirst,
-  getPrimaryLocation,
-} from '@/domain/routes/routeExecution';
-import { RouteStoreStop } from '@/domain/routes/types';
-import { isProductInType } from '@/features/products/productTypes';
-import {
-  applyChangeToInventoryIfNeeded,
-  getCachedChangeItems,
-  getCachedChanges,
-  saveLocalChange,
-  saveLocalChangeItem,
-} from '@/lib/offline/localChangesRepository';
+  calculateCommercialInfo,
+  closeStoreAttempt,
+  createSellerActor,
+  finalizeVisitWithOutcome,
+  getNextStopAfterVisit,
+  mapLocalVisitToDomain,
+  startVisitAttempt,
+  tenderoAusenteAttempt,
+  toLocalVisitPayload,
+  type StoreCommercialInfo,
+} from '@/features/seller/visit/sellerVisitFlow';
+import { getCurrentPosition } from '@/lib/gps/location';
 import { cacheProducts, getCachedProducts } from '@/lib/offline/localInventoryRepository';
 import { getCachedRouteStops, getCachedStore, saveCachedRouteProgress } from '@/lib/offline/localRouteRepository';
-import {
-  applySaleToInventoryIfNeeded,
-  getCachedPayments,
-  getCachedSaleItems,
-  getCachedSales,
-  saveLocalPayment,
-  saveLocalSale,
-  saveLocalSaleItem,
-} from '@/lib/offline/localSalesRepository';
-import { getCachedOpenVisit, getCachedVisits, saveLocalVisit } from '@/lib/offline/localVisitRepository';
-import { supabase } from '@/lib/supabase/client';
+import { getCachedSaleItems, getCachedSales } from '@/lib/offline/localSalesRepository';
+import { getCachedVisits, saveLocalVisit } from '@/lib/offline/localVisitRepository';
 import { processSyncQueue, startAutoSync } from '@/lib/offline/syncProcessor';
+import { supabase } from '@/lib/supabase/client';
 
-type GuidedStep = 'sale' | 'change' | 'remission' | 'payment' | 'receipt' | 'finish';
-
-type CompletionState = {
+type ScreenState = 'STORE_INFO' | 'VISIT_ACTIVE' | 'VISIT_DONE' | 'VISIT_REQUEUED' | 'VISIT_ALREADY_CLOSED';
+type VisitCompletion = {
+  title: string;
+  message: string;
   nextStop: RouteStoreStop | null;
   remainingStores: number;
-  routeCompleted: boolean;
 };
-
-type JourneySummary = {
-  visitedStores: number;
-  salesCount: number;
-  soldProducts: number;
-  changedProducts: number;
-  collected: number;
-  elapsedMinutes: number;
-};
-
-const guidedSteps: Array<{ key: GuidedStep; label: string }> = [
-  { key: 'sale', label: 'Registrar venta' },
-  { key: 'change', label: 'Registrar cambios' },
-  { key: 'remission', label: 'Generar remision' },
-  { key: 'payment', label: 'Registrar pago' },
-  { key: 'receipt', label: 'Generar recibo' },
-  { key: 'finish', label: 'Finalizar visita' },
-];
 
 const pageStyle = {
   minHeight: '100vh',
   padding: '18px',
   background: '#eef2f7',
-} satisfies React.CSSProperties;
+} satisfies CSSProperties;
 
 const panelStyle = {
   background: '#fff',
@@ -69,7 +45,7 @@ const panelStyle = {
   borderRadius: '10px',
   padding: '18px',
   marginTop: '14px',
-} satisfies React.CSSProperties;
+} satisfies CSSProperties;
 
 const primaryButtonStyle = {
   width: '100%',
@@ -80,7 +56,7 @@ const primaryButtonStyle = {
   color: '#fff',
   fontWeight: 800,
   cursor: 'pointer',
-} satisfies React.CSSProperties;
+} satisfies CSSProperties;
 
 const secondaryButtonStyle = {
   width: '100%',
@@ -91,7 +67,7 @@ const secondaryButtonStyle = {
   color: '#17202a',
   fontWeight: 800,
   cursor: 'pointer',
-} satisfies React.CSSProperties;
+} satisfies CSSProperties;
 
 const inputStyle = {
   width: '100%',
@@ -99,52 +75,30 @@ const inputStyle = {
   border: '1px solid #cbd5e1',
   borderRadius: '8px',
   marginTop: '6px',
-} satisfies React.CSSProperties;
-
-function mergeById<T extends { id?: unknown; local_id?: unknown }>(remote: T[], local: T[]) {
-  const merged = new Map<string, T>();
-  for (const item of [...remote, ...local]) {
-    merged.set(String(item.id ?? item.local_id), item);
-  }
-  return [...merged.values()];
-}
+} satisfies CSSProperties;
 
 export function VisitPage() {
   const { storeId } = useParams();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { user } = useAuth();
-  const routeId = searchParams.get('routeId');
+  const routeId = searchParams.get('routeId') ?? '';
 
-  const [products, setProducts] = useState<any[]>([]);
-  const [store, setStore] = useState<Record<string, any> | null>(null);
-  const [visitId, setVisitId] = useState('');
-  const [step, setStep] = useState<GuidedStep>('sale');
-  const [remissionGenerated, setRemissionGenerated] = useState(false);
-  const [receiptGenerated, setReceiptGenerated] = useState(false);
-  const [completion, setCompletion] = useState<CompletionState | null>(null);
-  const [journeySummary, setJourneySummary] = useState<JourneySummary | null>(null);
+  const [store, setStore] = useState<Record<string, unknown> | null>(null);
+  const [products, setProducts] = useState<Record<string, unknown>[]>([]);
+  const [sales, setSales] = useState<Record<string, unknown>[]>([]);
+  const [saleItems, setSaleItems] = useState<Record<string, unknown>[]>([]);
+  const [routeStops, setRouteStops] = useState<RouteStoreStop[]>([]);
+  const [routeVisits, setRouteVisits] = useState<RouteVisit[]>([]);
+  const [domainVisit, setDomainVisit] = useState<VisitaTienda | null>(null);
+  const [screenState, setScreenState] = useState<ScreenState>('STORE_INFO');
+  const [completion, setCompletion] = useState<VisitCompletion | null>(null);
   const [loading, setLoading] = useState(true);
+  const [saving, setSaving] = useState(false);
+  const [noSaleReason, setNoSaleReason] = useState('');
+  const [tenderoReason, setTenderoReason] = useState('');
+  const [closedStorePhoto, setClosedStorePhoto] = useState<File | null>(null);
 
-  const [selectedProductId, setSelectedProductId] = useState('');
-  const [quantity, setQuantity] = useState(1);
-  const [saleItems, setSaleItems] = useState<any[]>([]);
-  const [sales, setSales] = useState<any[]>([]);
-  const [saleItemsData, setSaleItemsData] = useState<any[]>([]);
-  const [paymentAmount, setPaymentAmount] = useState('');
-  const [paymentReference, setPaymentReference] = useState('');
-  const [payments, setPayments] = useState<any[]>([]);
-
-  const [changeType, setChangeType] = useState('');
-  const [movementProductId, setMovementProductId] = useState('');
-  const [movementQuantity, setMovementQuantity] = useState(1);
-  const [returnedItems, setReturnedItems] = useState<any[]>([]);
-  const [deliveredItems, setDeliveredItems] = useState<any[]>([]);
-  const [changes, setChanges] = useState<any[]>([]);
-  const [changeItems, setChangeItems] = useState<any[]>([]);
-
-  const flowKey = user?.id && storeId ? `matca-guided-visit:${routeId ?? 'sin-ruta'}:${storeId}:${user.id}` : '';
-  const saleProducts = products.filter((product) => isProductInType(product, 'PRODUCTO_TERMINADO'));
   const currentLocation = getPrimaryLocation(
     store
       ? ({
@@ -153,464 +107,226 @@ export function VisitPage() {
         } as RouteStoreStop)
       : null,
   );
+  const commercialInfo = useMemo<StoreCommercialInfo>(
+    () => calculateCommercialInfo({ store, sales, saleItems, products }),
+    [products, saleItems, sales, store],
+  );
+  const attemptNumber = domainVisit?.state === 'EN_SEGUNDO_INTENTO' || domainVisit?.state === 'REENVIADA_AL_FINAL' ? 2 : 1;
 
-  const currentVisitSales = sales.filter((sale) => sale.visit_id === visitId);
-  const currentVisitSaleIds = currentVisitSales.map((sale) => sale.id);
-  const currentVisitSaleItems = saleItemsData.filter((item) => currentVisitSaleIds.includes(item.sale_id));
-  const currentVisitChanges = changes.filter((change) => change.visit_id === visitId);
-  const currentVisitChangeIds = currentVisitChanges.map((change) => change.id);
-  const currentVisitChangeItems = changeItems.filter((item) => currentVisitChangeIds.includes(item.change_id));
-  const currentVisitPayments = payments.filter((payment) => payment.visit_id === visitId);
-  const currentVisitTotal = currentVisitSales.reduce((sum, sale) => sum + Number(sale.total || 0), 0);
-  const currentVisitCollected = currentVisitPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
-  const currentVisitBalance = Math.max(currentVisitTotal - currentVisitCollected, 0);
-  const saleDraftTotal = saleItems.reduce((sum, item) => sum + Number(item.subtotal || 0), 0);
-  const hasSale = currentVisitSales.length > 0 && currentVisitSaleItems.length > 0 && currentVisitTotal > 0;
-  const hasChangeStepDone = currentVisitChanges.length > 0 || localStorage.getItem(`${flowKey}:no-change`) === '1';
-  const deliveredItemsTotal = deliveredItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-  const returnedItemsTotal = returnedItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0);
-  const canSaveChange = Boolean(changeType) && deliveredItemsTotal > 0 && returnedItemsTotal > 0 && deliveredItemsTotal === returnedItemsTotal;
-  const canSavePayment = hasSale && Number(paymentAmount) > 0 && Number(paymentAmount) <= currentVisitBalance;
+  const loadVisit = useCallback(async () => {
+    if (!storeId || !user?.id) {
+      setLoading(false);
+      return;
+    }
 
-  const activeStepIndex = guidedSteps.findIndex((item) => item.key === step);
+    setLoading(true);
+    try {
+      const [cachedStore, cachedProducts, cachedSales, cachedSaleItems, cachedStops, cachedVisits] = await Promise.all([
+        getCachedStore(String(storeId)).catch(() => null),
+        getCachedProducts().catch(() => []),
+        getCachedSales(String(storeId)).catch(() => []),
+        getCachedSaleItems().catch(() => []),
+        routeId ? getCachedRouteStops(routeId).catch(() => []) : Promise.resolve([]),
+        routeId ? getCachedVisits(routeId, user.id).catch(() => []) : Promise.resolve([]),
+      ]);
+
+      setStore(cachedStore ?? null);
+      setProducts(cachedProducts);
+      setSales(cachedSales);
+      setSaleItems(cachedSaleItems);
+      setRouteStops(cachedStops as unknown as RouteStoreStop[]);
+      setRouteVisits(cachedVisits as unknown as RouteVisit[]);
+
+      if (navigator.onLine) {
+        await refreshRemoteStoreData(String(storeId));
+      }
+
+      const currentVisit = findCurrentVisit(cachedVisits as unknown as RouteVisit[], String(storeId));
+      const mappedVisit = mapLocalVisitToDomain({
+        visit: currentVisit as unknown as Record<string, unknown> | null,
+        sellerId: user.id,
+        routeId,
+        storeId: String(storeId),
+      });
+
+      setDomainVisit(mappedVisit);
+      setScreenState(resolveScreenState(mappedVisit, Boolean(currentVisit)));
+    } finally {
+      setLoading(false);
+    }
+  }, [routeId, storeId, user?.id]);
 
   useEffect(() => startAutoSync(), []);
 
   useEffect(() => {
-    if (!storeId || !user?.id) return;
-
-    setLoading(true);
-    void bootVisit();
-  }, [storeId, user?.id]);
-
-  useEffect(() => {
-    if (!flowKey) return;
-
-    const savedStep = localStorage.getItem(`${flowKey}:step`) as GuidedStep | null;
-    if (savedStep && guidedSteps.some((item) => item.key === savedStep)) setStep(savedStep);
-    setRemissionGenerated(localStorage.getItem(`${flowKey}:remission`) === '1');
-    setReceiptGenerated(localStorage.getItem(`${flowKey}:receipt`) === '1');
-  }, [flowKey]);
-
-  function advanceStep(nextStep: GuidedStep) {
-    setStep(nextStep);
-    if (flowKey) localStorage.setItem(`${flowKey}:step`, nextStep);
-  }
-
-  async function bootVisit() {
-    try {
-      await Promise.all([loadProducts(), loadStore()]);
-
-      if (routeId && user?.id) {
-        const routeVisits = await getCachedVisits(routeId, user.id);
-        const closedVisit = routeVisits.find(
-          (visit) => visit.store_id === storeId && (visit.status === 'cerrada' || visit.status === 'completada'),
-        );
-
-        if (closedVisit) {
-          setVisitId(String(closedVisit.id ?? closedVisit.local_id));
-          await refreshCommercialData();
-          await showCompletion();
-          return;
-        }
-      }
-
-      await createVisit();
-      await refreshCommercialData();
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function createVisit() {
-    const currentUserId = user?.id;
-    if (!currentUserId || !storeId) return;
-
-    const cachedOpenVisit = await getCachedOpenVisit(String(storeId), currentUserId);
-    if (cachedOpenVisit) {
-      setVisitId(String(cachedOpenVisit.id ?? cachedOpenVisit.local_id));
-      return;
-    }
-
-    const localVisit = await saveLocalVisit({
-      store_id: storeId,
-      seller_id: currentUserId,
-      route_id: routeId || null,
-      arrival_at: new Date().toISOString(),
-      status: 'en_curso',
-    });
-
-    setVisitId(String(localVisit.id));
-    void processSyncQueue();
-  }
-
-  async function refreshCommercialData() {
-    if (!storeId) return;
-    await Promise.all([loadSales(), loadPayments(), loadSaleItems(), loadChanges(), loadChangeItems()]);
-  }
-
-  async function loadProducts() {
-    const cached = await getCachedProducts();
-    if (cached.length > 0) setProducts(cached);
-    if (!navigator.onLine) return;
-
-    const { data, error } = await supabase.from('products').select('*').order('name');
-    if (error || !data) return;
-    await cacheProducts(data);
-    setProducts(data);
-  }
-
-  async function loadStore() {
-    if (!storeId) return;
-
-    const cached = await getCachedStore(String(storeId));
-    if (cached) setStore(cached);
-    if (!navigator.onLine) return;
-
-    const { data } = await supabase.from('stores').select('id,code,name').eq('id', storeId).single();
-    if (data) setStore((current) => ({ ...(current ?? {}), ...data }));
-  }
-
-  async function loadSales() {
-    if (!storeId) return;
-    const cached = await getCachedSales(storeId);
-    setSales(cached);
-    if (!navigator.onLine) return;
-
-    const { data } = await supabase.from('sales').select('*').eq('store_id', storeId);
-    if (data) setSales(mergeById(data, cached));
-  }
-
-  async function loadPayments() {
-    if (!storeId) return;
-    const cached = await getCachedPayments(storeId);
-    setPayments(cached);
-    if (!navigator.onLine) return;
-
-    const { data } = await supabase.from('payments').select('*').eq('store_id', storeId).order('created_at', { ascending: false });
-    if (data) setPayments(mergeById(data, cached));
-  }
-
-  async function loadSaleItems() {
-    const cached = await getCachedSaleItems();
-    setSaleItemsData(cached);
-    if (!navigator.onLine) return;
-
-    const { data } = await supabase.from('sale_items').select('*');
-    if (data) setSaleItemsData(mergeById(data, cached));
-  }
-
-  async function loadChanges() {
-    if (!storeId) return;
-    const cached = await getCachedChanges(storeId);
-    setChanges(cached);
-    if (!navigator.onLine) return;
-
-    const { data } = await supabase.from('change_headers').select('*').eq('store_id', storeId).order('created_at', { ascending: false });
-    if (data) setChanges(mergeById(data, cached));
-  }
-
-  async function loadChangeItems() {
-    const cached = await getCachedChangeItems();
-    setChangeItems(cached);
-    if (!navigator.onLine) return;
-
-    const { data } = await supabase.from('change_items').select('*');
-    if (data) setChangeItems(mergeById(data, cached));
-  }
-
-  function addSaleItem() {
-    const product = saleProducts.find((item) => item.id === selectedProductId);
-    if (!product) {
-      alert('Selecciona un producto.');
-      return;
-    }
-
-    if (quantity <= 0) {
-      alert('La cantidad debe ser mayor que cero.');
-      return;
-    }
-
-    const unitPrice = Number(product.sale_price ?? product.price ?? 0);
-    const existingItem = saleItems.find((item) => item.product_id === product.id);
-    if (existingItem) {
-      setSaleItems(
-        saleItems.map((item) =>
-          item.product_id === product.id
-            ? { ...item, quantity: item.quantity + quantity, subtotal: (item.quantity + quantity) * item.unit_price }
-            : item,
-        ),
-      );
-    } else {
-      setSaleItems([
-        ...saleItems,
-        {
-          product_id: product.id,
-          product_name: product.name,
-          quantity,
-          unit_price: unitPrice,
-          subtotal: quantity * unitPrice,
-        },
-      ]);
-    }
-
-    setSelectedProductId('');
-    setQuantity(1);
-  }
-
-  async function saveSale() {
-    if (!visitId || !storeId || !user?.id) {
-      alert('No hay visita activa.');
-      return;
-    }
-
-    if (saleItems.length === 0 || saleDraftTotal <= 0) {
-      alert('Debes agregar al menos un producto antes de guardar la venta.');
-      return;
-    }
-
-    const localSale = await saveLocalSale({
-      visit_id: visitId,
-      store_id: storeId,
-      seller_id: user.id,
-      subtotal: saleDraftTotal,
-      discount_total: 0,
-      total: saleDraftTotal,
-    });
-    const saleId = String(localSale.id);
-    const localItems: any[] = [];
-
-    for (const item of saleItems) {
-      localItems.push(
-        await saveLocalSaleItem({
-          sale_id: saleId,
-          product_id: item.product_id,
-          quantity: item.quantity,
-          unit_price: item.unit_price,
-          discount_amount: 0,
-          subtotal: item.subtotal,
-        }),
-      );
-    }
-
-    const saleWithInventory = await applySaleToInventoryIfNeeded(saleId, user.email ?? user.id);
-    setSales((current) => mergeById(current, [saleWithInventory.sale]));
-    setSaleItemsData((current) => mergeById(current, localItems));
-    setSaleItems([]);
-    void processSyncQueue();
-    advanceStep('change');
-  }
-
-  function addChangeItem(direction: 'received' | 'delivered') {
-    const product = products.find((item) => item.id === movementProductId);
-    if (!product) {
-      alert('Selecciona un producto.');
-      return;
-    }
-
-    if (movementQuantity <= 0) {
-      alert('La cantidad debe ser mayor que cero.');
-      return;
-    }
-
-    const setter = direction === 'received' ? setReturnedItems : setDeliveredItems;
-    const currentItems = direction === 'received' ? returnedItems : deliveredItems;
-    const existingItem = currentItems.find((item) => item.product_id === product.id);
-    const nextItems = existingItem
-      ? currentItems.map((item) =>
-          item.product_id === product.id ? { ...item, quantity: item.quantity + movementQuantity } : item,
-        )
-      : [...currentItems, { product_id: product.id, product_name: product.name, quantity: movementQuantity }];
-
-    setter(nextItems);
-    setMovementProductId('');
-    setMovementQuantity(1);
-  }
-
-  async function saveChange() {
-    if (!visitId || !storeId || !user?.id) {
-      alert('No hay visita activa.');
-      return;
-    }
-
-    if (!canSaveChange) {
-      alert('Debes capturar cantidades recibidas y entregadas iguales.');
-      return;
-    }
-
-    const localChange = await saveLocalChange({
-      store_id: storeId,
-      visit_id: visitId,
-      seller_id: user.id,
-      change_type: changeType,
-      created_at: new Date().toISOString(),
-    });
-    const changeId = String(localChange.id);
-    const localItems: any[] = [];
-
-    for (const item of returnedItems) {
-      localItems.push(await saveLocalChangeItem({ change_id: changeId, product_id: item.product_id, quantity: item.quantity, direction: 'received' }));
-    }
-    for (const item of deliveredItems) {
-      localItems.push(await saveLocalChangeItem({ change_id: changeId, product_id: item.product_id, quantity: item.quantity, direction: 'delivered' }));
-    }
-
-    const changeWithInventory = await applyChangeToInventoryIfNeeded(changeId, user.email ?? user.id);
-    setChanges((current) => mergeById(current, [changeWithInventory.change]));
-    setChangeItems((current) => mergeById(current, localItems));
-    setReturnedItems([]);
-    setDeliveredItems([]);
-    setChangeType('');
-    void processSyncQueue();
-    advanceStep('remission');
-  }
-
-  function skipChange() {
-    if (flowKey) localStorage.setItem(`${flowKey}:no-change`, '1');
-    advanceStep('remission');
-  }
-
-  function generateRemission() {
-    if (!hasSale) {
-      alert('Debes registrar la venta antes de generar la remision.');
-      return;
-    }
-
-    setRemissionGenerated(true);
-    if (flowKey) localStorage.setItem(`${flowKey}:remission`, '1');
-    advanceStep('payment');
-  }
-
-  async function savePayment() {
-    if (!visitId || !storeId || !user?.id) {
-      alert('No hay visita activa.');
-      return;
-    }
-
-    if (!canSavePayment) {
-      alert('El pago debe ser mayor que cero y no exceder el saldo de la visita.');
-      return;
-    }
-
-    const localPayment = await saveLocalPayment({
-      store_id: storeId,
-      seller_id: user.id,
-      visit_id: visitId,
-      amount: Number(paymentAmount),
-      reference: paymentReference,
-      status: 'capturado',
-      paid_at: new Date().toISOString(),
-    });
-
-    setPayments((current) => mergeById(current, [localPayment]));
-    setPaymentAmount('');
-    setPaymentReference('');
-    void processSyncQueue();
-    advanceStep('receipt');
-  }
-
-  function generateReceipt() {
-    if (currentVisitBalance > 0) {
-      alert('Registra el pago antes de generar el recibo.');
-      return;
-    }
-
-    setReceiptGenerated(true);
-    if (flowKey) localStorage.setItem(`${flowKey}:receipt`, '1');
-    advanceStep('finish');
-  }
-
-  async function finalizeVisit() {
-    if (!visitId || !storeId || !user?.id) {
-      alert('No hay visita activa.');
-      return;
-    }
-
-    if (step !== 'finish' || !hasSale || !hasChangeStepDone || !remissionGenerated || !receiptGenerated) {
-      alert('Completa los pasos obligatorios antes de finalizar la visita.');
-      return;
-    }
-
-    await saveLocalVisit({
-      id: visitId,
-      store_id: storeId,
-      seller_id: user.id,
-      route_id: routeId || null,
-      status: 'cerrada',
-      departure_at: new Date().toISOString(),
-    });
-
-    await showCompletion();
-    void processSyncQueue();
-  }
-
-  async function showCompletion() {
-    if (!routeId || !user?.id) {
-      setCompletion({ nextStop: null, remainingStores: 0, routeCompleted: true });
-      return;
-    }
-
-    const [routeStops, routeVisits] = await Promise.all([getCachedRouteStops(routeId), getCachedVisits(routeId, user.id)]);
-    const progress = calculateRouteProgress(routeStops as unknown as RouteStoreStop[], routeVisits as never);
-    await saveCachedRouteProgress(routeId, user.id, progress.nextStop?.store_id ?? null);
-    setCompletion({
-      nextStop: progress.nextStop,
-      remainingStores: progress.pendingStores,
-      routeCompleted: !progress.nextStop,
-    });
-  }
-
-  async function finishJourney() {
-    if (!routeId || !user?.id) return;
-
-    const activeExecution = await getActiveSellerRouteExecutionOfflineFirst(user.id).catch(() => null);
-    if (activeExecution?.status === 'active') {
-      await completeRouteExecutionOffline(activeExecution.id);
-    }
-
-    const routeStops = (await getCachedRouteStops(routeId)) as unknown as RouteStoreStop[];
-    setJourneySummary(await buildJourneySummary(routeStops));
-    void processSyncQueue();
-  }
-
-  async function buildJourneySummary(routeStops: RouteStoreStop[]): Promise<JourneySummary> {
-    const storeIds = routeStops.map((stop) => stop.store_id);
-    const [routeVisits, storeSales, storePayments, storeChanges, allSaleItems, allChangeItems] = await Promise.all([
-      user?.id && routeId ? getCachedVisits(routeId, user.id) : Promise.resolve([]),
-      Promise.all(storeIds.map((id) => getCachedSales(id))),
-      Promise.all(storeIds.map((id) => getCachedPayments(id))),
-      Promise.all(storeIds.map((id) => getCachedChanges(id))),
-      getCachedSaleItems(),
-      getCachedChangeItems(),
+    void loadVisit();
+  }, [loadVisit]);
+
+  async function refreshRemoteStoreData(currentStoreId: string) {
+    const [{ data: storeData }, { data: productsData }, { data: salesData }, { data: saleItemsData }] = await Promise.all([
+      supabase.from('stores').select('*, store_locations(*)').eq('id', currentStoreId).maybeSingle(),
+      supabase.from('products').select('*').order('name'),
+      supabase.from('sales').select('*').eq('store_id', currentStoreId),
+      supabase.from('sale_items').select('*'),
     ]);
-    const flatSales = storeSales.flat();
-    const flatPayments = storePayments.flat();
-    const flatChanges = storeChanges.flat();
-    const saleIds = new Set(flatSales.map((sale) => sale.id));
-    const changeIds = new Set(flatChanges.map((change) => change.id));
-    const firstArrival = routeVisits
-      .map((visit) => (visit.arrival_at ? new Date(String(visit.arrival_at)).getTime() : 0))
-      .filter(Boolean)
-      .sort((left, right) => left - right)[0];
 
-    return {
-      visitedStores: routeVisits.filter((visit) => visit.status === 'cerrada' || visit.status === 'completada').length,
-      salesCount: flatSales.length,
-      soldProducts: allSaleItems.filter((item) => saleIds.has(item.sale_id)).reduce((sum, item) => sum + Number(item.quantity || 0), 0),
-      changedProducts: allChangeItems
-        .filter((item) => changeIds.has(item.change_id) && item.direction === 'received')
-        .reduce((sum, item) => sum + Number(item.quantity || 0), 0),
-      collected: flatPayments.reduce((sum, payment) => sum + Number(payment.amount || 0), 0),
-      elapsedMinutes: firstArrival ? Math.max(Math.round((Date.now() - firstArrival) / 60000), 0) : 0,
-    };
+    if (storeData) setStore(storeData as Record<string, unknown>);
+    if (productsData) {
+      await cacheProducts(productsData as Record<string, unknown>[]);
+      setProducts(productsData as Record<string, unknown>[]);
+    }
+    if (salesData) setSales(salesData as Record<string, unknown>[]);
+    if (saleItemsData) setSaleItems(saleItemsData as Record<string, unknown>[]);
   }
 
-  function goToNextStore() {
-    if (!completion?.nextStop || !routeId) return;
+  async function beginVisit() {
+    if (!domainVisit || !user?.id || !storeId) return;
+
+    await executeVisitMutation(async (actor) => {
+      const result = startVisitAttempt(domainVisit, actor);
+      if (!result.validation.allowed) return { visit: domainVisit, message: result.validation.message, completed: false };
+
+      await persistVisit(result.visit);
+      await updateActiveExecutionStore();
+      setDomainVisit(result.visit);
+      setScreenState('VISIT_ACTIVE');
+      return { visit: result.visit, completed: false };
+    });
+  }
+
+  async function finishAsNoSale() {
+    if (!domainVisit) return;
+
+    await executeVisitMutation(async (actor) => {
+      const result = finalizeVisitWithOutcome({
+        visit: domainVisit,
+        actor,
+        outcome: 'SIN_VENTA',
+        reason: noSaleReason,
+      });
+      if (!result.validation.allowed) return { visit: domainVisit, message: result.validation.message, completed: false };
+
+      await persistVisit(result.visit);
+      await completeVisit(result.visit, 'VISIT_DONE', 'VISITA COMPLETADA', 'La visita fue registrada como sin venta.');
+      return { visit: result.visit, completed: true };
+    });
+  }
+
+  async function finishAsSaleReady() {
+    if (!domainVisit) return;
+
+    await executeVisitMutation(async (actor) => {
+      const result = finalizeVisitWithOutcome({
+        visit: domainVisit,
+        actor,
+        outcome: 'VENTA_REALIZADA',
+      });
+      if (!result.validation.allowed) return { visit: domainVisit, message: result.validation.message, completed: false };
+
+      await persistVisit(result.visit);
+      await completeVisit(result.visit, 'VISIT_DONE', 'VISITA COMPLETADA', 'La visita quedo lista para conectar el flujo de venta del siguiente milestone.');
+      return { visit: result.visit, completed: true };
+    });
+  }
+
+  async function registerClosedStore() {
+    if (!domainVisit) return;
+    if (!closedStorePhoto) {
+      alert('La tienda cerrada requiere fotografia.');
+      return;
+    }
+
+    await executeVisitMutation(async (actor) => {
+      const result = closeStoreAttempt(domainVisit, actor, createPhotoId(closedStorePhoto));
+      if (!result.validation.allowed) return { visit: domainVisit, message: result.validation.message, completed: false };
+
+      await persistVisit(result.visit);
+      if (result.visit.state === 'REENVIADA_AL_FINAL') {
+        await completeVisit(result.visit, 'VISIT_REQUEUED', 'TIENDA REENVIADA', 'La tienda fue enviada al final de la ruta para un segundo intento.');
+      } else {
+        await completeVisit(result.visit, 'VISIT_DONE', 'VISITA COMPLETADA', 'La tienda cerrada quedo registrada definitivamente.');
+      }
+      return { visit: result.visit, completed: true };
+    });
+  }
+
+  async function registerTenderoAusente() {
+    if (!domainVisit) return;
+
+    await executeVisitMutation(async (actor) => {
+      const result = tenderoAusenteAttempt(domainVisit, actor, tenderoReason);
+      if (!result.validation.allowed) return { visit: domainVisit, message: result.validation.message, completed: false };
+
+      await persistVisit(result.visit);
+      if (result.visit.state === 'REENVIADA_AL_FINAL') {
+        await completeVisit(result.visit, 'VISIT_REQUEUED', 'TIENDA REENVIADA', 'La tienda fue enviada al final de la ruta para un segundo intento.');
+      } else {
+        await completeVisit(result.visit, 'VISIT_DONE', 'VISITA COMPLETADA', 'La ausencia del tendero quedo registrada definitivamente.');
+      }
+      return { visit: result.visit, completed: true };
+    });
+  }
+
+  async function executeVisitMutation(
+    operation: (actor: ReturnType<typeof createSellerActor>) => Promise<{ visit: VisitaTienda; message?: string; completed: boolean }>,
+  ) {
+    if (!user?.id || saving) return;
+
+    setSaving(true);
+    try {
+      const location = await getCurrentPosition().catch(() => null);
+      const actor = createSellerActor({
+        userId: user.id,
+        location,
+      });
+      const result = await operation(actor);
+      if (result.message) alert(result.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function persistVisit(visit: VisitaTienda) {
+    await saveLocalVisit(toLocalVisitPayload(visit));
+    void processSyncQueue();
+  }
+
+  async function completeVisit(visit: VisitaTienda, state: ScreenState, title: string, message: string) {
+    const nextStop = getNextStopAfterVisit(routeStops, routeVisits, visit);
+    const projectedVisits = mergeProjectedVisit(routeVisits, visit);
+    const progress = calculateSellerRouteProgress(routeStops, projectedVisits);
+
+    if (routeId && user?.id) {
+      await saveCachedRouteProgress(routeId, user.id, nextStop?.store_id ?? null);
+    }
+
+    setRouteVisits(projectedVisits);
+    setDomainVisit(visit);
+    setScreenState(state);
+    setCompletion({
+      title,
+      message,
+      nextStop,
+      remainingStores: progress.pendingStores,
+    });
+  }
+
+  async function updateActiveExecutionStore() {
+    if (!user?.id || !storeId) return;
+    const execution = await getActiveSellerRouteExecutionOfflineFirst(user.id).catch(() => null);
+    if (execution?.status === 'active' && execution.current_store_id !== storeId) {
+      await updateRouteExecutionCurrentStoreOffline(execution.id, String(storeId));
+    }
+  }
+
+  function goToNextStop() {
+    if (!completion?.nextStop || !routeId) {
+      navigate('/operacion');
+      return;
+    }
+
     navigate(`/visit/${completion.nextStop.store_id}?routeId=${routeId}&activation=MANUAL&guided=1`);
   }
-
-  const storeName = String(store?.name ?? 'Tienda sin nombre');
 
   if (loading) {
     return (
@@ -620,239 +336,97 @@ export function VisitPage() {
     );
   }
 
-  if (journeySummary) {
-    return (
-      <div style={pageStyle}>
+  return (
+    <div style={pageStyle}>
+      <StoreInfoPanel store={store} location={currentLocation} commercialInfo={commercialInfo} />
+
+      {screenState === 'STORE_INFO' && (
         <section style={panelStyle}>
-          <p className="section-kicker">Resumen de jornada</p>
-          <h1>Jornada finalizada</h1>
-          <Summary label="Tiendas visitadas" value={journeySummary.visitedStores} />
-          <Summary label="Ventas realizadas" value={journeySummary.salesCount} />
-          <Summary label="Productos vendidos" value={journeySummary.soldProducts} />
-          <Summary label="Productos cambiados" value={journeySummary.changedProducts} />
-          <Summary label="Cobranza" value={`$${journeySummary.collected.toFixed(2)}`} />
-          <Summary label="Tiempo de jornada" value={`${journeySummary.elapsedMinutes} min`} />
-          <button type="button" style={{ ...primaryButtonStyle, marginTop: '16px' }} onClick={() => navigate('/liquidacion')}>
-            IR A LIQUIDACION
+          <p className="section-kicker">Intento {attemptNumber}</p>
+          <h2>Listo para iniciar visita</h2>
+          <button type="button" onClick={() => void beginVisit()} disabled={saving} style={primaryButtonStyle}>
+            {saving ? 'Iniciando...' : 'Iniciar visita'}
           </button>
         </section>
-      </div>
-    );
-  }
+      )}
 
-  if (completion) {
-    const nextLocation = getPrimaryLocation(completion.nextStop);
-
-    return (
-      <div style={pageStyle}>
+      {screenState === 'VISIT_ACTIVE' && (
         <section style={panelStyle}>
-          <h1>{completion.routeCompleted ? 'RUTA COMPLETADA' : 'VISITA COMPLETADA'}</h1>
-          {completion.routeCompleted ? (
+          <p className="section-kicker">Intento {attemptNumber}</p>
+          <h2>Resultado de la visita</h2>
+          <div style={{ display: 'grid', gap: '12px' }}>
+            <button type="button" onClick={() => void finishAsSaleReady()} disabled={saving} style={primaryButtonStyle}>
+              Venta realizada
+            </button>
+            <label>
+              Motivo de sin venta
+              <input value={noSaleReason} onChange={(event) => setNoSaleReason(event.target.value)} style={inputStyle} />
+            </label>
+            <button type="button" onClick={() => void finishAsNoSale()} disabled={saving} style={secondaryButtonStyle}>
+              Sin venta
+            </button>
+            <label>
+              Fotografia de tienda cerrada
+              <input type="file" accept="image/*" capture="environment" onChange={(event) => setClosedStorePhoto(event.target.files?.[0] ?? null)} style={inputStyle} />
+            </label>
+            <button type="button" onClick={() => void registerClosedStore()} disabled={saving} style={secondaryButtonStyle}>
+              Tienda cerrada
+            </button>
+            <label>
+              Motivo de tendero ausente
+              <input value={tenderoReason} onChange={(event) => setTenderoReason(event.target.value)} style={inputStyle} />
+            </label>
+            <button type="button" onClick={() => void registerTenderoAusente()} disabled={saving} style={secondaryButtonStyle}>
+              No estaba el tendero
+            </button>
+          </div>
+        </section>
+      )}
+
+      {(screenState === 'VISIT_DONE' || screenState === 'VISIT_REQUEUED' || screenState === 'VISIT_ALREADY_CLOSED') && (
+        <section style={panelStyle}>
+          <h1>{completion?.title ?? 'VISITA YA FINALIZADA'}</h1>
+          <p>{completion?.message ?? 'Esta tienda ya tiene una visita cerrada y no puede abrirse nuevamente.'}</p>
+          {completion?.nextStop ? (
             <>
-              <p>Has terminado todas las visitas programadas.</p>
-              <button type="button" onClick={() => void finishJourney()} style={primaryButtonStyle}>
-                FINALIZAR JORNADA
-              </button>
-            </>
-          ) : (
-            <>
-              <p>La visita fue registrada correctamente.</p>
-              <Summary label="Proxima tienda" value={completion.nextStop?.stores?.name ?? 'Tienda sin nombre'} />
-              <Summary label="Direccion" value={nextLocation?.address ?? 'Sin direccion registrada'} />
-              <Summary label="Distancia" value="No disponible" />
+              <Summary label="Proxima tienda" value={completion.nextStop.stores?.name ?? 'Tienda sin nombre'} />
+              <Summary label="Direccion" value={getPrimaryLocation(completion.nextStop)?.address ?? 'Sin direccion registrada'} />
               <Summary label="Tiendas restantes" value={completion.remainingStores} />
-              <button type="button" onClick={goToNextStore} style={{ ...primaryButtonStyle, marginTop: '16px' }}>
+              <button type="button" onClick={goToNextStop} style={{ ...primaryButtonStyle, marginTop: '16px' }}>
                 IR A LA SIGUIENTE TIENDA
               </button>
             </>
-          )}
-        </section>
-      </div>
-    );
-  }
-
-  return (
-    <div style={pageStyle}>
-      <section style={panelStyle}>
-        <p className="section-kicker">Visita en curso</p>
-        <h1>{storeName}</h1>
-        <Summary label="Direccion" value={currentLocation?.address ?? 'Sin direccion registrada'} />
-        <Summary label="Responsable" value={String(store?.responsible ?? store?.manager ?? 'No registrado')} />
-        <Summary label="Horario" value={String(store?.schedule ?? store?.business_hours ?? 'No registrado')} />
-        <Summary label="Observaciones" value={currentLocation?.reference ?? String(store?.notes ?? 'Sin observaciones')} />
-        <Summary label="Distancia" value="No disponible" />
-        <Summary label="Estado" value="En curso" />
-      </section>
-
-      <section style={panelStyle}>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, 1fr)', gap: '6px' }}>
-          {guidedSteps.map((item, index) => (
-            <div
-              key={item.key}
-              title={item.label}
-              style={{
-                height: '8px',
-                borderRadius: '999px',
-                background: index <= activeStepIndex ? '#2563eb' : '#dbe4ef',
-              }}
-            />
-          ))}
-        </div>
-        <h2>{guidedSteps[activeStepIndex]?.label}</h2>
-        {renderCurrentStep()}
-      </section>
-    </div>
-  );
-
-  function renderCurrentStep() {
-    if (step === 'sale') {
-      return (
-        <div style={{ display: 'grid', gap: '12px' }}>
-          <label>
-            Producto
-            <select value={selectedProductId} onChange={(event) => setSelectedProductId(event.target.value)} style={inputStyle}>
-              <option value="">Selecciona un producto</option>
-              {saleProducts.map((product) => (
-                <option key={product.id} value={product.id}>
-                  {product.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Cantidad
-            <input type="number" min="1" value={quantity} onChange={(event) => setQuantity(Number(event.target.value))} style={inputStyle} />
-          </label>
-          <button type="button" onClick={addSaleItem} style={secondaryButtonStyle}>
-            AGREGAR PRODUCTO
-          </button>
-          {saleItems.map((item) => (
-            <Summary key={item.product_id} label={item.product_name} value={`${item.quantity} - $${Number(item.subtotal).toFixed(2)}`} />
-          ))}
-          <Summary label="Total" value={`$${saleDraftTotal.toFixed(2)}`} />
-          <button type="button" onClick={() => void saveSale()} disabled={saleItems.length === 0} style={primaryButtonStyle}>
-            GUARDAR VENTA
-          </button>
-        </div>
-      );
-    }
-
-    if (step === 'change') {
-      return (
-        <div style={{ display: 'grid', gap: '12px' }}>
-          <label>
-            Tipo de cambio
-            <select value={changeType} onChange={(event) => setChangeType(event.target.value)} style={inputStyle}>
-              <option value="">Selecciona una opcion</option>
-              <option value="vencido">Producto vencido</option>
-              <option value="danado">Producto danado</option>
-              <option value="rotacion">Baja rotacion</option>
-            </select>
-          </label>
-          <label>
-            Producto
-            <select value={movementProductId} onChange={(event) => setMovementProductId(event.target.value)} style={inputStyle}>
-              <option value="">Selecciona un producto</option>
-              {products.map((product) => (
-                <option key={product.id} value={product.id}>
-                  {product.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Cantidad
-            <input
-              type="number"
-              min="1"
-              value={movementQuantity}
-              onChange={(event) => setMovementQuantity(Number(event.target.value))}
-              style={inputStyle}
-            />
-          </label>
-          <button type="button" onClick={() => addChangeItem('received')} style={secondaryButtonStyle}>
-            AGREGAR RETIRADO
-          </button>
-          <button type="button" onClick={() => addChangeItem('delivered')} style={secondaryButtonStyle}>
-            AGREGAR ENTREGADO
-          </button>
-          <Summary label="Retirado" value={returnedItemsTotal} />
-          <Summary label="Entregado" value={deliveredItemsTotal} />
-          <button type="button" onClick={() => void saveChange()} disabled={!canSaveChange} style={primaryButtonStyle}>
-            GUARDAR CAMBIO
-          </button>
-          <button type="button" onClick={skipChange} style={secondaryButtonStyle}>
-            NO HUBO CAMBIOS
-          </button>
-        </div>
-      );
-    }
-
-    if (step === 'remission') {
-      return (
-        <div>
-          <Summary label="Venta" value={`$${currentVisitTotal.toFixed(2)}`} />
-          <Summary label="Productos vendidos" value={currentVisitSaleItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)} />
-          <Summary label="Productos cambiados" value={currentVisitChangeItems.reduce((sum, item) => sum + Number(item.quantity || 0), 0)} />
-          <button type="button" onClick={generateRemission} style={{ ...primaryButtonStyle, marginTop: '16px' }}>
-            GENERAR REMISION
-          </button>
-        </div>
-      );
-    }
-
-    if (step === 'payment') {
-      return (
-        <div style={{ display: 'grid', gap: '12px' }}>
-          <Summary label="Saldo de la visita" value={`$${currentVisitBalance.toFixed(2)}`} />
-          {currentVisitBalance > 0 ? (
-            <>
-              <label>
-                Monto recibido
-                <input type="number" value={paymentAmount} onChange={(event) => setPaymentAmount(event.target.value)} style={inputStyle} />
-              </label>
-              <label>
-                Referencia
-                <input value={paymentReference} onChange={(event) => setPaymentReference(event.target.value)} style={inputStyle} />
-              </label>
-              <button type="button" onClick={() => setPaymentAmount(currentVisitBalance.toString())} style={secondaryButtonStyle}>
-                LIQUIDAR CUENTA
-              </button>
-              <button type="button" onClick={() => void savePayment()} disabled={!canSavePayment} style={primaryButtonStyle}>
-                GUARDAR PAGO
-              </button>
-            </>
           ) : (
-            <button type="button" onClick={() => advanceStep('receipt')} style={primaryButtonStyle}>
-              CONTINUAR
+            <button type="button" onClick={() => navigate('/operacion')} style={primaryButtonStyle}>
+              VOLVER A OPERACION
             </button>
           )}
-        </div>
-      );
-    }
+        </section>
+      )}
+    </div>
+  );
+}
 
-    if (step === 'receipt') {
-      return (
-        <div>
-          <Summary label="Cobrado" value={`$${currentVisitCollected.toFixed(2)}`} />
-          <button type="button" onClick={generateReceipt} style={primaryButtonStyle}>
-            GENERAR RECIBO
-          </button>
-        </div>
-      );
-    }
-
-    return (
-      <div>
-        <Summary label="Venta" value={`$${currentVisitTotal.toFixed(2)}`} />
-        <Summary label="Cobrado" value={`$${currentVisitCollected.toFixed(2)}`} />
-        <Summary label="Saldo" value={`$${currentVisitBalance.toFixed(2)}`} />
-        <button type="button" onClick={() => void finalizeVisit()} style={primaryButtonStyle}>
-          FINALIZAR VISITA
-        </button>
-      </div>
-    );
-  }
+function StoreInfoPanel({
+  store,
+  location,
+  commercialInfo,
+}: {
+  store: Record<string, unknown> | null;
+  location: ReturnType<typeof getPrimaryLocation>;
+  commercialInfo: StoreCommercialInfo;
+}) {
+  return (
+    <section style={panelStyle}>
+      <p className="section-kicker">Informacion de tienda</p>
+      <h1>{String(store?.name ?? 'Tienda sin nombre')}</h1>
+      <Summary label="Direccion" value={location?.address ?? String(store?.address ?? 'Sin direccion registrada')} />
+      <Summary label="Promedio de compra" value={`$${commercialInfo.averagePurchase.toFixed(2)}`} />
+      <Summary label="Ultima compra" value={commercialInfo.lastPurchaseAt ? new Date(commercialInfo.lastPurchaseAt).toLocaleDateString() : 'Sin historial'} />
+      <Summary label="Productos habituales" value={commercialInfo.habitualProducts.length > 0 ? commercialInfo.habitualProducts.join(', ') : 'Sin historial'} />
+      <Summary label="Observaciones permanentes" value={commercialInfo.permanentNotes ?? 'Sin observaciones'} />
+    </section>
+  );
 }
 
 function Summary({ label, value }: { label: string; value: string | number }) {
@@ -862,4 +436,40 @@ function Summary({ label, value }: { label: string; value: string | number }) {
       <strong style={{ textAlign: 'right' }}>{value}</strong>
     </div>
   );
+}
+
+function findCurrentVisit(visits: RouteVisit[], storeId: string) {
+  const storeVisits = visits.filter((visit) => visit.store_id === storeId);
+  return [...storeVisits].sort((left, right) => String(right.updated_at ?? right.created_at).localeCompare(String(left.updated_at ?? left.created_at)))[0] ?? null;
+}
+
+function resolveScreenState(visit: VisitaTienda, exists: boolean): ScreenState {
+  if (visit.state === 'FINALIZADA') return 'VISIT_ALREADY_CLOSED';
+  if (visit.state === 'EN_PRIMER_INTENTO' || visit.state === 'EN_SEGUNDO_INTENTO') return 'VISIT_ACTIVE';
+  if (visit.state === 'REENVIADA_AL_FINAL') return 'STORE_INFO';
+  return exists ? 'STORE_INFO' : 'STORE_INFO';
+}
+
+function mergeProjectedVisit(visits: RouteVisit[], visit: VisitaTienda): RouteVisit[] {
+  const projected: RouteVisit = {
+    id: visit.id,
+    store_id: visit.storeId,
+    route_id: visit.routeId,
+    seller_id: visit.sellerId,
+    status: visit.state === 'FINALIZADA' ? 'cerrada' : visit.state === 'REENVIADA_AL_FINAL' ? 'reenviada_al_final' : 'en_curso',
+    arrival_at: visit.startedAt ?? null,
+    departure_at: visit.finishedAt ?? null,
+    created_at: visit.startedAt ?? new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  };
+  const index = visits.findIndex((entry) => entry.id === visit.id || entry.store_id === visit.storeId);
+  if (index < 0) return [...visits, projected];
+
+  const nextVisits = [...visits];
+  nextVisits[index] = projected;
+  return nextVisits;
+}
+
+function createPhotoId(file: File) {
+  return `photo:${file.name}:${file.lastModified}:${file.size}`;
 }

@@ -25,6 +25,7 @@ import { RoutesPage } from '@/pages/RoutesPage';
 import { ProductsPage } from '@/pages/ProductsPage';
 import { StoresPage } from '@/pages/StoresPage';
 import { VisitPage } from '@/pages/VisitPage';
+import { OperationPage } from '@/pages/OperationPage';
 import { RouteExecutionPage } from '@/pages/RouteExecutionPage';
 import { RouteClosurePage } from '@/pages/RouteClosurePage';
 import { RouteReceptionPage } from '@/pages/RouteReceptionPage';
@@ -51,6 +52,7 @@ export const router = createBrowserRouter([
   element: <VisitPage />,
 },
       { index: true, element: <RoleHomePage /> },
+      { path: 'operacion', element: <OperationPage /> },
       { path: 'ruta', element: <RouteExecutionPage /> },
       { path: 'visitas', element: <PlaceholderPage title="Visitas" /> },
       { path: 'inventario', element: <InventoryPage /> },

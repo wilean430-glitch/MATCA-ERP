@@ -28,11 +28,8 @@ export type NavigationItem = {
 
 export const navigationByRole: Record<AppRole, NavigationItem[]> = {
   Vendedor: [
-    { label: 'Ruta', path: '/ruta', icon: Route },
-    { label: 'Visitas', path: '/visitas', icon: Store },
+    { label: 'Operacion', path: '/operacion', icon: ClipboardList },
     { label: 'Inventario', path: '/inventario', icon: Boxes },
-    { label: 'Cierre', path: '/cierre', icon: ClipboardCheck },
-    { label: 'Sync', path: '/sync', icon: Wifi },
   ],
   Supervisor: [
     { label: 'Monitoreo', path: '/monitoreo', icon: Map },
