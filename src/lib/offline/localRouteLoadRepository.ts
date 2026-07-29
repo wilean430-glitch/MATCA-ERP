@@ -145,6 +145,60 @@ export async function receiveRouteLoad(routeLoadId: string, actor: string) {
     });
   }
 
+  if (isFictitiousDevLoad(routeLoad)) {
+    const now = nowIso();
+    return offlineDb.transaction('rw', [
+      offlineDb.inventory,
+      offlineDb.routeLoads,
+    ], async () => {
+      for (const [productId, item] of normalizedItems.entries()) {
+        const existing =
+          (await offlineDb.inventory
+            .where('[product_id+seller_id]')
+            .equals([productId, sellerId])
+            .first()
+            .catch(() => null)) ??
+          (await offlineDb.inventory
+            .where('product_id')
+            .equals(productId)
+            .toArray()
+            .then((rows) => rows.find((row) => row.seller_id === sellerId) ?? null));
+
+        await offlineDb.inventory.put({
+          ...(existing ?? {}),
+          local_id: String(existing?.local_id ?? createLocalId('inventory')),
+          product_id: productId,
+          seller_id: sellerId,
+          quantity: Number(existing?.quantity ?? 0) + Number(item.quantity),
+          is_test_inventory: true,
+          test_mode: true,
+          sync_status: 'synced',
+          created_offline_at: String(existing?.created_offline_at ?? now),
+          updated_offline_at: now,
+        });
+      }
+
+      const updatedRouteLoad = {
+        ...routeLoad,
+        inventory_applied_at: now,
+        inventory_movement_ids: [],
+        status: 'received',
+        loaded_at: now,
+        received_at: now,
+        updated_at: now,
+        updated_offline_at: now,
+        sync_status: 'synced' as const,
+      };
+      await offlineDb.routeLoads.put(updatedRouteLoad);
+
+      return {
+        routeLoad: updatedRouteLoad,
+        applied: true,
+        movementIds: [],
+      };
+    });
+  }
+
   const inventoryResult: { routeLoad: Record<string, unknown>; applied: boolean; movementIds: string[] } = await offlineDb.transaction('rw', [
     offlineDb.products,
     offlineDb.inventory,
@@ -184,6 +238,10 @@ export async function receiveRouteLoad(routeLoadId: string, actor: string) {
   });
 
   return inventoryResult;
+}
+
+function isFictitiousDevLoad(routeLoad: Record<string, unknown>) {
+  return import.meta.env.DEV && (routeLoad.is_test_load === true || routeLoad.test_mode === true || routeLoad.skip_warehouse_validation === true);
 }
 
 export async function createRouteLoad(input: {

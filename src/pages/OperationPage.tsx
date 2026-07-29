@@ -27,13 +27,15 @@ import {
 import {
   buildOperationState,
   mapRouteLoadToDomain,
+  selectCurrentRouteLoad,
   selectPendingRouteLoad,
   type OperationState,
 } from '@/features/seller/operation/sellerOperationState';
 import { calculateSellerRouteProgress } from '@/features/seller/operation/sellerRouteProgress';
+import { createFallbackTestLoadForSeller, createFictitiousTestLoadForSeller, resetSellerTestFlow } from '@/features/seller/operation/resetSellerTestFlow';
 import { useArrivalDetection } from '@/features/seller/route-execution/useArrivalDetection';
-import { getLocalInventoryForSeller } from '@/lib/offline/localInventoryRepository';
-import { getCachedRouteAssignmentForRoute } from '@/lib/offline/localRouteRepository';
+import { getCachedProducts, getLocalInventoryForSeller } from '@/lib/offline/localInventoryRepository';
+import { getCachedRouteAssignmentForRoute, saveLocalRouteExecution } from '@/lib/offline/localRouteRepository';
 import {
   getCachedRouteLoadItems,
   getCachedRouteLoadsBySeller,
@@ -73,7 +75,7 @@ const secondaryButtonStyle = {
 } satisfies CSSProperties;
 
 export function OperationPage() {
-  const { user } = useAuth();
+  const { profile, user } = useAuth();
   const navigate = useNavigate();
   const [operation, setOperation] = useState<OperationState | null>(null);
   const [loading, setLoading] = useState(true);
@@ -81,6 +83,8 @@ export function OperationPage() {
   const [gpsEnabled, setGpsEnabled] = useState(false);
   const [autoOpening, setAutoOpening] = useState(false);
   const [creatingDevRoute, setCreatingDevRoute] = useState(false);
+  const [resettingDevFlow, setResettingDevFlow] = useState(false);
+  const [productNames, setProductNames] = useState<Map<string, string>>(() => new Map());
 
   const progress = useMemo(() => calculateSellerRouteProgress(operation?.stops ?? [], operation?.visits ?? []), [operation]);
   const nextLocation = getPrimaryLocation(progress.nextStop);
@@ -89,6 +93,10 @@ export function OperationPage() {
   const elapsedMinutes = routeStartedAt ? Math.max(Math.floor((Date.now() - new Date(routeStartedAt).getTime()) / 60000), 0) : 0;
   const remainingMinutes = getEstimatedRemainingMinutes(progress.pendingStores);
   const isRouteActive = operation?.execution?.status === 'active';
+  const sellerName = profile?.display_name || profile?.full_name || user?.email || 'vendedor';
+  const loadedInventoryPieces = operation?.pendingLoadItems.length
+    ? operation.pendingLoadItems.reduce((sum, item) => sum + Number(item.quantity ?? item.loaded_quantity ?? item.planned_quantity ?? 0), 0)
+    : operation?.sellerInventory.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0) ?? 0;
 
   const loadOperation = useCallback(async () => {
     if (!user) {
@@ -104,15 +112,19 @@ export function OperationPage() {
         getCachedRouteLoadsBySeller(user.id).catch(() => []),
         getLocalInventoryForSeller(user.id).catch(() => []),
       ]);
+      const cachedProducts = await getCachedProducts().catch(() => []);
+      setProductNames(buildProductNameMap(cachedProducts));
+      const currentLoad = selectCurrentRouteLoad(sellerLoads);
       const currentPendingLoad = selectPendingRouteLoad(sellerLoads);
-      const pendingLoadItems = currentPendingLoad ? await getCachedRouteLoadItems(String(currentPendingLoad.id)) : [];
+      const loadItemsSource = currentPendingLoad ?? currentLoad;
+      const pendingLoadItems = loadItemsSource ? await getCachedRouteLoadItems(String(loadItemsSource.id)) : [];
       const activeExecution = await getActiveSellerRouteExecutionOfflineFirst(user.id);
 
       if (!activeExecution) {
         const activeAssignment = await getRouteAssignmentOfflineFirst(user.id);
 
         if (!activeAssignment) {
-          setOperation(buildOperationState(user.id, null, [], [], null, currentPendingLoad, pendingLoadItems, inventory));
+          setOperation(buildOperationState(user.id, null, [], [], null, currentLoad, pendingLoadItems, inventory));
           setMessage('Actualmente no existe una ruta asignada.');
           return;
         }
@@ -123,7 +135,7 @@ export function OperationPage() {
           ? await getRouteVisitsOfflineFirst(activeAssignment.route_id, user.id)
           : [];
 
-        setOperation(buildOperationState(user.id, activeAssignment, routeStops, routeVisits, assignmentExecution, currentPendingLoad, pendingLoadItems, inventory));
+        setOperation(buildOperationState(user.id, activeAssignment, routeStops, routeVisits, assignmentExecution, currentLoad, pendingLoadItems, inventory));
         setGpsEnabled(assignmentExecution?.status === 'active');
         return;
       }
@@ -134,7 +146,7 @@ export function OperationPage() {
         getRouteVisitsOfflineFirst(activeExecution.route_id, user.id),
       ]);
 
-      setOperation(buildOperationState(user.id, activeAssignment, routeStops, routeVisits, activeExecution, currentPendingLoad, pendingLoadItems, inventory));
+      setOperation(buildOperationState(user.id, activeAssignment, routeStops, routeVisits, activeExecution, currentLoad, pendingLoadItems, inventory));
       setGpsEnabled(activeExecution.status === 'active');
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'No fue posible cargar la operacion';
@@ -210,16 +222,26 @@ export function OperationPage() {
     const domainLoad = mapRouteLoadToDomain(operation.pendingLoad, user.id, operation.assignment?.route_id ?? operation.execution?.route_id ?? '');
     const validation = receiveDomainLoad(domainLoad).validation;
     if (!validation.allowed) {
-      alert(validation.message);
+      setMessage(validation.message);
       return;
     }
 
     try {
-      await receiveRouteLoad(String(operation.pendingLoad.id), user.email ?? user.id);
+      const received = await receiveRouteLoad(String(operation.pendingLoad.id), user.email ?? user.id);
+      setOperation(buildOperationState(
+        user.id,
+        operation.assignment,
+        operation.stops,
+        operation.visits,
+        operation.execution,
+        received.routeLoad as Record<string, unknown>,
+        operation.pendingLoadItems,
+        operation.sellerInventory,
+      ));
       await loadOperation();
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'No fue posible recibir la carga';
-      alert(errorMessage);
+      setMessage(errorMessage);
     }
   }
 
@@ -230,26 +252,52 @@ export function OperationPage() {
     const route = operation.snapshot.route;
     if (!journey || !route) return;
 
-    const journeyValidation = operation.nextAction === 'INICIAR_JORNADA' ? startDomainJourney(journey).validation : { allowed: true, message: '' };
-    if (!journeyValidation.allowed) {
-      alert(journeyValidation.message);
-      return;
-    }
-
-    const routeValidation = startDomainRoute({ ...journey, state: 'JORNADA_INICIADA' }, route).validation;
-    if (!routeValidation.allowed) {
-      alert(routeValidation.message);
-      return;
-    }
-
     try {
+      if (operation.nextAction === 'INICIAR_JORNADA') {
+        const journeyValidation = startDomainJourney(journey).validation;
+        if (!journeyValidation.allowed) {
+          setMessage(journeyValidation.message);
+          return;
+        }
+
+        const pendingExecution = await saveLocalRouteExecution({
+          route_assignment_id: operation.assignment.id,
+          route_id: operation.assignment.route_id,
+          seller_id: user.id,
+          seller_load_id: journey.loadId ?? null,
+          started_at: new Date().toISOString(),
+          completed_at: null,
+          current_store_id: null,
+          status: 'pending',
+        });
+        setOperation(buildOperationState(
+          user.id,
+          operation.assignment,
+          operation.stops,
+          operation.visits,
+          pendingExecution as unknown as RouteExecution,
+          operation.currentLoad,
+          operation.pendingLoadItems,
+          operation.sellerInventory,
+        ));
+        setGpsEnabled(false);
+        void loadOperation();
+        return;
+      }
+
+      const routeValidation = startDomainRoute(journey, route).validation;
+      if (!routeValidation.allowed) {
+        setMessage(routeValidation.message);
+        return;
+      }
+
       const startedExecution = await startRouteExecution(operation.assignment, user.id, progress.nextStop?.store_id ?? null);
       setGpsEnabled(true);
-      setOperation(buildOperationState(user.id, operation.assignment, operation.stops, operation.visits, startedExecution, null, [], operation.sellerInventory));
+      setOperation(buildOperationState(user.id, operation.assignment, operation.stops, operation.visits, startedExecution, operation.currentLoad, operation.pendingLoadItems, operation.sellerInventory));
       if (progress.nextStop) openVisit(progress.nextStop, 'MANUAL');
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'No fue posible iniciar la operacion';
-      alert(errorMessage);
+      setMessage(errorMessage);
     }
   }
 
@@ -262,9 +310,36 @@ export function OperationPage() {
       await loadOperation();
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'No fue posible crear la ruta de prueba';
-      alert(errorMessage);
+      setMessage(errorMessage);
     } finally {
       setCreatingDevRoute(false);
+    }
+  }
+
+  async function resetTestFlow(mode: 'normal' | 'fictitious') {
+    if (!user || resettingDevFlow) return;
+
+    setResettingDevFlow(true);
+    try {
+      await resetSellerTestFlow(user.id);
+      if (mode === 'normal') {
+        await createDevTestRouteForSeller(user.id);
+      } else {
+        try {
+          await createDevTestRouteForSeller(user.id);
+        } catch (error) {
+          const recovered = await createFallbackTestLoadForSeller(user.id);
+          if (!recovered && !isDevLoadStockError(error)) throw error;
+        }
+        const createdFictitiousLoad = await createFictitiousTestLoadForSeller(user.id);
+        if (!createdFictitiousLoad) throw new Error('No fue posible crear la carga ficticia de prueba.');
+      }
+      await loadOperation();
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'No fue posible reiniciar el flujo de pruebas';
+      setMessage(errorMessage);
+    } finally {
+      setResettingDevFlow(false);
     }
   }
 
@@ -273,7 +348,7 @@ export function OperationPage() {
 
     const validation = finishDomainJourney(operation.snapshot.journey, progress.pendingStores).validation;
     if (!validation.allowed) {
-      alert(validation.message);
+      setMessage(validation.message);
       return;
     }
 
@@ -282,7 +357,7 @@ export function OperationPage() {
       await loadOperation();
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'No fue posible finalizar la jornada';
-      alert(errorMessage);
+      setMessage(errorMessage);
     }
   }
 
@@ -304,20 +379,48 @@ export function OperationPage() {
       {import.meta.env.DEV && (
         <section style={{ ...panelStyle, borderColor: '#f59e0b', background: '#fffbeb' }}>
           <p className="section-kicker">MODO DE PRUEBAS</p>
-          <h3>Ruta de prueba</h3>
-          <p>Crea una ruta real de desarrollo con tiendas, asignacion y carga pendiente del vendedor.</p>
-          <button
-            type="button"
-            onClick={() => void createTestRoute()}
-            disabled={creatingDevRoute || loading}
-            style={{
-              ...secondaryButtonStyle,
-              background: creatingDevRoute ? '#f1f5f9' : '#fff',
-              cursor: creatingDevRoute || loading ? 'not-allowed' : 'pointer',
-            }}
-          >
-            {creatingDevRoute ? 'Creando ruta de prueba...' : 'Crear ruta de prueba'}
-          </button>
+          <h3>Herramientas de prueba</h3>
+          <p>Elige como quieres restaurar el flujo del vendedor.</p>
+          <div style={{ display: 'grid', gap: '10px' }}>
+            <button
+              type="button"
+              onClick={() => void resetTestFlow('normal')}
+              disabled={resettingDevFlow || creatingDevRoute || loading}
+              style={{
+                ...secondaryButtonStyle,
+                background: resettingDevFlow ? '#f1f5f9' : '#fff',
+                cursor: resettingDevFlow || creatingDevRoute || loading ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {resettingDevFlow ? 'Reiniciando flujo...' : 'Reinicio normal'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void resetTestFlow('fictitious')}
+              disabled={resettingDevFlow || creatingDevRoute || loading}
+              style={{
+                ...primaryButtonStyle,
+                background: resettingDevFlow ? '#94a3b8' : '#2563eb',
+                cursor: resettingDevFlow || creatingDevRoute || loading ? 'not-allowed' : 'pointer',
+              }}
+            >
+              {resettingDevFlow ? 'Reiniciando flujo...' : 'Reinicio con carga ficticia'}
+            </button>
+            {nextAction === 'ESPERAR_RUTA' && (
+              <button
+                type="button"
+                onClick={() => void createTestRoute()}
+                disabled={creatingDevRoute || resettingDevFlow || loading}
+                style={{
+                  ...secondaryButtonStyle,
+                  background: creatingDevRoute ? '#f1f5f9' : '#fff',
+                  cursor: creatingDevRoute || resettingDevFlow || loading ? 'not-allowed' : 'pointer',
+                }}
+              >
+                {creatingDevRoute ? 'Creando ruta de prueba...' : 'Crear ruta de prueba'}
+              </button>
+            )}
+          </div>
         </section>
       )}
 
@@ -346,7 +449,7 @@ export function OperationPage() {
               <div style={{ display: 'grid', gap: '8px', marginTop: '10px' }}>
                 {operation.pendingLoadItems.map((item) => (
                   <div key={String(item.id)} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
-                    <span>{String(item.product_name ?? item.product_id ?? 'Producto')}</span>
+                    <span>{getRouteLoadItemProductName(item, productNames)}</span>
                     <strong>{Number(item.quantity ?? item.loaded_quantity ?? item.planned_quantity ?? 0)}</strong>
                   </div>
                 ))}
@@ -359,16 +462,47 @@ export function OperationPage() {
         </section>
       )}
 
-      {(nextAction === 'INICIAR_JORNADA' || nextAction === 'INICIAR_RUTA') && operation?.assignment && (
+      {nextAction === 'INICIAR_JORNADA' && operation?.assignment && (
         <section style={panelStyle}>
-          <h3>{nextAction === 'INICIAR_JORNADA' ? 'INICIAR JORNADA' : 'INICIAR RUTA'}</h3>
+          <p className="section-kicker">Inicio de jornada</p>
+          <h2>Hola, {sellerName}</h2>
+          <p>Bienvenido.</p>
+          <p>Hoy tienes asignado:</p>
+          <div style={{ display: 'grid', gap: '10px', margin: '16px 0' }}>
+            <Metric label="Ruta asignada" value={`${operation.assignment.routes?.code ?? ''} ${operation.assignment.routes?.name ?? ''}`.trim() || operation.assignment.route_id} />
+            <Metric label="Tiendas por visitar" value={progress.totalStores} />
+            <Metric label="Tiempo estimado" value={`${remainingMinutes} min`} />
+            <Metric label="Kilometros aproximados" value={`${estimatedKilometers.toFixed(1)} km`} />
+            <Metric label="Inventario asignado" value={loadedInventoryPieces > 0 ? `${loadedInventoryPieces} piezas` : 'Pendiente por confirmar'} />
+          </div>
+          <button type="button" onClick={() => void beginJourneyOrRoute()} style={primaryButtonStyle}>
+            COMENZAR JORNADA
+          </button>
+        </section>
+      )}
+
+      {nextAction === 'INICIAR_RUTA' && operation?.assignment && (
+        <section style={panelStyle}>
+          <p className="section-kicker">Carga recibida</p>
+          <h3>Carga recibida correctamente</h3>
+          <div style={{ display: 'grid', gap: '8px', margin: '12px 0' }}>
+            {operation.pendingLoadItems.length === 0 ? (
+              <p>Sin detalle de productos cargados localmente.</p>
+            ) : (
+              operation.pendingLoadItems.map((item) => (
+                <div key={String(item.id)} style={{ display: 'flex', justifyContent: 'space-between', gap: '12px' }}>
+                  <span>{getRouteLoadItemProductName(item, productNames)}</span>
+                  <strong>{Number(item.quantity ?? item.loaded_quantity ?? item.planned_quantity ?? 0)}</strong>
+                </div>
+              ))
+            )}
+          </div>
           <p>Fecha: {new Date().toLocaleDateString()}</p>
           <p>Hora: {new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</p>
           <p>Ruta: {operation.assignment.routes?.code} - {operation.assignment.routes?.name}</p>
           <p>Tiendas: {progress.totalStores}</p>
-          <p>Inventario disponible: {operation.sellerInventory.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0)} piezas</p>
           <button type="button" onClick={() => void beginJourneyOrRoute()} style={primaryButtonStyle}>
-            COMENZAR
+            INICIAR RUTA
           </button>
         </section>
       )}
@@ -550,4 +684,27 @@ async function getRouteAssignmentForExecution(sellerId: string, execution: Route
       name: 'Ruta activa',
     },
   } satisfies RouteAssignment;
+}
+
+function isDevLoadStockError(error: unknown) {
+  const message = error instanceof Error ? error.message : String(error ?? '');
+  return message.includes('stock') || message.includes('carga de prueba');
+}
+
+function buildProductNameMap(products: Record<string, unknown>[]) {
+  const names = new Map<string, string>();
+  for (const product of products) {
+    const id = String(product.id ?? product.local_id ?? product.remote_id ?? '');
+    const name = String(product.name ?? '').trim();
+    if (id && name) names.set(id, name);
+  }
+  return names;
+}
+
+function getRouteLoadItemProductName(item: Record<string, unknown>, productNames: Map<string, string>) {
+  const explicitName = String(item.product_name ?? item.productName ?? '').trim();
+  if (explicitName) return explicitName;
+
+  const productId = String(item.product_id ?? item.productId ?? '').trim();
+  return productNames.get(productId) ?? 'Producto sin nombre';
 }

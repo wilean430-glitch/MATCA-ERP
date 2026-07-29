@@ -57,7 +57,7 @@ export function validateCargaPuedeRecibirse(load: CargaVendedor): DomainValidati
 
 export function validateJornadaPuedeIniciarse(journey: JornadaVendedor): DomainValidationResult {
   if (!canTransition(sellerJourneyTransitions, journey.state, 'JORNADA_INICIADA')) {
-    return reject('JORNADA_NO_INICIABLE', 'La jornada requiere carga recibida antes de iniciar.');
+    return reject('JORNADA_NO_INICIABLE', 'La jornada no puede iniciar en su estado actual.');
   }
 
   return allow('JORNADA_INICIABLE', 'La jornada puede iniciarse.');
@@ -162,7 +162,25 @@ export function validateCambioAfectaInventario(change: CambioProducto): DomainVa
     return reject('CAMBIO_NO_CONFIRMABLE', 'El cambio no puede afectar inventario en su estado actual.');
   }
 
-  return validateCambioConMotivo(change);
+  const motiveValidation = validateCambioConMotivo(change);
+  if (!motiveValidation.allowed) return motiveValidation;
+
+  const receivedTotal = change.receivedItems.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
+  const deliveredTotal = change.deliveredItems.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0);
+
+  if (change.receivedItems.length === 0 || receivedTotal <= 0) {
+    return reject('CAMBIO_SIN_PRODUCTO_RECIBIDO', 'Todo cambio requiere producto recibido y cantidad recibida.');
+  }
+
+  if (change.deliveredItems.length === 0 || deliveredTotal <= 0) {
+    return reject('CAMBIO_SIN_PRODUCTO_ENTREGADO', 'Todo cambio requiere producto entregado y cantidad entregada.');
+  }
+
+  if (receivedTotal !== deliveredTotal) {
+    return reject('CAMBIO_CANTIDAD_DISTINTA', 'La cantidad recibida debe ser igual a la cantidad entregada.');
+  }
+
+  return allow('CAMBIO_COMPLETO', 'El cambio esta completo.');
 }
 
 export function validateRemisionPuedeGenerarse(remission: Remision, sale: Venta, payment?: Cobro | null): DomainValidationResult {

@@ -1,3 +1,4 @@
+import type { ReactElement } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { AppShell } from '@/components/layout/AppShell';
 import { AuthGuard } from '@/features/auth/AuthGuard';
@@ -23,6 +24,7 @@ import RecipeEditPage from '@/pages/RecipeEditPage';
 import RecipesPage from '@/pages/RecipesPage';
 import { RoutesPage } from '@/pages/RoutesPage';
 import { ProductsPage } from '@/pages/ProductsPage';
+import { PlanningPage } from '@/pages/PlanningPage';
 import { StoresPage } from '@/pages/StoresPage';
 import { VisitPage } from '@/pages/VisitPage';
 import { OperationPage } from '@/pages/OperationPage';
@@ -33,6 +35,19 @@ import { RouteReceptionDetailPage } from '@/pages/RouteReceptionDetailPage';
 import { AdminRouteAssignmentsPage } from '@/pages/AdminRouteAssignmentsPage';
 import { UsersPage } from '@/pages/UsersPage';
 import { SyncPage } from '@/pages/SyncPage';
+import type { AppRole } from '@/config/roles';
+
+const requireRoles = (allow: AppRole[], element: ReactElement) => (
+  <RequireRole allow={allow}>{element}</RequireRole>
+);
+
+const ADMIN: AppRole[] = ['Administrador'];
+const ADMIN_SUPERVISOR: AppRole[] = ['Administrador', 'Supervisor'];
+const ADMIN_PRODUCCION: AppRole[] = ['Administrador', 'Produccion'];
+const ADMIN_SUPERVISOR_PRODUCCION: AppRole[] = ['Administrador', 'Supervisor', 'Produccion'];
+const VENDEDOR: AppRole[] = ['Vendedor'];
+const PROSPECTOR: AppRole[] = ['Prospector'];
+const INVENTORY_ROLES: AppRole[] = ['Administrador', 'Produccion', 'Vendedor'];
 
 export const router = createBrowserRouter([
   {
@@ -48,46 +63,47 @@ export const router = createBrowserRouter([
     ),
     children: [
       {
-  path: 'visit/:storeId',
-  element: <VisitPage />,
-},
+        path: 'visit/:storeId',
+        element: requireRoles(VENDEDOR, <VisitPage />),
+      },
       { index: true, element: <RoleHomePage /> },
-      { path: 'operacion', element: <OperationPage /> },
-      { path: 'ruta', element: <RouteExecutionPage /> },
-      { path: 'visitas', element: <PlaceholderPage title="Visitas" /> },
-      { path: 'inventario', element: <InventoryPage /> },
-      { path: 'inventario/:id', element: <InventoryDetailPage /> },
-      { path: 'cierre', element: <RouteClosurePage /> },
-      { path: 'recepcion', element: <RouteReceptionPage /> },
-      { path: 'recepcion/:routeClosureId', element: <RouteReceptionDetailPage /> },
-      { path: 'sync', element: <SyncPage /> },
-      { path: 'monitoreo', element: <PlaceholderPage title="Monitoreo" /> },
-      { path: 'vendedores', element: <PlaceholderPage title="Vendedores" /> },
-      { path: 'alertas', element: <PlaceholderPage title="Alertas" /> },
-      { path: 'productos', element: <ProductsPage /> },
-      { path: 'productos/nuevo', element: <ProductCreatePage /> },
-      { path: 'productos/:id', element: <ProductViewPage /> },
-      { path: 'productos/:id/editar', element: <ProductEditPage /> },
-      { path: 'tiendas', element: <StoresPage /> },
-      { path: 'rutas', element: <RoutesPage /> },
-      { path: 'asignaciones-ruta', element: <AdminRouteAssignmentsPage /> },
-      { path: 'carga', element: <PlaceholderPage title="Planeacion de carga" /> },
-      { path: 'ventas', element: <PlaceholderPage title="Ventas" /> },
-      { path: 'cambios', element: <PlaceholderPage title="Cambios" /> },
-      { path: 'produccion', element: <ProductionPage /> },
-      { path: 'produccion/nueva', element: <ProductionCreatePage /> },
-      { path: 'produccion/:id', element: <ProductionViewPage /> },
-      { path: 'recetas', element: <RecipesPage /> },
-      { path: 'recetas/nueva', element: <RecipeCreatePage /> },
-      { path: 'recetas/:id', element: <RecipeDetailPage /> },
-      { path: 'recetas/:id/editar', element: <RecipeEditPage /> },
-      { path: 'compras', element: <PurchasesPage /> },
-      { path: 'compras/nueva', element: <PurchaseCreatePage /> },
-      { path: 'compras/:id', element: <PurchaseViewPage /> },
-      { path: 'prospectos', element: <PlaceholderPage title="Prospectos" /> },
-      { path: 'usuarios', element: <RequireRole allow={['Administrador']}><UsersPage /></RequireRole> },
-      { path: 'reportes', element: <PlaceholderPage title="Reportes" /> },
-      { path: 'configuracion', element: <PlaceholderPage title="Configuracion" /> },
+      { path: 'operacion', element: requireRoles(VENDEDOR, <OperationPage />) },
+      { path: 'ruta', element: requireRoles(VENDEDOR, <RouteExecutionPage />) },
+      { path: 'visitas', element: requireRoles(PROSPECTOR, <PlaceholderPage title="Visitas" />) },
+      { path: 'inventario', element: requireRoles(INVENTORY_ROLES, <InventoryPage />) },
+      { path: 'inventario/:id', element: requireRoles(INVENTORY_ROLES, <InventoryDetailPage />) },
+      { path: 'cierre', element: requireRoles(ADMIN_SUPERVISOR, <RouteClosurePage />) },
+      { path: 'recepcion', element: requireRoles(ADMIN_SUPERVISOR, <RouteReceptionPage />) },
+      { path: 'recepcion/:routeClosureId', element: requireRoles(ADMIN_SUPERVISOR, <RouteReceptionDetailPage />) },
+      { path: 'sync', element: requireRoles(PROSPECTOR, <SyncPage />) },
+      { path: 'monitoreo', element: requireRoles(ADMIN_SUPERVISOR, <PlaceholderPage title="Monitoreo" />) },
+      { path: 'vendedores', element: requireRoles(ADMIN_SUPERVISOR, <PlaceholderPage title="Vendedores" />) },
+      { path: 'alertas', element: requireRoles(ADMIN_SUPERVISOR, <PlaceholderPage title="Alertas" />) },
+      { path: 'productos', element: requireRoles(ADMIN, <ProductsPage />) },
+      { path: 'planeacion', element: requireRoles(ADMIN_PRODUCCION, <PlanningPage />) },
+      { path: 'productos/nuevo', element: requireRoles(ADMIN, <ProductCreatePage />) },
+      { path: 'productos/:id', element: requireRoles(ADMIN, <ProductViewPage />) },
+      { path: 'productos/:id/editar', element: requireRoles(ADMIN, <ProductEditPage />) },
+      { path: 'tiendas', element: requireRoles(ADMIN, <StoresPage />) },
+      { path: 'rutas', element: requireRoles(ADMIN_SUPERVISOR, <RoutesPage />) },
+      { path: 'asignaciones-ruta', element: requireRoles(ADMIN, <AdminRouteAssignmentsPage />) },
+      { path: 'carga', element: requireRoles(ADMIN, <PlaceholderPage title="Planeacion de carga" />) },
+      { path: 'ventas', element: requireRoles(ADMIN, <PlaceholderPage title="Ventas" />) },
+      { path: 'cambios', element: requireRoles(ADMIN, <PlaceholderPage title="Cambios" />) },
+      { path: 'produccion', element: requireRoles(ADMIN_PRODUCCION, <ProductionPage />) },
+      { path: 'produccion/nueva', element: requireRoles(ADMIN_PRODUCCION, <ProductionCreatePage />) },
+      { path: 'produccion/:id', element: requireRoles(ADMIN_PRODUCCION, <ProductionViewPage />) },
+      { path: 'recetas', element: requireRoles(ADMIN_PRODUCCION, <RecipesPage />) },
+      { path: 'recetas/nueva', element: requireRoles(ADMIN_PRODUCCION, <RecipeCreatePage />) },
+      { path: 'recetas/:id', element: requireRoles(ADMIN_PRODUCCION, <RecipeDetailPage />) },
+      { path: 'recetas/:id/editar', element: requireRoles(ADMIN_PRODUCCION, <RecipeEditPage />) },
+      { path: 'compras', element: requireRoles(ADMIN_PRODUCCION, <PurchasesPage />) },
+      { path: 'compras/nueva', element: requireRoles(ADMIN_PRODUCCION, <PurchaseCreatePage />) },
+      { path: 'compras/:id', element: requireRoles(ADMIN_PRODUCCION, <PurchaseViewPage />) },
+      { path: 'prospectos', element: requireRoles(PROSPECTOR, <PlaceholderPage title="Prospectos" />) },
+      { path: 'usuarios', element: requireRoles(ADMIN, <UsersPage />) },
+      { path: 'reportes', element: requireRoles(ADMIN_SUPERVISOR_PRODUCCION, <PlaceholderPage title="Reportes" />) },
+      { path: 'configuracion', element: requireRoles(ADMIN, <PlaceholderPage title="Configuracion" />) },
     ],
   },
   { path: '/404', element: <NotFoundPage /> },

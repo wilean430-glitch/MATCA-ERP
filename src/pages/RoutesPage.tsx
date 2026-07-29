@@ -5,6 +5,7 @@ type Route = {
   id: string;
   code: string;
   name: string;
+  deleted_at?: string | null;
 };
 
 type Store = {
@@ -83,11 +84,21 @@ const dangerButtonStyle = {
   cursor: 'pointer',
 } satisfies React.CSSProperties;
 
+type RouteReference = {
+  label: string;
+  table: string;
+  column: string;
+  count: number;
+};
+
 export function RoutesPage() {
   const [routes, setRoutes] = useState<Route[]>([]);
   const [routeStores, setRouteStores] = useState<RouteStore[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
   const [loading, setLoading] = useState(true);
+  const [message, setMessage] = useState('');
+  const [archiveCandidate, setArchiveCandidate] = useState<Route | null>(null);
+  const [archiveReferences, setArchiveReferences] = useState<RouteReference[]>([]);
   const [showForm, setShowForm] = useState(false);
   const [routeCode, setRouteCode] = useState('');
   const [routeName, setRouteName] = useState('');
@@ -97,10 +108,10 @@ export function RoutesPage() {
   const [selectedStoresByRoute, setSelectedStoresByRoute] = useState<Record<string, string>>({});
 
   async function loadRoutes() {
-    const { data, error } = await supabase.from('routes').select('id, code, name').order('name');
+    const { data, error } = await supabase.from('routes').select('id, code, name, deleted_at').is('deleted_at', null).order('name');
 
     if (error) {
-      alert(error.message);
+      setMessage(error.message);
       return;
     }
 
@@ -128,7 +139,7 @@ export function RoutesPage() {
       .order('sequence', { ascending: true });
 
     if (error) {
-      alert(error.message);
+      setMessage(error.message);
       return;
     }
 
@@ -144,7 +155,7 @@ export function RoutesPage() {
     const { data, error } = await supabase.from('stores').select('id, name, code').order('name');
 
     if (error) {
-      alert(error.message);
+      setMessage(error.message);
       return;
     }
 
@@ -165,7 +176,7 @@ export function RoutesPage() {
     event.preventDefault();
 
     if (!routeCode.trim() || !routeName.trim()) {
-      alert('Completa todos los campos');
+      setMessage('Completa todos los campos');
       return;
     }
 
@@ -175,10 +186,11 @@ export function RoutesPage() {
     });
 
     if (error) {
-      alert(error.message);
+      setMessage(error.message);
       return;
     }
 
+    setMessage('Ruta creada correctamente.');
     setRouteCode('');
     setRouteName('');
     setShowForm(false);
@@ -201,7 +213,7 @@ export function RoutesPage() {
     if (!editingRouteId) return;
 
     if (!editRouteCode.trim() || !editRouteName.trim()) {
-      alert('Completa codigo y nombre');
+      setMessage('Completa codigo y nombre');
       return;
     }
 
@@ -214,33 +226,62 @@ export function RoutesPage() {
       .eq('id', editingRouteId);
 
     if (error) {
-      alert(error.message);
+      setMessage(error.message);
       return;
     }
 
+    setMessage('Ruta actualizada correctamente.');
     cancelEditRoute();
     await loadRoutes();
   }
 
   async function deleteRoute(route: Route) {
-    const confirmed = window.confirm(`Eliminar la ruta "${route.name}" y sus tiendas asignadas?`);
+    setArchiveCandidate(null);
+    setArchiveReferences([]);
+    let references: RouteReference[];
+
+    try {
+      references = await getRouteHistoricalReferences(route.id);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No fue posible validar el historial de la ruta.');
+      return;
+    }
+
+    if (references.length > 0) {
+      setArchiveCandidate(route);
+      setArchiveReferences(references);
+      setMessage('Esta ruta ya contiene informacion historica y no puede eliminarse. Puedes archivarla para dejar de utilizarla sin perder el historial.');
+      return;
+    }
+
+    const confirmed = window.confirm(`Eliminar definitivamente la ruta "${route.name}" y sus tiendas asignadas?`);
 
     if (!confirmed) return;
 
-    const { error: routeStoresError } = await supabase.from('route_stores').delete().eq('route_id', route.id);
+    try {
+      await deleteUnusedRoute(route.id);
+      setMessage('Ruta eliminada correctamente.');
+      await loadPageData();
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No fue posible eliminar la ruta.');
+      return;
+    }
+  }
 
-    if (routeStoresError) {
-      alert(routeStoresError.message);
+  async function archiveRoute(route: Route) {
+    const confirmed = window.confirm(`Archivar la ruta "${route.name}"?`);
+    if (!confirmed) return;
+
+    const { error } = await supabase.from('routes').update({ deleted_at: new Date().toISOString() }).eq('id', route.id);
+
+    if (error) {
+      setMessage(error.message);
       return;
     }
 
-    const { error: routeError } = await supabase.from('routes').delete().eq('id', route.id);
-
-    if (routeError) {
-      alert(routeError.message);
-      return;
-    }
-
+    setMessage('Ruta archivada correctamente. El historial se conserva y la ruta ya no aparecera en listas activas.');
+    setArchiveCandidate(null);
+    setArchiveReferences([]);
     await loadPageData();
   }
 
@@ -255,7 +296,7 @@ export function RoutesPage() {
     const storeId = selectedStoresByRoute[routeId];
 
     if (!storeId) {
-      alert('Selecciona una tienda');
+      setMessage('Selecciona una tienda');
       return;
     }
 
@@ -270,7 +311,7 @@ export function RoutesPage() {
     });
 
     if (error) {
-      alert(error.message);
+      setMessage(error.message);
       return;
     }
 
@@ -291,7 +332,7 @@ export function RoutesPage() {
     const { error } = await supabase.from('route_stores').delete().eq('id', routeStore.id);
 
     if (error) {
-      alert(error.message);
+      setMessage(error.message);
       return;
     }
 
@@ -310,6 +351,23 @@ export function RoutesPage() {
     <div className="page">
       <p className="section-kicker">MODULO</p>
       <h2>Rutas</h2>
+
+      {message && (
+        <section style={{ ...cardStyle, borderColor: archiveCandidate ? '#f59e0b' : '#cbd5e1' }}>
+          <p style={{ margin: 0 }}>{message}</p>
+          {archiveCandidate && (
+            <div style={{ marginTop: '12px' }}>
+              <p style={{ marginTop: 0 }}>Referencias encontradas: {archiveReferences.map((reference) => `${reference.label}: ${reference.count}`).join(', ')}</p>
+              <button type="button" onClick={() => void archiveRoute(archiveCandidate)} style={dangerButtonStyle}>
+                ARCHIVAR RUTA
+              </button>
+              <button type="button" onClick={() => { setArchiveCandidate(null); setArchiveReferences([]); setMessage(''); }} style={secondaryButtonStyle}>
+                Cancelar
+              </button>
+            </div>
+          )}
+        </section>
+      )}
 
       <button type="button" onClick={() => setShowForm((current) => !current)} style={primaryButtonStyle}>
         Generar ruta
@@ -367,6 +425,51 @@ export function RoutesPage() {
       </div>
     </div>
   );
+}
+
+async function deleteUnusedRoute(routeId: string) {
+  const { error: routeStoresError } = await supabase.from('route_stores').delete().eq('route_id', routeId);
+  if (routeStoresError) throw routeStoresError;
+
+  const { error: routeError } = await supabase.from('routes').delete().eq('id', routeId);
+  if (routeError) throw new Error('No fue posible eliminar la ruta. Si contiene historial operativo, debe archivarse.');
+}
+
+async function getRouteHistoricalReferences(routeId: string) {
+  const checks = [
+    { label: 'visitas', table: 'visits', column: 'route_id' },
+    { label: 'ventas', table: 'sales', column: 'route_id' },
+    { label: 'asignaciones', table: 'route_assignments', column: 'route_id' },
+    { label: 'ejecuciones', table: 'route_executions', column: 'route_id' },
+    { label: 'cargas', table: 'seller_loads', column: 'route_plan_id' },
+    { label: 'cargas', table: 'seller_loads', column: 'route_id' },
+    { label: 'route_loads', table: 'route_loads', column: 'route_id' },
+    { label: 'route_loads', table: 'route_loads', column: 'route_plan_id' },
+    { label: 'recepciones', table: 'route_receptions', column: 'route_id' },
+    { label: 'cierres', table: 'route_closures', column: 'route_id' },
+    { label: 'cierres', table: 'route_closures', column: 'route_plan_id' },
+    { label: 'propuestas de carga', table: 'route_load_proposals', column: 'route_id' },
+  ];
+
+  const results = await Promise.all(checks.map((check) => countRouteReference(check.label, check.table, check.column, routeId)));
+  return results.filter((reference): reference is RouteReference => Boolean(reference && reference.count > 0));
+}
+
+async function countRouteReference(label: string, table: string, column: string, routeId: string) {
+  const { count, error } = await supabase.from(table).select(column, { count: 'exact', head: true }).eq(column, routeId);
+
+  if (error) {
+    const code = String(error.code ?? '');
+    if (code === '42P01' || code === '42703') return null;
+    throw error;
+  }
+
+  return {
+    label,
+    table,
+    column,
+    count: count ?? 0,
+  };
 }
 
 function RouteCard({

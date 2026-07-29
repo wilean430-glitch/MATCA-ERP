@@ -19,6 +19,7 @@ export type OperationState = {
   stops: RouteStoreStop[];
   visits: RouteVisit[];
   execution: RouteExecution | null;
+  currentLoad: Record<string, unknown> | null;
   pendingLoad: Record<string, unknown> | null;
   pendingLoadItems: Record<string, unknown>[];
   sellerInventory: Record<string, unknown>[];
@@ -30,23 +31,32 @@ export function selectPendingRouteLoad(loads: Record<string, unknown>[]) {
   return loads.find((load) => mapLegacyLoadStatus(load.status) === 'PENDIENTE' && !load.inventory_applied_at && !load.inventoryAppliedAt) ?? null;
 }
 
+export function selectCurrentRouteLoad(loads: Record<string, unknown>[], routeId?: string | null) {
+  const routeLoads = routeId
+    ? loads.filter((load) => String(load.route_plan_id ?? load.route_id ?? '') === routeId || String(load.routePlanId ?? '') === routeId)
+    : loads;
+
+  return routeLoads.find((load) => mapLegacyLoadStatus(load.status) !== 'CANCELADA') ?? null;
+}
+
 export function buildOperationState(
   sellerId: string,
   assignment: RouteAssignment | null,
   stops: RouteStoreStop[],
   visits: RouteVisit[],
   execution: RouteExecution | null,
-  pendingLoad: Record<string, unknown> | null,
+  currentLoad: Record<string, unknown> | null,
   pendingLoadItems: Record<string, unknown>[],
   sellerInventory: Record<string, unknown>[],
 ): OperationState {
-  const snapshot = buildSnapshot(sellerId, assignment, stops, visits, execution, pendingLoad);
+  const snapshot = buildSnapshot(sellerId, assignment, stops, visits, execution, currentLoad);
   return {
     assignment,
     stops,
     visits,
     execution,
-    pendingLoad,
+    currentLoad,
+    pendingLoad: currentLoad && mapLegacyLoadStatus(currentLoad.status) === 'PENDIENTE' ? currentLoad : null,
     pendingLoadItems,
     sellerInventory,
     snapshot,
@@ -73,17 +83,19 @@ function buildSnapshot(
   stops: RouteStoreStop[],
   visits: RouteVisit[],
   execution: RouteExecution | null,
-  pendingLoad: Record<string, unknown> | null,
+  currentLoad: Record<string, unknown> | null,
 ): SellerOperationSnapshot {
   const progress = calculateSellerRouteProgress(stops, visits);
-  const routeId = assignment?.route_id ?? execution?.route_id ?? String(pendingLoad?.route_plan_id ?? '');
-  const currentVisit = getCurrentDomainVisit(sellerId, routeId, execution, visits);
-  const journey = mapJourney(sellerId, routeId, pendingLoad, execution, progress.pendingStores);
+  const routeId = assignment?.route_id ?? execution?.route_id ?? String(currentLoad?.route_plan_id ?? currentLoad?.route_id ?? '');
+  const load = currentLoad ? mapRouteLoadToDomain(currentLoad, sellerId, routeId) : null;
+  const journey = mapJourney(sellerId, routeId, load, execution, progress.pendingStores);
+  const routeStarted = journey?.state === 'EN_OPERACION';
+  const currentVisit = routeStarted ? getCurrentDomainVisit(sellerId, routeId, execution, visits) : null;
 
   return {
     journey,
     route: assignment || execution ? mapAssignedRoute(sellerId, assignment, execution, progress) : null,
-    load: pendingLoad ? mapRouteLoadToDomain(pendingLoad, sellerId, routeId) : null,
+    load,
     currentVisit,
     currentSale: null,
     pendingStores: progress.pendingStores,
@@ -97,18 +109,43 @@ function buildSnapshot(
 function mapJourney(
   sellerId: string,
   routeId: string,
-  pendingLoad: Record<string, unknown> | null,
+  load: CargaVendedor | null,
   execution: RouteExecution | null,
   pendingStores: number,
 ): JornadaVendedor | null {
-  if (!routeId && !pendingLoad) return null;
-  if (pendingLoad) {
+  if (!routeId && !load) return null;
+  if (execution?.status === 'pending') {
     return {
-      id: `journey:${sellerId}:${routeId || pendingLoad.id}`,
+      id: execution.id,
+      sellerId,
+      routeId,
+      loadId: load?.id ?? null,
+      state: 'JORNADA_INICIADA',
+      startedAt: execution.started_at,
+    };
+  }
+
+  if (load?.state === 'PENDIENTE') {
+    return {
+      id: `journey:${sellerId}:${routeId || load.id}`,
       sellerId,
       routeId: routeId || null,
-      loadId: String(pendingLoad.id),
+      loadId: load.id,
       state: 'CARGA_PENDIENTE',
+    };
+  }
+
+  const loadWasReceivedAfterExecutionStarted =
+    Boolean(load?.receivedAt && execution?.started_at) &&
+    new Date(String(load?.receivedAt)).getTime() > new Date(String(execution?.started_at)).getTime();
+
+  if (load?.state === 'RECIBIDA' && (!execution || loadWasReceivedAfterExecutionStarted)) {
+    return {
+      id: `journey:${sellerId}:${routeId || load.id}`,
+      sellerId,
+      routeId: routeId || null,
+      loadId: load.id,
+      state: 'CARGA_RECIBIDA',
     };
   }
 
@@ -117,7 +154,8 @@ function mapJourney(
       id: `journey:${sellerId}:${routeId}`,
       sellerId,
       routeId,
-      state: 'CARGA_RECIBIDA',
+      loadId: load?.id ?? null,
+      state: load?.state === 'RECIBIDA' ? 'CARGA_RECIBIDA' : 'SIN_RUTA',
     };
   }
 

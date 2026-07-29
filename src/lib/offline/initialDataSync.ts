@@ -14,7 +14,21 @@ type InitialDataSyncResult = {
   sellerInventory: number;
   routeClosures: number;
   routeClosureItems: number;
+  smartProductionOrders: number;
+  smartProductionOrderItems: number;
+  routeLoadProposals: number;
+  routeLoadProposalItems: number;
 };
+
+type CacheableRemoteTable =
+  | 'routeLoads'
+  | 'routeLoadItems'
+  | 'routeClosures'
+  | 'routeClosureItems'
+  | 'smartProductionOrders'
+  | 'smartProductionOrderItems'
+  | 'routeLoadProposals'
+  | 'routeLoadProposalItems';
 
 async function cacheStores(stores: Record<string, unknown>[]) {
   const now = nowIso();
@@ -33,7 +47,7 @@ async function cacheStores(stores: Record<string, unknown>[]) {
   );
 }
 
-async function cacheSyncedRemoteRows(tableName: 'routeLoads' | 'routeLoadItems' | 'routeClosures' | 'routeClosureItems', rows: Record<string, unknown>[]) {
+async function cacheSyncedRemoteRows(tableName: CacheableRemoteTable, rows: Record<string, unknown>[]) {
   const table = offlineDb.table(tableName);
   const now = nowIso();
 
@@ -72,6 +86,10 @@ export async function syncInitialOfflineData(_userId: string): Promise<InitialDa
         sellerInventory: 0,
         routeClosures: 0,
         routeClosureItems: 0,
+        smartProductionOrders: 0,
+        smartProductionOrderItems: 0,
+        routeLoadProposals: 0,
+        routeLoadProposalItems: 0,
     };
   }
 
@@ -188,6 +206,8 @@ export async function syncInitialOfflineData(_userId: string): Promise<InitialDa
     await cacheSyncedRemoteRows('routeClosureItems', routeClosureItems);
   }
 
+  const planningArtifacts = await cacheSmartPlanningArtifacts();
+
   return {
     products: products?.length ?? 0,
     stores: stores?.length ?? 0,
@@ -198,6 +218,66 @@ export async function syncInitialOfflineData(_userId: string): Promise<InitialDa
     sellerInventory: sellerInventoryRows,
     routeClosures: cachedRouteClosures.length,
     routeClosureItems: routeClosureItems.length,
+    smartProductionOrders: planningArtifacts.smartProductionOrders,
+    smartProductionOrderItems: planningArtifacts.smartProductionOrderItems,
+    routeLoadProposals: planningArtifacts.routeLoadProposals,
+    routeLoadProposalItems: planningArtifacts.routeLoadProposalItems,
+  };
+}
+
+async function cacheSmartPlanningArtifacts() {
+  const empty = {
+    smartProductionOrders: 0,
+    smartProductionOrderItems: 0,
+    routeLoadProposals: 0,
+    routeLoadProposalItems: 0,
+  };
+
+  const { data: orders, error: ordersError } = await supabase
+    .from('smart_production_orders')
+    .select('*')
+    .order('created_at', { ascending: false });
+  if (ordersError) return empty;
+
+  const smartProductionOrders = (orders ?? []) as Record<string, unknown>[];
+  await cacheSyncedRemoteRows('smartProductionOrders', smartProductionOrders);
+
+  const orderIds = smartProductionOrders.map((order) => order.id).filter(Boolean).map(String);
+  let smartProductionOrderItems: Record<string, unknown>[] = [];
+  let routeLoadProposals: Record<string, unknown>[] = [];
+  let routeLoadProposalItems: Record<string, unknown>[] = [];
+
+  if (orderIds.length > 0) {
+    const [{ data: items, error: itemsError }, { data: proposals, error: proposalsError }] = await Promise.all([
+      supabase.from('smart_production_order_items').select('*').in('production_order_id', orderIds),
+      supabase.from('route_load_proposals').select('*').in('production_order_id', orderIds),
+    ]);
+
+    if (!itemsError) {
+      smartProductionOrderItems = (items ?? []) as Record<string, unknown>[];
+      await cacheSyncedRemoteRows('smartProductionOrderItems', smartProductionOrderItems);
+    }
+
+    if (!proposalsError) {
+      routeLoadProposals = (proposals ?? []) as Record<string, unknown>[];
+      await cacheSyncedRemoteRows('routeLoadProposals', routeLoadProposals);
+    }
+  }
+
+  const proposalIds = routeLoadProposals.map((proposal) => proposal.id).filter(Boolean).map(String);
+  if (proposalIds.length > 0) {
+    const { data: items, error } = await supabase.from('route_load_proposal_items').select('*').in('proposal_id', proposalIds);
+    if (!error) {
+      routeLoadProposalItems = (items ?? []) as Record<string, unknown>[];
+      await cacheSyncedRemoteRows('routeLoadProposalItems', routeLoadProposalItems);
+    }
+  }
+
+  return {
+    smartProductionOrders: smartProductionOrders.length,
+    smartProductionOrderItems: smartProductionOrderItems.length,
+    routeLoadProposals: routeLoadProposals.length,
+    routeLoadProposalItems: routeLoadProposalItems.length,
   };
 }
 

@@ -249,7 +249,7 @@ export function RouteExecutionPage() {
             ? String((error as { message: unknown }).message)
             : 'No fue posible iniciar la ruta';
 
-      alert(message);
+      setRouteLoadMessage(message);
     }
   }
 
@@ -265,7 +265,7 @@ export function RouteExecutionPage() {
       void loadRoute();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'No fue posible recibir la carga';
-      alert(message);
+      setRouteLoadMessage(message);
     }
   }
 
@@ -278,7 +278,7 @@ export function RouteExecutionPage() {
       await loadRoute();
     } catch (error) {
       const message = error instanceof Error ? error.message : 'No fue posible crear la ruta de prueba';
-      alert(message);
+      setRouteLoadMessage(message);
     } finally {
       setCreatingDevRoute(false);
     }

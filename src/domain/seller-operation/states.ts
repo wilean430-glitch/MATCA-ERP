@@ -61,7 +61,7 @@ export type StateTransitionMap<TState extends string> = Record<TState, readonly 
 
 export const sellerJourneyTransitions: StateTransitionMap<SellerJourneyState> = {
   SIN_RUTA: ['CARGA_PENDIENTE'],
-  CARGA_PENDIENTE: ['CARGA_RECIBIDA'],
+  CARGA_PENDIENTE: ['CARGA_RECIBIDA', 'JORNADA_INICIADA'],
   CARGA_RECIBIDA: ['JORNADA_INICIADA'],
   JORNADA_INICIADA: ['RUTA_INICIADA'],
   RUTA_INICIADA: ['EN_OPERACION'],

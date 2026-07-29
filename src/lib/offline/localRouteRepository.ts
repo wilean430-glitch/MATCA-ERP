@@ -117,6 +117,7 @@ async function findExistingRouteExecution(localId: string, payload: Record<strin
   const routeId = payload.route_id ? String(payload.route_id) : null;
   const sellerId = payload.seller_id ? String(payload.seller_id) : null;
   if (!routeId || !sellerId) return null;
+  if (payload.status === 'pending') return null;
 
   const executions = await offlineDb.routeExecutions.where('seller_id').equals(sellerId).toArray();
   return executions.find((execution) => execution.route_id === routeId && (execution.status === 'active' || execution.status === 'completed')) ?? null;

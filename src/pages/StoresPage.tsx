@@ -136,7 +136,7 @@ export function StoresPage() {
   }, [classificationFilter, dayFilter, routeFilter, searchTerm, statusFilter, stores, typeFilter]);
 
   async function loadRoutes() {
-    const { data, error } = await supabase.from('routes').select('id, name, code').order('name');
+    const { data, error } = await supabase.from('routes').select('id, name, code').is('deleted_at', null).order('name');
     if (!error) {
       setRoutes((data ?? []) as RouteOption[]);
     }

@@ -56,7 +56,8 @@ export type SellerOperationSnapshot = {
 
 export function getNextSellerAction(snapshot: SellerOperationSnapshot): SellerNextAction {
   if (!snapshot.route && !snapshot.journey) return 'ESPERAR_RUTA';
-  if (snapshot.load?.state === 'PENDIENTE') return 'RECIBIR_CARGA';
+  if (snapshot.journey?.state === 'CARGA_PENDIENTE') return 'INICIAR_JORNADA';
+  if (snapshot.journey?.state === 'JORNADA_INICIADA' && snapshot.load?.state === 'PENDIENTE') return 'RECIBIR_CARGA';
   if (snapshot.journey?.state === 'CARGA_RECIBIDA') return 'INICIAR_JORNADA';
   if (snapshot.journey?.state === 'JORNADA_INICIADA') return 'INICIAR_RUTA';
 

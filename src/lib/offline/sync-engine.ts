@@ -18,6 +18,10 @@ const entityLocalTables: Record<string, string> = {
   route_closure_item: 'routeClosureItems',
   route_reception: 'routeReceptions',
   route_reception_item: 'routeReceptionItems',
+  smart_production_order: 'smartProductionOrders',
+  smart_production_order_item: 'smartProductionOrderItems',
+  route_load_proposal: 'routeLoadProposals',
+  route_load_proposal_item: 'routeLoadProposalItems',
 };
 
 const childEntityDependencies: Record<string, Array<{ entityName: string; field: string }>> = {
@@ -36,6 +40,11 @@ const childEntityDependencies: Record<string, Array<{ entityName: string; field:
     { entityName: 'route_reception', field: 'route_closure_id' },
   ],
   route_reception: [{ entityName: 'route_reception_item', field: 'route_reception_id' }],
+  smart_production_order: [
+    { entityName: 'smart_production_order_item', field: 'production_order_id' },
+    { entityName: 'route_load_proposal', field: 'production_order_id' },
+  ],
+  route_load_proposal: [{ entityName: 'route_load_proposal_item', field: 'proposal_id' }],
 };
 
 const postgresErrorLabels: Record<string, string> = {

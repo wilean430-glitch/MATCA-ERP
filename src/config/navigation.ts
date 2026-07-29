@@ -7,6 +7,7 @@ import {
   Download,
   Factory,
   Home,
+  Lightbulb,
   Map,
   Package,
   Route,
@@ -43,10 +44,12 @@ export const navigationByRole: Record<AppRole, NavigationItem[]> = {
   Administrador: [
     { label: 'Inicio', path: '/', icon: Home },
     { label: 'Productos', path: '/productos', icon: Package },
+    { label: 'Planeacion', path: '/planeacion', icon: Lightbulb },
     { label: 'Tiendas', path: '/tiendas', icon: Store },
     { label: 'Rutas', path: '/rutas', icon: Route },
     { label: 'Asignaciones', path: '/asignaciones-ruta', icon: Users },
     { label: 'Carga', path: '/carga', icon: Truck },
+    { label: 'Cierres', path: '/cierre', icon: ClipboardCheck },
     { label: 'Inventario', path: '/inventario', icon: Boxes },
     { label: 'Ventas', path: '/ventas', icon: ShoppingCart },
     { label: 'Cambios', path: '/cambios', icon: ClipboardList },
@@ -65,6 +68,7 @@ export const navigationByRole: Record<AppRole, NavigationItem[]> = {
   ],
   Produccion: [
     { label: 'Produccion', path: '/produccion', icon: Factory },
+    { label: 'Planeacion', path: '/planeacion', icon: Lightbulb },
     { label: 'Recetas', path: '/recetas', icon: ClipboardList },
     { label: 'Inventario', path: '/inventario', icon: Boxes },
     { label: 'Compras', path: '/compras', icon: Truck },

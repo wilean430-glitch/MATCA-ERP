@@ -1,7 +1,9 @@
+begin;
+
 alter table public.user_profiles
-add column if not exists email text,
-add column if not exists avatar_path text,
-add column if not exists display_name text;
+  add column if not exists email text,
+  add column if not exists avatar_path text,
+  add column if not exists display_name text;
 
 update public.user_profiles
 set display_name = full_name
@@ -20,7 +22,6 @@ end;
 $$ language plpgsql;
 
 drop trigger if exists trg_user_profiles_display_name on public.user_profiles;
-
 create trigger trg_user_profiles_display_name
 before insert or update on public.user_profiles
 for each row
@@ -75,3 +76,5 @@ on storage.objects
 for delete
 to authenticated
 using (bucket_id = 'user-avatars');
+
+commit;
