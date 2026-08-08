@@ -10,10 +10,12 @@ import {
   markSyncRecordWaitingForDependency,
 } from '@/lib/offline/sync-engine';
 import { createLocalId, nowIso, SyncQueueRecord, SyncStatus } from '@/lib/offline/offlineTypes';
+import { isCurrentDataEpochConfirmed } from '@/lib/offline/dataEpoch';
 
 let isSyncRunning = false;
 let autoSyncStarted = false;
 let autoSyncIntervalId: number | null = null;
+let isSyncProcessingPaused = false;
 
 const syncEntities = [
   { entityName: 'product', tableName: 'products', localTable: 'products' },
@@ -772,8 +774,20 @@ export function getIsSyncRunning() {
   return isSyncRunning;
 }
 
+export function setSyncProcessingPaused(paused: boolean) {
+  isSyncProcessingPaused = paused;
+}
+
+export function getIsSyncProcessingPaused() {
+  return isSyncProcessingPaused;
+}
+
 export async function processSyncQueue(options: { errorsOnly?: boolean } = {}) {
-  if (isSyncRunning || !navigator.onLine) {
+  if (!isCurrentDataEpochConfirmed()) {
+    return { started: false, blockedByDataEpoch: true };
+  }
+
+  if (isSyncProcessingPaused || isSyncRunning || !navigator.onLine) {
     return { started: false };
   }
 
@@ -797,6 +811,8 @@ export async function processSyncQueue(options: { errorsOnly?: boolean } = {}) {
       });
 
     for (const record of records) {
+      if (isSyncProcessingPaused || !isCurrentDataEpochConfirmed()) break;
+
       try {
         const dependencyState = await resolveDependencies(record);
 
@@ -846,10 +862,14 @@ export function startAutoSync() {
     return () => {};
   }
 
+  if (!isCurrentDataEpochConfirmed()) {
+    return () => {};
+  }
+
   autoSyncStarted = true;
 
   const run = () => {
-    if (isSyncRunning) return;
+    if (isSyncProcessingPaused || isSyncRunning || !isCurrentDataEpochConfirmed()) return;
     void processSyncQueue();
   };
 

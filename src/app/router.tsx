@@ -35,6 +35,7 @@ import { RouteReceptionDetailPage } from '@/pages/RouteReceptionDetailPage';
 import { AdminRouteAssignmentsPage } from '@/pages/AdminRouteAssignmentsPage';
 import { UsersPage } from '@/pages/UsersPage';
 import { SyncPage } from '@/pages/SyncPage';
+import { Day1LocalResetPage } from '@/pages/Day1LocalResetPage';
 import type { AppRole } from '@/config/roles';
 
 const requireRoles = (allow: AppRole[], element: ReactElement) => (
@@ -76,6 +77,7 @@ export const router = createBrowserRouter([
       { path: 'recepcion', element: requireRoles(ADMIN_SUPERVISOR, <RouteReceptionPage />) },
       { path: 'recepcion/:routeClosureId', element: requireRoles(ADMIN_SUPERVISOR, <RouteReceptionDetailPage />) },
       { path: 'sync', element: requireRoles(PROSPECTOR, <SyncPage />) },
+      { path: 'limpieza-local-day1', element: requireRoles(ADMIN, <Day1LocalResetPage />) },
       { path: 'monitoreo', element: requireRoles(ADMIN_SUPERVISOR, <PlaceholderPage title="Monitoreo" />) },
       { path: 'vendedores', element: requireRoles(ADMIN_SUPERVISOR, <PlaceholderPage title="Vendedores" />) },
       { path: 'alertas', element: requireRoles(ADMIN_SUPERVISOR, <PlaceholderPage title="Alertas" />) },
