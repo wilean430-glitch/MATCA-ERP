@@ -17,6 +17,13 @@ const emptyValues: UserFormValues = {
   role_id: '',
   password: '',
   is_active: true,
+  partner_operator: {
+    code: '',
+    name: '',
+    responsible: '',
+    phone: '',
+    active: true,
+  },
 };
 
 export function UserForm({ mode, roles, user, onSubmit, onCancel }: UserFormProps) {
@@ -34,6 +41,7 @@ export function UserForm({ mode, roles, user, onSubmit, onCancel }: UserFormProp
         role_id: user.role_id ?? '',
         password: '',
         is_active: user.is_active,
+        partner_operator: emptyValues.partner_operator,
       });
     } else {
       setValues(emptyValues);
@@ -41,6 +49,9 @@ export function UserForm({ mode, roles, user, onSubmit, onCancel }: UserFormProp
     setAvatarFile(null);
     setValidationMessage(null);
   }, [mode, user]);
+
+  const selectedRole = roles.find((role) => role.id === values.role_id) ?? null;
+  const isPartnerRole = selectedRole?.name === 'Socio';
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -53,6 +64,11 @@ export function UserForm({ mode, roles, user, onSubmit, onCancel }: UserFormProp
 
     if (mode === 'create' && (!values.email.trim() || !values.password.trim())) {
       setValidationMessage('Ingresa un correo y una contraseña temporal para crear el usuario.');
+      return;
+    }
+
+    if (mode === 'create' && isPartnerRole && !values.partner_operator?.name.trim()) {
+      setValidationMessage('Captura el nombre comercial del operador Socio.');
       return;
     }
 
@@ -123,6 +139,53 @@ export function UserForm({ mode, roles, user, onSubmit, onCancel }: UserFormProp
         )}
       </div>
 
+      {mode === 'create' && isPartnerRole ? (
+        <section style={partnerPanelStyle}>
+          <h4 style={{ margin: 0 }}>Operador comercial</h4>
+          <p style={{ margin: 0, color: '#64748b' }}>
+            El rol define permisos; el operador define para que negocio opera el usuario.
+          </p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: '12px' }}>
+            <input
+              placeholder="Codigo del operador (opcional)"
+              value={values.partner_operator?.code ?? ''}
+              onChange={(event) => setValues((current) => ({
+                ...current,
+                partner_operator: { ...(current.partner_operator ?? emptyValues.partner_operator), code: event.target.value },
+              }))}
+              style={inputStyle}
+            />
+            <input
+              placeholder="Nombre comercial"
+              value={values.partner_operator?.name ?? ''}
+              onChange={(event) => setValues((current) => ({
+                ...current,
+                partner_operator: { ...(current.partner_operator ?? emptyValues.partner_operator), name: event.target.value },
+              }))}
+              style={inputStyle}
+            />
+            <input
+              placeholder="Responsable"
+              value={values.partner_operator?.responsible ?? ''}
+              onChange={(event) => setValues((current) => ({
+                ...current,
+                partner_operator: { ...(current.partner_operator ?? emptyValues.partner_operator), responsible: event.target.value },
+              }))}
+              style={inputStyle}
+            />
+            <input
+              placeholder="Telefono"
+              value={values.partner_operator?.phone ?? ''}
+              onChange={(event) => setValues((current) => ({
+                ...current,
+                partner_operator: { ...(current.partner_operator ?? emptyValues.partner_operator), phone: event.target.value },
+              }))}
+              style={inputStyle}
+            />
+          </div>
+        </section>
+      ) : null}
+
       {validationMessage && (
         <p role="alert" style={{ marginTop: '12px', color: '#b91c1c', fontWeight: 700 }}>
           {validationMessage}
@@ -163,4 +226,14 @@ const secondaryButtonStyle = {
   borderRadius: '8px',
   border: '1px solid #cbd5e1',
   background: '#fff',
+} satisfies React.CSSProperties;
+
+const partnerPanelStyle = {
+  display: 'grid',
+  gap: '12px',
+  marginTop: '14px',
+  padding: '14px',
+  borderRadius: '10px',
+  border: '1px solid #bfdbfe',
+  background: '#eff6ff',
 } satisfies React.CSSProperties;

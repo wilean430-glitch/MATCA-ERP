@@ -134,6 +134,13 @@ export function toLocalVisitPayload(visit: VisitaTienda) {
   };
 }
 
+export function toLocalVisitPayloadWithProspect(visit: VisitaTienda, prospectId: string | null) {
+  return {
+    ...toLocalVisitPayload(visit),
+    prospect_id: prospectId || null,
+  };
+}
+
 export function getNextStopAfterVisit(stops: RouteStoreStop[], visits: RouteVisit[], currentVisit: VisitaTienda) {
   const projectedVisits = upsertRouteVisit(visits, currentVisit);
   return calculateSellerRouteProgress(stops, projectedVisits).nextStop;

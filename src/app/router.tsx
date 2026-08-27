@@ -36,6 +36,12 @@ import { AdminRouteAssignmentsPage } from '@/pages/AdminRouteAssignmentsPage';
 import { UsersPage } from '@/pages/UsersPage';
 import { SyncPage } from '@/pages/SyncPage';
 import { Day1LocalResetPage } from '@/pages/Day1LocalResetPage';
+import { ProspectorWorkspacePage } from '@/pages/ProspectorWorkspacePage';
+import { PartnersPage } from '@/pages/PartnersPage';
+import { PartnerDashboardPage } from '@/pages/PartnerDashboardPage';
+import { PartnerInventoryPage } from '@/pages/PartnerInventoryPage';
+import { PartnerSettlementsPage } from '@/pages/PartnerSettlementsPage';
+import { PartnerProductsPage } from '@/pages/PartnerProductsPage';
 import type { AppRole } from '@/config/roles';
 
 const requireRoles = (allow: AppRole[], element: ReactElement) => (
@@ -47,8 +53,10 @@ const ADMIN_SUPERVISOR: AppRole[] = ['Administrador', 'Supervisor'];
 const ADMIN_PRODUCCION: AppRole[] = ['Administrador', 'Produccion'];
 const ADMIN_SUPERVISOR_PRODUCCION: AppRole[] = ['Administrador', 'Supervisor', 'Produccion'];
 const VENDEDOR: AppRole[] = ['Vendedor'];
+const ADMIN_VENDEDOR: AppRole[] = ['Administrador', 'Vendedor'];
 const PROSPECTOR: AppRole[] = ['Prospector'];
-const INVENTORY_ROLES: AppRole[] = ['Administrador', 'Produccion', 'Vendedor'];
+const SOCIO: AppRole[] = ['Socio'];
+const INVENTORY_ROLES: AppRole[] = ['Administrador', 'Produccion', 'Vendedor', 'Socio'];
 
 export const router = createBrowserRouter([
   {
@@ -65,12 +73,17 @@ export const router = createBrowserRouter([
     children: [
       {
         path: 'visit/:storeId',
-        element: requireRoles(VENDEDOR, <VisitPage />),
+        element: requireRoles(ADMIN_VENDEDOR, <VisitPage />),
       },
       { index: true, element: <RoleHomePage /> },
       { path: 'operacion', element: requireRoles(VENDEDOR, <OperationPage />) },
       { path: 'ruta', element: requireRoles(VENDEDOR, <RouteExecutionPage />) },
-      { path: 'visitas', element: requireRoles(PROSPECTOR, <PlaceholderPage title="Visitas" />) },
+      { path: 'prospectos', element: requireRoles(PROSPECTOR, <ProspectorWorkspacePage mode="dashboard" />) },
+      { path: 'prospectos/nuevo', element: requireRoles(PROSPECTOR, <ProspectorWorkspacePage mode="new" />) },
+      { path: 'prospectos/:id', element: requireRoles(PROSPECTOR, <ProspectorWorkspacePage mode="detail" />) },
+      { path: 'prospectos/seguimientos', element: requireRoles(PROSPECTOR, <ProspectorWorkspacePage mode="followups" />) },
+      { path: 'prospectos/historial', element: requireRoles(PROSPECTOR, <ProspectorWorkspacePage mode="history" />) },
+      { path: 'visitas', element: requireRoles(PROSPECTOR, <ProspectorWorkspacePage mode="followups" />) },
       { path: 'inventario', element: requireRoles(INVENTORY_ROLES, <InventoryPage />) },
       { path: 'inventario/:id', element: requireRoles(INVENTORY_ROLES, <InventoryDetailPage />) },
       { path: 'cierre', element: requireRoles(ADMIN_SUPERVISOR, <RouteClosurePage />) },
@@ -86,6 +99,11 @@ export const router = createBrowserRouter([
       { path: 'productos/nuevo', element: requireRoles(ADMIN, <ProductCreatePage />) },
       { path: 'productos/:id', element: requireRoles(ADMIN, <ProductViewPage />) },
       { path: 'productos/:id/editar', element: requireRoles(ADMIN, <ProductEditPage />) },
+      { path: 'socios', element: requireRoles(ADMIN, <PartnersPage />) },
+      { path: 'socio', element: requireRoles(SOCIO, <PartnerDashboardPage />) },
+      { path: 'socio/productos', element: requireRoles(SOCIO, <PartnerProductsPage />) },
+      { path: 'socio/inventario', element: requireRoles(SOCIO, <PartnerInventoryPage />) },
+      { path: 'socio/liquidaciones', element: requireRoles(SOCIO, <PartnerSettlementsPage />) },
       { path: 'tiendas', element: requireRoles(ADMIN, <StoresPage />) },
       { path: 'rutas', element: requireRoles(ADMIN_SUPERVISOR, <RoutesPage />) },
       { path: 'asignaciones-ruta', element: requireRoles(ADMIN, <AdminRouteAssignmentsPage />) },
@@ -102,7 +120,6 @@ export const router = createBrowserRouter([
       { path: 'compras', element: requireRoles(ADMIN_PRODUCCION, <PurchasesPage />) },
       { path: 'compras/nueva', element: requireRoles(ADMIN_PRODUCCION, <PurchaseCreatePage />) },
       { path: 'compras/:id', element: requireRoles(ADMIN_PRODUCCION, <PurchaseViewPage />) },
-      { path: 'prospectos', element: requireRoles(PROSPECTOR, <PlaceholderPage title="Prospectos" />) },
       { path: 'usuarios', element: requireRoles(ADMIN, <UsersPage />) },
       { path: 'reportes', element: requireRoles(ADMIN_SUPERVISOR_PRODUCCION, <PlaceholderPage title="Reportes" />) },
       { path: 'configuracion', element: requireRoles(ADMIN, <PlaceholderPage title="Configuracion" />) },

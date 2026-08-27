@@ -55,9 +55,12 @@ export default function ProductEditorScreen({ mode }: Props) {
   }, [id, mode]);
 
   async function handleSubmit(values: ProductCreate) {
+    const isRawMaterial = articleType === 'MATERIA_PRIMA';
     const payload: ProductCreate = {
       ...values,
-      is_raw_material: articleType === 'MATERIA_PRIMA',
+      item_type: isRawMaterial ? 'MATERIA_PRIMA' : 'PRODUCTO_TERMINADO',
+      is_raw_material: isRawMaterial,
+      is_sellable: typeof values.is_sellable === 'boolean' ? values.is_sellable : !isRawMaterial,
     };
 
     setSaving(true);

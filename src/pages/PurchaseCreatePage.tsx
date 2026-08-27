@@ -59,7 +59,9 @@ export function PurchaseCreatePage() {
           setProducts(
             data.filter(
               (product) =>
-                product.is_active !== false && isProductInType(product, 'MATERIA_PRIMA'),
+                product.is_active !== false &&
+                isProductInType(product, 'MATERIA_PRIMA') &&
+                product.is_sellable !== true,
             ),
           );
         }
@@ -134,8 +136,8 @@ export function PurchaseCreatePage() {
         observations: form.observations,
         items: normalizedItems.map((item) => ({
           productId: String(item.product!.id),
-          productName: item.product!.name,
-          productSku: item.product!.sku,
+          productName: item.product!.name ?? String(item.product!.id),
+          productSku: item.product!.sku ?? String(item.product!.id),
           quantity: item.quantity,
           unitCost: item.unitCost,
         })),

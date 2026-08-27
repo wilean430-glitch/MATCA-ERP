@@ -35,4 +35,13 @@ export type UserFormValues = {
   role_id: string;
   password: string;
   is_active: boolean;
+  partner_operator: PartnerOperatorFormValues;
+};
+
+export type PartnerOperatorFormValues = {
+  code: string;
+  name: string;
+  responsible: string;
+  phone: string;
+  active: boolean;
 };

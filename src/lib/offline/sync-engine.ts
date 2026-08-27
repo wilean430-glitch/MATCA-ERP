@@ -4,6 +4,8 @@ import type { Table } from 'dexie';
 
 const entityLocalTables: Record<string, string> = {
   product: 'products',
+  prospect: 'prospects',
+  prospect_followup: 'prospectFollowups',
   visit: 'visits',
   sale: 'sales',
   sale_item: 'saleItems',
@@ -22,9 +24,18 @@ const entityLocalTables: Record<string, string> = {
   smart_production_order_item: 'smartProductionOrderItems',
   route_load_proposal: 'routeLoadProposals',
   route_load_proposal_item: 'routeLoadProposalItems',
+  operator: 'operators',
+  user_operator_membership: 'userOperatorMemberships',
+  operator_product: 'operatorProducts',
+  operator_inventory_movement: 'operatorInventoryMovements',
+  operator_inventory_transfer: 'operatorInventoryTransfers',
+  commercial_agreement: 'commercialAgreements',
+  settlement: 'settlements',
+  settlement_item: 'settlementItems',
 };
 
 const childEntityDependencies: Record<string, Array<{ entityName: string; field: string }>> = {
+  prospect: [{ entityName: 'prospect_followup', field: 'prospect_id' }],
   route_execution: [{ entityName: 'route_closure', field: 'route_execution_id' }],
   visit: [
     { entityName: 'sale', field: 'visit_id' },
@@ -45,6 +56,10 @@ const childEntityDependencies: Record<string, Array<{ entityName: string; field:
     { entityName: 'route_load_proposal', field: 'production_order_id' },
   ],
   route_load_proposal: [{ entityName: 'route_load_proposal_item', field: 'proposal_id' }],
+  operator_inventory_transfer: [
+    { entityName: 'operator_inventory_movement', field: 'reference_id' },
+  ],
+  settlement: [{ entityName: 'settlement_item', field: 'settlement_id' }],
 };
 
 const postgresErrorLabels: Record<string, string> = {

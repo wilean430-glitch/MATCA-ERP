@@ -2,6 +2,7 @@ import { Session, User } from '@supabase/supabase-js';
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { env } from '@/config/env';
 import { AppRole } from '@/config/roles';
+import type { AuthenticatedOperatorContext, Operator, UserOperatorMembership } from '@/domain/operators/types';
 import { syncInitialOfflineData } from '@/lib/offline/initialDataSync';
 import { getCachedAuthProfile, saveCachedAuthProfile } from '@/lib/offline/localAuthRepository';
 import { supabase } from '@/lib/supabase/client';
@@ -23,6 +24,9 @@ type AuthState = {
   profile: UserProfile | null;
   roles: AppRole[];
   primaryRole: AppRole | null;
+  operatorContext: AuthenticatedOperatorContext;
+  currentMembership: UserOperatorMembership | null;
+  currentOperator: Operator | null;
   isLoading: boolean;
   authError: string | null;
   refreshProfile: () => Promise<void>;
@@ -39,6 +43,76 @@ type RoleRecord = {
   id: string;
   name: AppRole;
 };
+
+type MembershipRecord = UserOperatorMembership;
+
+const emptyOperatorContext: AuthenticatedOperatorContext = {
+  memberships: [],
+  currentMembership: null,
+  currentOperator: null,
+  status: 'not_required',
+  message: null,
+};
+
+function resolveOperatorContext(roles: AppRole[], memberships: UserOperatorMembership[]): AuthenticatedOperatorContext {
+  const isPartnerUser = roles.includes('Socio');
+  const activeMemberships = memberships.filter((membership) => membership.active === true);
+  const selectedMembership =
+    activeMemberships.find((membership) => membership.is_primary === true) ??
+    activeMemberships[0] ??
+    memberships.find((membership) => membership.is_primary === true) ??
+    memberships[0] ??
+    null;
+  const operator = selectedMembership?.operators ?? null;
+
+  if (!isPartnerUser) {
+    return {
+      memberships,
+      currentMembership: selectedMembership,
+      currentOperator: operator,
+      status: 'not_required',
+      message: null,
+    };
+  }
+
+  if (!selectedMembership) {
+    return {
+      memberships,
+      currentMembership: null,
+      currentOperator: null,
+      status: 'missing_membership',
+      message: 'Tu cuenta no tiene un operador comercial asignado. Contacta al administrador.',
+    };
+  }
+
+  if (selectedMembership.active !== true) {
+    return {
+      memberships,
+      currentMembership: selectedMembership,
+      currentOperator: operator,
+      status: 'inactive_membership',
+      message: 'Tu asociacion comercial esta inactiva. Contacta al administrador.',
+    };
+  }
+
+  if (!operator || operator.active !== true) {
+    return {
+      memberships,
+      currentMembership: selectedMembership,
+      currentOperator: operator,
+      status: 'inactive_operator',
+      message: 'El operador comercial asignado esta inactivo. Contacta al administrador.',
+    };
+  }
+
+  return {
+    memberships,
+    currentMembership: selectedMembership,
+    currentOperator: operator,
+    status: 'ready',
+    message: null,
+  };
+}
 
 async function fetchRestWithTimeout<T>(path: string, accessToken: string, label: string): Promise<T> {
   const controller = new AbortController();
@@ -71,10 +145,19 @@ async function fetchRestWithTimeout<T>(path: string, accessToken: string, label:
   }
 }
 
+async function fetchOperatorMemberships(userId: string, accessToken: string) {
+  return fetchRestWithTimeout<MembershipRecord[]>(
+    `user_operator_memberships?user_id=eq.${encodeURIComponent(userId)}&select=*,operators(*)&order=is_primary.desc,created_at.asc`,
+    accessToken,
+    'user_operator_memberships query',
+  );
+}
+
 export function AuthProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
+  const [operatorContext, setOperatorContext] = useState<AuthenticatedOperatorContext>(emptyOperatorContext);
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
@@ -86,6 +169,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!cachedAuth) {
       setProfile(null);
       setRoles([]);
+      setOperatorContext(emptyOperatorContext);
       setAuthError('Sin conexión: no hay un perfil autenticado disponible en este dispositivo.');
       return false;
     }
@@ -93,6 +177,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (cachedAuth.profile.is_active === false) {
       setProfile(null);
       setRoles([]);
+      setOperatorContext(emptyOperatorContext);
       setAuthError('Tu cuenta está inactiva. Contacta al administrador.');
       void supabase.auth.signOut();
       return true;
@@ -100,6 +185,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     setProfile(cachedAuth.profile);
     setRoles(cachedAuth.roles);
+    setOperatorContext(cachedAuth.operatorContext ?? resolveOperatorContext(cachedAuth.roles, []));
     setAuthError(null);
     return true;
   }, []);
@@ -109,6 +195,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (!currentSession?.user) {
         setProfile(null);
         setRoles([]);
+        setOperatorContext(emptyOperatorContext);
         setAuthError(null);
         return;
       }
@@ -116,6 +203,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (!env.isSupabaseConfigured) {
         setProfile(null);
         setRoles([]);
+        setOperatorContext(emptyOperatorContext);
         setAuthError('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para continuar.');
         return;
       }
@@ -136,6 +224,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       if (!profileData) {
         setProfile(null);
         setRoles([]);
+        setOperatorContext(emptyOperatorContext);
         setAuthError('No se encontró el perfil de usuario asociado a esta sesión.');
         return;
       }
@@ -144,6 +233,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setProfile(null);
         setRoles([]);
         setAuthError('Tu cuenta está inactiva. Contacta al administrador.');
+        setOperatorContext(emptyOperatorContext);
         void supabase.auth.signOut();
         return;
       }
@@ -158,6 +248,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
       if (roleIds.length === 0) {
         setRoles([]);
+        setOperatorContext(resolveOperatorContext([], []));
         void syncInitialOfflineData(currentSession.user.id).catch((error) => {
           console.error('[AuthProvider] initial offline data sync failed', error);
         });
@@ -169,8 +260,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
           'roles query',
         );
         const loadedRoles = (roleRows ?? []).map((role) => role.name).filter(Boolean) as AppRole[];
+        const memberships = await fetchOperatorMemberships(currentSession.user.id, currentSession.access_token);
+        const resolvedOperatorContext = resolveOperatorContext(loadedRoles, memberships ?? []);
         setRoles(loadedRoles);
-        await saveCachedAuthProfile(currentSession.user.id, profileData, loadedRoles);
+        setOperatorContext(resolvedOperatorContext);
+        await saveCachedAuthProfile(currentSession.user.id, profileData, loadedRoles, resolvedOperatorContext);
         void syncInitialOfflineData(currentSession.user.id).catch((error) => {
           console.error('[AuthProvider] initial offline data sync failed', error);
         });
@@ -179,7 +273,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setProfile(profileData);
       setAuthError(null);
       if (roleIds.length === 0) {
-        await saveCachedAuthProfile(currentSession.user.id, profileData, []);
+        setOperatorContext(resolveOperatorContext([], []));
+        await saveCachedAuthProfile(currentSession.user.id, profileData, [], resolveOperatorContext([], []));
       }
     } catch (error) {
       console.error('[AuthProvider] loadProfile() unexpected error', error);
@@ -190,6 +285,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
       setProfile(null);
       setRoles([]);
+      setOperatorContext(emptyOperatorContext);
       setAuthError('No fue posible cargar tu sesión. Intenta de nuevo.');
     }
   }, [applyCachedProfile]);
@@ -306,11 +402,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
       profile,
       roles,
       primaryRole: roles[0] ?? null,
+      operatorContext,
+      currentMembership: operatorContext.currentMembership,
+      currentOperator: operatorContext.currentOperator,
       isLoading,
       authError,
       refreshProfile: () => loadProfile(session),
     }),
-    [authError, isLoading, profile, roles, session],
+    [authError, isLoading, loadProfile, operatorContext, profile, roles, session],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -327,6 +426,9 @@ export function useAuth() {
       profile: null,
       roles: [],
       primaryRole: null,
+      operatorContext: emptyOperatorContext,
+      currentMembership: null,
+      currentOperator: null,
       isLoading: false,
       authError: null,
       refreshProfile: async () => undefined,

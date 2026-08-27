@@ -35,13 +35,15 @@ export default function ProductForm({
     watch,
     formState: { errors },
   } = useForm<ProductFormValues>({
-    resolver: zodResolver(ProductCreateSchema),
+    resolver: zodResolver(ProductCreateSchema as any),
     defaultValues: defaultValues as any,
   });
 
   const photoPath = watch('photo_path');
   const productionEnabled = watch('is_production');
   const sellable = watch('is_sellable');
+  const isRawMaterial = watch('is_raw_material');
+  const itemType = watch('item_type');
   const currentUnit = watch('unit');
   const typeCopy = getTypeCopy(articleType);
   const hasCustomUnit = Boolean(currentUnit && !RAW_MATERIAL_UNIT_OPTIONS.includes(currentUnit as any));
@@ -100,6 +102,14 @@ export default function ProductForm({
             <span>Marca</span>
             <input {...register('brand')} />
           </label>
+          <label className="input-group">
+            <span>Sabor</span>
+            <input {...register('flavor')} />
+          </label>
+          <label className="input-group">
+            <span>Presentación</span>
+            <input {...register('presentation')} placeholder="Ejemplo: Bolsa 50 g" />
+          </label>
           <label className="input-group full-width">
             <span>{articleType === 'MATERIA_PRIMA' ? 'Observaciones' : 'Información adicional'}</span>
             <textarea {...register('description')} rows={4} />
@@ -146,6 +156,10 @@ export default function ProductForm({
             <span>Peso</span>
             <input type="number" step="any" {...register('weight', { valueAsNumber: true })} />
           </label>
+          <label className="input-group">
+            <span>Tamaño (gramos)</span>
+            <input type="number" step="any" {...register('size_grams', { valueAsNumber: true })} />
+          </label>
         </div>
       </div>
 
@@ -182,9 +196,13 @@ export default function ProductForm({
             <input type="checkbox" {...register('is_production')} />
             <span>Participa en producción</span>
           </label>
+          <label className="checkbox-group">
+            <input type="checkbox" {...register('is_raw_material')} />
+            <span>Es materia prima</span>
+          </label>
           <div className="checkbox-group checkbox-group-readonly">
-            <span>Tipo de artículo</span>
-            <strong>{typeCopy.title}</strong>
+            <span>Tipo canónico</span>
+            <strong>{itemType ?? typeCopy.title}</strong>
           </div>
           <label className="checkbox-group">
             <input type="checkbox" {...register('is_sellable')} />
@@ -193,13 +211,13 @@ export default function ProductForm({
         </div>
         <div className="production-summary-row">
           <span className="product-attribute">
-            <PackageCheck size={16} /> Producto terminado: {articleType === 'PRODUCTO_TERMINADO' ? 'Sí' : 'No'}
+            <PackageCheck size={16} /> Producto terminado: {isRawMaterial ? 'No' : 'Sí'}
           </span>
           <span className="product-attribute">
             <ShoppingBag size={16} /> Venta habilitada: {sellable === false ? 'No' : 'Sí'}
           </span>
           <span className="product-attribute">
-            <Box size={16} /> Tipo base: {typeCopy.title}
+            <Box size={16} /> Tipo base: {isRawMaterial ? 'MATERIA_PRIMA' : 'PRODUCTO_TERMINADO'}
           </span>
           <span className="product-attribute">
             <Factory size={16} /> Participa en producción: {productionEnabled ? 'Sí' : 'No'}

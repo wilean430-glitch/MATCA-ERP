@@ -64,6 +64,7 @@ import {
   startVisitAttempt,
   tenderoAusenteAttempt,
   toLocalVisitPayload,
+  toLocalVisitPayloadWithProspect,
   type StoreCommercialInfo,
 } from '@/features/seller/visit/sellerVisitFlow';
 import { getCurrentPosition } from '@/lib/gps/location';
@@ -254,6 +255,9 @@ export function VisitPage() {
   const navigate = useNavigate();
   const { profile, user } = useAuth();
   const routeId = searchParams.get('routeId') ?? '';
+  const returnTo = searchParams.get('returnTo') ?? '';
+  const prospectId = searchParams.get('prospectId') ?? '';
+  const prospectSaleFields = prospectId ? { prospect_id: prospectId } : {};
 
   const [store, setStore] = useState<Record<string, unknown> | null>(null);
   const [products, setProducts] = useState<Record<string, unknown>[]>([]);
@@ -603,6 +607,7 @@ export function VisitPage() {
       visit_id: domainVisit.id,
       store_id: storeId,
       seller_id: user.id,
+      ...prospectSaleFields,
       subtotal: total,
       discount_total: 0,
       total,
@@ -655,6 +660,7 @@ export function VisitPage() {
       visit_id: activeSale.visitId,
       store_id: activeSale.storeId,
       seller_id: activeSale.sellerId,
+      ...prospectSaleFields,
       subtotal: 0,
       discount_total: 0,
       total: 0,
@@ -820,6 +826,7 @@ export function VisitPage() {
     await persistSaleDraft(saleDraftItems);
     await saveLocalSale({
       id: saleId,
+      ...prospectSaleFields,
       seller_flow_changes_confirmed_at: new Date().toISOString(),
     });
     setChangesConfirmed(true);
@@ -968,6 +975,7 @@ export function VisitPage() {
     if (!saleId) return;
     await saveLocalSale({
       id: saleId,
+      ...prospectSaleFields,
       seller_flow_changes_confirmed_at: new Date().toISOString(),
       seller_flow_remission_printed_at: new Date().toISOString(),
       seller_flow_remission_hash: printedHash,
@@ -989,6 +997,7 @@ export function VisitPage() {
     if (!saleId) return;
     await saveLocalSale({
       id: saleId,
+      ...prospectSaleFields,
       seller_flow_payment_started_at: new Date().toISOString(),
     });
     setPaymentConfirmationOpen(false);
@@ -1046,6 +1055,7 @@ export function VisitPage() {
       });
       await saveLocalSale({
         id: saleId,
+        ...prospectSaleFields,
         status: 'cobrada',
         seller_flow_payment_registered_at: paidAt,
       });
@@ -1120,7 +1130,7 @@ export function VisitPage() {
   }
 
   async function persistVisit(visit: VisitaTienda) {
-    await saveLocalVisit(toLocalVisitPayload(visit));
+    await saveLocalVisit(toLocalVisitPayloadWithProspect(visit, prospectId || null));
     void processSyncQueue();
   }
 
@@ -1164,7 +1174,7 @@ export function VisitPage() {
 
   function goToNextStop() {
     if (!completion?.nextStop || !routeId) {
-      navigate('/operacion');
+      navigate(resolveVisitReturnTarget(returnTo));
       return;
     }
 
@@ -1681,8 +1691,8 @@ export function VisitPage() {
               </button>
             </>
           ) : (
-            <button type="button" onClick={() => navigate('/operacion')} style={primaryButtonStyle}>
-              VOLVER A OPERACION
+            <button type="button" onClick={() => navigate(resolveVisitReturnTarget(returnTo))} style={primaryButtonStyle}>
+              {returnTo === '/tiendas' ? 'VOLVER A TIENDAS' : 'VOLVER A OPERACION'}
             </button>
           )}
         </section>
@@ -2052,4 +2062,8 @@ function mergeProjectedVisit(visits: RouteVisit[], visit: VisitaTienda): RouteVi
 
 function createPhotoId(file: File) {
   return `photo:${file.name}:${file.lastModified}:${file.size}`;
+}
+
+function resolveVisitReturnTarget(returnTo: string) {
+  return returnTo === '/tiendas' ? '/tiendas' : '/operacion';
 }

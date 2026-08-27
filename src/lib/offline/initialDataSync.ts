@@ -3,12 +3,21 @@ import { offlineDb } from '@/lib/offline/db';
 import { cacheProducts } from '@/lib/offline/localInventoryRepository';
 import { cacheRouteAssignment, cacheRouteStops } from '@/lib/offline/localRouteRepository';
 import { nowIso } from '@/lib/offline/offlineTypes';
+import {
+  cacheCommercialAgreements,
+  cacheOperatorInventoryStock,
+  cacheOperatorProducts,
+  cacheOperators,
+  cacheSettlements,
+} from '@/domain/operators/operatorsApi';
 
 type InitialDataSyncResult = {
   products: number;
   stores: number;
   routeAssignments: number;
   routeStops: number;
+  prospects: number;
+  prospectFollowups: number;
   routeLoads: number;
   routeLoadItems: number;
   sellerInventory: number;
@@ -18,6 +27,12 @@ type InitialDataSyncResult = {
   smartProductionOrderItems: number;
   routeLoadProposals: number;
   routeLoadProposalItems: number;
+  operators: number;
+  userOperatorMemberships: number;
+  operatorProducts: number;
+  operatorInventoryStock: number;
+  commercialAgreements: number;
+  settlements: number;
 };
 
 type CacheableRemoteTable =
@@ -79,6 +94,8 @@ export async function syncInitialOfflineData(_userId: string): Promise<InitialDa
     return {
         products: 0,
         stores: 0,
+      prospects: 0,
+      prospectFollowups: 0,
         routeAssignments: 0,
         routeStops: 0,
         routeLoads: 0,
@@ -90,12 +107,23 @@ export async function syncInitialOfflineData(_userId: string): Promise<InitialDa
         smartProductionOrderItems: 0,
         routeLoadProposals: 0,
         routeLoadProposalItems: 0,
+        operators: 0,
+        userOperatorMemberships: 0,
+        operatorProducts: 0,
+        operatorInventoryStock: 0,
+        commercialAgreements: 0,
+        settlements: 0,
     };
   }
 
-  const [{ data: products, error: productsError }, { data: stores, error: storesError }] = await Promise.all([
+  const [
+    { data: products, error: productsError },
+    { data: stores, error: storesError },
+    operatorCache,
+  ] = await Promise.all([
     supabase.from('products').select('*').order('name'),
     supabase.from('stores').select('*').order('name'),
+    cacheInitialOperatorData(_userId),
   ]);
 
   if (productsError) throw productsError;
@@ -103,6 +131,36 @@ export async function syncInitialOfflineData(_userId: string): Promise<InitialDa
 
   await cacheProducts((products ?? []) as Record<string, unknown>[]);
   await cacheStores((stores ?? []) as Record<string, unknown>[]);
+
+  const [{ data: prospects, error: prospectsError }, { data: prospectFollowups, error: prospectFollowupsError }] = await Promise.all([
+    supabase.from('prospects').select('*').eq('prospectist_user_id', _userId).order('updated_at', { ascending: false }),
+    supabase.from('prospect_followups').select('*').eq('assigned_user_id', _userId).order('due_at', { ascending: false }),
+  ]);
+
+  if (prospectsError) throw prospectsError;
+  if (prospectFollowupsError) throw prospectFollowupsError;
+
+  await offlineDb.prospects.bulkPut(
+    (prospects ?? []).map((row) => ({
+      ...row,
+      local_id: String(row.id),
+      remote_id: String(row.id),
+      sync_status: 'synced' as const,
+      created_offline_at: String(row.created_at ?? nowIso()),
+      updated_offline_at: nowIso(),
+    })),
+  );
+
+  await offlineDb.prospectFollowups.bulkPut(
+    (prospectFollowups ?? []).map((row) => ({
+      ...row,
+      local_id: String(row.id),
+      remote_id: String(row.id),
+      sync_status: 'synced' as const,
+      created_offline_at: String(row.created_at ?? nowIso()),
+      updated_offline_at: nowIso(),
+    })),
+  );
 
   const { data: routeAssignments, error: routeAssignmentsError } = await supabase
     .from('route_assignments')
@@ -211,6 +269,8 @@ export async function syncInitialOfflineData(_userId: string): Promise<InitialDa
   return {
     products: products?.length ?? 0,
     stores: stores?.length ?? 0,
+    prospects: prospects?.length ?? 0,
+    prospectFollowups: prospectFollowups?.length ?? 0,
     routeAssignments: visibleAssignments.length,
     routeStops: routeStops.length,
     routeLoads: sellerLoads.length,
@@ -222,6 +282,91 @@ export async function syncInitialOfflineData(_userId: string): Promise<InitialDa
     smartProductionOrderItems: planningArtifacts.smartProductionOrderItems,
     routeLoadProposals: planningArtifacts.routeLoadProposals,
     routeLoadProposalItems: planningArtifacts.routeLoadProposalItems,
+    operators: operatorCache.operators,
+    userOperatorMemberships: operatorCache.userOperatorMemberships,
+    operatorProducts: operatorCache.operatorProducts,
+    operatorInventoryStock: operatorCache.operatorInventoryStock,
+    commercialAgreements: operatorCache.commercialAgreements,
+    settlements: operatorCache.settlements,
+  };
+}
+
+async function cacheInitialOperatorData(userId: string) {
+  const empty = {
+    operators: 0,
+    userOperatorMemberships: 0,
+    operatorProducts: 0,
+    operatorInventoryStock: 0,
+    commercialAgreements: 0,
+    settlements: 0,
+  };
+
+  const { data: memberships, error: membershipsError } = await supabase
+    .from('user_operator_memberships')
+    .select('*, operators(*)')
+    .eq('user_id', userId)
+    .eq('active', true);
+
+  if (membershipsError) {
+    console.warn('[initialDataSync] operator memberships could not be cached', membershipsError);
+    return empty;
+  }
+
+  const membershipRows = (memberships ?? []) as Record<string, unknown>[];
+  const operators = membershipRows.map((membership) => membership.operators).filter(Boolean) as Record<string, unknown>[];
+  const operatorIds = membershipRows.map((membership) => membership.operator_id).filter(Boolean).map(String);
+
+  await cacheOperators(operators);
+  await offlineDb.userOperatorMemberships.bulkPut(
+    membershipRows
+      .filter((row) => row.id)
+      .map((row) => ({
+        ...row,
+        local_id: String(row.id),
+        remote_id: String(row.id),
+        sync_status: 'synced' as const,
+        created_offline_at: String(row.created_at ?? nowIso()),
+        updated_offline_at: nowIso(),
+      })),
+  );
+
+  if (operatorIds.length === 0) return { ...empty, operators: operators.length, userOperatorMemberships: membershipRows.length };
+
+  const [
+    { data: operatorProducts, error: operatorProductsError },
+    { data: operatorInventoryStock, error: operatorInventoryStockError },
+    { data: agreements, error: agreementsError },
+    { data: settlements, error: settlementsError },
+  ] = await Promise.all([
+    supabase.from('operator_products').select('*, products(*)').in('operator_id', operatorIds).eq('active', true),
+    supabase
+      .from('operator_inventory_stock')
+      .select('*, products(name, sku, sale_price)')
+      .in('custodian_operator_id', operatorIds),
+    supabase
+      .from('commercial_agreements')
+      .select('*')
+      .or(`owner_operator_id.in.(${operatorIds.join(',')}),seller_operator_id.in.(${operatorIds.join(',')})`)
+      .eq('active', true),
+    supabase
+      .from('settlements')
+      .select('*')
+      .or(`owner_operator_id.in.(${operatorIds.join(',')}),seller_operator_id.in.(${operatorIds.join(',')})`)
+      .order('created_at', { ascending: false }),
+  ]);
+
+  if (!operatorProductsError) await cacheOperatorProducts((operatorProducts ?? []) as Record<string, unknown>[]);
+  if (!operatorInventoryStockError) await cacheOperatorInventoryStock((operatorInventoryStock ?? []) as Record<string, unknown>[]);
+  if (!agreementsError) await cacheCommercialAgreements((agreements ?? []) as Record<string, unknown>[]);
+  if (!settlementsError) await cacheSettlements((settlements ?? []) as Record<string, unknown>[]);
+
+  return {
+    operators: operators.length,
+    userOperatorMemberships: membershipRows.length,
+    operatorProducts: operatorProductsError ? 0 : operatorProducts?.length ?? 0,
+    operatorInventoryStock: operatorInventoryStockError ? 0 : operatorInventoryStock?.length ?? 0,
+    commercialAgreements: agreementsError ? 0 : agreements?.length ?? 0,
+    settlements: settlementsError ? 0 : settlements?.length ?? 0,
   };
 }
 

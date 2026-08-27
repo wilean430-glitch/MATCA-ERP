@@ -1,37 +1,100 @@
 import { z } from 'zod';
 
-export const ProductSchema = z.object({
+const requiredTrimmedString = (message: string) =>
+  z.preprocess(
+    (value) => (value === null || value === undefined ? '' : String(value).trim()),
+    z.string().min(1, message),
+  );
+
+const optionalNullableTrimmedString = z.preprocess((value) => {
+  if (value === null || value === undefined) return null;
+  const parsed = String(value).trim();
+  return parsed.length > 0 ? parsed : null;
+}, z.string().nullable().optional());
+
+const optionalNonNegativeNumber = z.preprocess((value) => {
+  if (value === null || value === undefined || value === '') return undefined;
+  if (typeof value === 'number' && Number.isNaN(value)) return undefined;
+  return Number(value);
+}, z.number().nonnegative().optional());
+
+const optionalNonNegativeInteger = z.preprocess((value) => {
+  if (value === null || value === undefined || value === '') return undefined;
+  if (typeof value === 'number' && Number.isNaN(value)) return undefined;
+  return Number(value);
+}, z.number().int().nonnegative().optional());
+
+const ProductBaseSchema = z.object({
   id: z.string().optional(),
   item_type: z.enum(['PRODUCTO_TERMINADO', 'MATERIA_PRIMA']).optional(),
-  sku: z.string().min(1, 'SKU es obligatorio'),
-  name: z.string().min(1, 'Nombre es obligatorio'),
-  flavor: z.string().nullable().optional(),
-  presentation: z.string().nullable().optional(),
-  size_grams: z.number().nullable().optional(),
-  minimum_stock: z.number().int().nonnegative().optional(),
+  sku: requiredTrimmedString('SKU es obligatorio'),
+  name: requiredTrimmedString('Nombre es obligatorio'),
+  flavor: optionalNullableTrimmedString,
+  presentation: optionalNullableTrimmedString,
+  size_grams: optionalNonNegativeNumber.nullable().optional(),
+  minimum_stock: optionalNonNegativeInteger,
   is_active: z.boolean().optional(),
   is_sellable: z.boolean().optional(),
-  internal_code: z.string().nullable().optional(),
-  barcode: z.string().nullable().optional(),
-  category: z.string().nullable().optional(),
-  brand: z.string().nullable().optional(),
-  unit: z.string().nullable().optional(),
-  weight: z.number().nullable().optional(),
-  cost_price: z.number().nullable().optional(),
-  sale_price: z.number().nullable().optional(),
-  iva_percent: z.number().nullable().optional(),
-  photo_path: z.string().nullable().optional(),
-  description: z.string().nullable().optional(),
-  stock_max: z.number().int().nonnegative().optional(),
-  current_stock: z.number().int().nonnegative().optional(),
+  internal_code: optionalNullableTrimmedString,
+  barcode: optionalNullableTrimmedString,
+  category: optionalNullableTrimmedString,
+  brand: optionalNullableTrimmedString,
+  unit: optionalNullableTrimmedString,
+  weight: optionalNonNegativeNumber.nullable().optional(),
+  cost_price: optionalNonNegativeNumber.nullable().optional(),
+  sale_price: optionalNonNegativeNumber.nullable().optional(),
+  iva_percent: optionalNonNegativeNumber.nullable().optional(),
+  photo_path: optionalNullableTrimmedString,
+  description: optionalNullableTrimmedString,
+  stock_max: optionalNonNegativeInteger,
+  current_stock: optionalNonNegativeInteger,
   is_production: z.boolean().optional(),
   is_raw_material: z.boolean().optional(),
+  owner_operator_id: z.string().uuid().nullable().optional(),
+});
+
+export const ProductSchema = ProductBaseSchema.superRefine((value, ctx) => {
+  if (
+    value.stock_max !== undefined &&
+    value.minimum_stock !== undefined &&
+    value.stock_max < value.minimum_stock
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['stock_max'],
+      message: 'Stock máximo debe ser mayor o igual al stock mínimo.',
+    });
+  }
 });
 
 export type Product = z.infer<typeof ProductSchema>;
 
-export const ProductCreateSchema = ProductSchema.omit({ id: true });
+export const ProductCreateSchema = ProductBaseSchema.omit({ id: true }).superRefine((value, ctx) => {
+  if (
+    value.stock_max !== undefined &&
+    value.minimum_stock !== undefined &&
+    value.stock_max < value.minimum_stock
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['stock_max'],
+      message: 'Stock máximo debe ser mayor o igual al stock mínimo.',
+    });
+  }
+});
 export type ProductCreate = z.infer<typeof ProductCreateSchema>;
 
-export const ProductUpdateSchema = ProductSchema.partial();
+export const ProductUpdateSchema = ProductBaseSchema.partial().superRefine((value, ctx) => {
+  if (
+    value.stock_max !== undefined &&
+    value.minimum_stock !== undefined &&
+    value.stock_max < value.minimum_stock
+  ) {
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ['stock_max'],
+      message: 'Stock máximo debe ser mayor o igual al stock mínimo.',
+    });
+  }
+});
 export type ProductUpdate = z.infer<typeof ProductUpdateSchema>;

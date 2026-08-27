@@ -64,8 +64,13 @@ export function ProductionCreatePage() {
   const availableProducts = useMemo(
     () =>
       products
-        .filter((product) => product.is_active !== false && product.is_raw_material !== true)
-        .sort((left, right) => left.name.localeCompare(right.name)),
+        .filter(
+          (product) =>
+            product.is_active !== false &&
+            product.is_raw_material !== true &&
+            product.is_sellable !== false,
+        )
+        .sort((left, right) => (left.name ?? '').localeCompare(right.name ?? '')),
     [products],
   );
 
@@ -86,8 +91,8 @@ export function ProductionCreatePage() {
       createProductionOrder({
         date: form.date,
         productId: String(selectedProduct.id),
-        productName: selectedProduct.name,
-        productSku: selectedProduct.sku,
+        productName: selectedProduct.name ?? String(selectedProduct.id),
+        productSku: selectedProduct.sku ?? String(selectedProduct.id),
         quantity,
         responsible: form.responsible,
         observations: form.observations,

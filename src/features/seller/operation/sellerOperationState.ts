@@ -14,6 +14,8 @@ import {
 } from '@/domain/seller-operation';
 import { calculateSellerRouteProgress } from '@/features/seller/operation/sellerRouteProgress';
 
+export type OperationViewState = 'LOADING' | 'READY' | 'EMPTY_NO_ROUTE' | 'EMPTY_NO_LOAD' | 'EMPTY_NO_STORES' | 'ERROR';
+
 export type OperationState = {
   assignment: RouteAssignment | null;
   stops: RouteStoreStop[];
@@ -25,6 +27,7 @@ export type OperationState = {
   sellerInventory: Record<string, unknown>[];
   snapshot: SellerOperationSnapshot;
   nextAction: SellerNextAction;
+  viewState: OperationViewState;
 };
 
 export function selectPendingRouteLoad(loads: Record<string, unknown>[]) {
@@ -59,11 +62,32 @@ export function buildOperationState(
     pendingLoad: currentLoad && mapLegacyLoadStatus(currentLoad.status) === 'PENDIENTE' ? currentLoad : null,
     pendingLoadItems,
     sellerInventory,
+    viewState: resolveOperationViewState({ assignment, stops, execution, currentLoad }),
     snapshot,
     nextAction: getNextSellerAction(snapshot),
   };
 }
 
+function resolveOperationViewState(input: {
+  assignment: RouteAssignment | null;
+  stops: RouteStoreStop[];
+  execution: RouteExecution | null;
+  currentLoad: Record<string, unknown> | null;
+}): OperationViewState {
+  if (!input.assignment && !input.execution) {
+    return 'EMPTY_NO_ROUTE';
+  }
+
+  if (!input.currentLoad) {
+    return 'EMPTY_NO_LOAD';
+  }
+
+  if (input.stops.length === 0) {
+    return 'EMPTY_NO_STORES';
+  }
+
+  return 'READY';
+}
 export function mapRouteLoadToDomain(load: Record<string, unknown>, sellerId: string, routeId: string): CargaVendedor {
   return {
     id: String(load.id),

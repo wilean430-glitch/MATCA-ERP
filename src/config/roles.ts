@@ -4,6 +4,7 @@ export const roles = {
   seller: 'Vendedor',
   prospector: 'Prospector',
   production: 'Produccion',
+  partner: 'Socio',
 } as const;
 
 export type AppRole = (typeof roles)[keyof typeof roles];
@@ -14,4 +15,5 @@ export const roleLabels: Record<AppRole, string> = {
   Vendedor: 'Vendedor',
   Prospector: 'Prospector',
   Produccion: 'Produccion',
+  Socio: 'Socio',
 };

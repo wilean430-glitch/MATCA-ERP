@@ -30,6 +30,7 @@ import {
   selectCurrentRouteLoad,
   selectPendingRouteLoad,
   type OperationState,
+  type OperationViewState,
 } from '@/features/seller/operation/sellerOperationState';
 import { calculateSellerRouteProgress } from '@/features/seller/operation/sellerRouteProgress';
 import { createFallbackTestLoadForSeller, createFictitiousTestLoadForSeller, resetSellerTestFlow } from '@/features/seller/operation/resetSellerTestFlow';
@@ -41,6 +42,8 @@ import {
   getCachedRouteLoadsBySeller,
   receiveRouteLoad,
 } from '@/lib/offline/localRouteLoadRepository';
+
+const OPERATION_LOAD_TIMEOUT_MS = 12000;
 
 type VisitActivation = 'AUTOMATICA' | 'MANUAL';
 
@@ -79,6 +82,7 @@ export function OperationPage() {
   const navigate = useNavigate();
   const [operation, setOperation] = useState<OperationState | null>(null);
   const [loading, setLoading] = useState(true);
+  const [viewState, setViewState] = useState<OperationViewState>('LOADING');
   const [message, setMessage] = useState('');
   const [gpsEnabled, setGpsEnabled] = useState(false);
   const [autoOpening, setAutoOpening] = useState(false);
@@ -100,58 +104,82 @@ export function OperationPage() {
 
   const loadOperation = useCallback(async () => {
     if (!user) {
+      setViewState('ERROR');
       setLoading(false);
       return;
     }
 
     setLoading(true);
+    setViewState('LOADING');
     setMessage('');
 
     try {
-      const [sellerLoads, inventory] = await Promise.all([
-        getCachedRouteLoadsBySeller(user.id).catch(() => []),
-        getLocalInventoryForSeller(user.id).catch(() => []),
-      ]);
-      const cachedProducts = await getCachedProducts().catch(() => []);
+      const [sellerLoads, inventory, cachedProducts] = await withTimeout(
+        Promise.all([
+          getCachedRouteLoadsBySeller(user.id).catch(() => []),
+          getLocalInventoryForSeller(user.id).catch(() => []),
+          getCachedProducts().catch(() => []),
+        ]),
+        'carga base de operacion',
+      );
       setProductNames(buildProductNameMap(cachedProducts));
       const currentLoad = selectCurrentRouteLoad(sellerLoads);
       const currentPendingLoad = selectPendingRouteLoad(sellerLoads);
       const loadItemsSource = currentPendingLoad ?? currentLoad;
       const pendingLoadItems = loadItemsSource ? await getCachedRouteLoadItems(String(loadItemsSource.id)) : [];
-      const activeExecution = await getActiveSellerRouteExecutionOfflineFirst(user.id);
+      const activeExecution = await withTimeout(getActiveSellerRouteExecutionOfflineFirst(user.id), 'consulta de ejecucion activa');
 
       if (!activeExecution) {
-        const activeAssignment = await getRouteAssignmentOfflineFirst(user.id);
+        const activeAssignment = await withTimeout(getRouteAssignmentOfflineFirst(user.id), 'consulta de ruta asignada');
 
         if (!activeAssignment) {
-          setOperation(buildOperationState(user.id, null, [], [], null, currentLoad, pendingLoadItems, inventory));
-          setMessage('Actualmente no existe una ruta asignada.');
+          const nextOperation = buildOperationState(user.id, null, [], [], null, currentLoad, pendingLoadItems, inventory);
+          setOperation(nextOperation);
+          setViewState(nextOperation.viewState);
+          setMessage('No tienes una ruta asignada para hoy.');
           return;
         }
 
-        const assignmentExecution = await getRouteExecutionForAssignmentOfflineFirst(activeAssignment.id, user.id);
-        const routeStops = await getRouteStopsOfflineFirst(activeAssignment.route_id);
+        const assignmentExecution = await withTimeout(
+          getRouteExecutionForAssignmentOfflineFirst(activeAssignment.id, user.id),
+          'consulta de ejecucion de ruta asignada',
+        );
+        const routeStops = await withTimeout(getRouteStopsOfflineFirst(activeAssignment.route_id), 'consulta de tiendas de ruta');
         const routeVisits = assignmentExecution
-          ? await getRouteVisitsOfflineFirst(activeAssignment.route_id, user.id)
+          ? await withTimeout(getRouteVisitsOfflineFirst(activeAssignment.route_id, user.id), 'consulta de visitas de ruta')
           : [];
 
-        setOperation(buildOperationState(user.id, activeAssignment, routeStops, routeVisits, assignmentExecution, currentLoad, pendingLoadItems, inventory));
+        const nextOperation = buildOperationState(user.id, activeAssignment, routeStops, routeVisits, assignmentExecution, currentLoad, pendingLoadItems, inventory);
+        setOperation(nextOperation);
+        setViewState(nextOperation.viewState);
         setGpsEnabled(assignmentExecution?.status === 'active');
+        if (nextOperation.viewState === 'EMPTY_NO_LOAD') {
+          setMessage('Tu ruta esta lista, pero aun no tienes carga preparada o recibida.');
+        } else if (nextOperation.viewState === 'EMPTY_NO_STORES') {
+          setMessage('Esta ruta todavia no tiene tiendas asignadas.');
+        }
         return;
       }
 
-      const activeAssignment = await getRouteAssignmentForExecution(user.id, activeExecution);
+      const activeAssignment = await withTimeout(getRouteAssignmentForExecution(user.id, activeExecution), 'resolucion de ruta para ejecucion');
       const [routeStops, routeVisits] = await Promise.all([
-        getRouteStopsOfflineFirst(activeExecution.route_id),
-        getRouteVisitsOfflineFirst(activeExecution.route_id, user.id),
+        withTimeout(getRouteStopsOfflineFirst(activeExecution.route_id), 'consulta de tiendas de ejecucion'),
+        withTimeout(getRouteVisitsOfflineFirst(activeExecution.route_id, user.id), 'consulta de visitas de ejecucion'),
       ]);
 
-      setOperation(buildOperationState(user.id, activeAssignment, routeStops, routeVisits, activeExecution, currentLoad, pendingLoadItems, inventory));
+      const nextOperation = buildOperationState(user.id, activeAssignment, routeStops, routeVisits, activeExecution, currentLoad, pendingLoadItems, inventory);
+      setOperation(nextOperation);
+      setViewState(nextOperation.viewState);
       setGpsEnabled(activeExecution.status === 'active');
+      if (nextOperation.viewState === 'EMPTY_NO_STORES') {
+        setMessage('Esta ruta todavia no tiene tiendas asignadas.');
+      }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'No fue posible cargar la operacion';
       setMessage(errorMessage);
       setOperation(null);
+      setGpsEnabled(false);
+      setViewState('ERROR');
     } finally {
       setLoading(false);
     }
@@ -370,6 +398,9 @@ export function OperationPage() {
   }
 
   const nextAction = operation?.nextAction ?? 'ESPERAR_RUTA';
+  const routeName = formatAssignedRouteName(operation?.assignment);
+  const loadStatusLabel = resolveLoadStatusLabel(operation);
+  const storeCount = operation?.stops.length ?? 0;
 
   return (
     <div className="page">
@@ -424,14 +455,62 @@ export function OperationPage() {
         </section>
       )}
 
-      {nextAction === 'ESPERAR_RUTA' && (
+      {viewState === 'EMPTY_NO_ROUTE' && (
         <section style={panelStyle}>
-          <h3>Sin operacion asignada</h3>
-          <p>{message || 'Actualmente no hay ruta ni carga disponible para este vendedor.'}</p>
+          <h3>No tienes una ruta asignada para hoy.</h3>
+          <div style={{ display: 'grid', gap: '10px', margin: '16px 0' }}>
+            <Metric label="Ruta asignada" value="No disponible" />
+            <Metric label="Carga" value="No disponible" />
+            <Metric label="Tiendas" value={0} />
+          </div>
+          <p>{message || 'Contacta a Administracion o Supervisor.'}</p>
+          <button type="button" onClick={() => void loadOperation()} style={primaryButtonStyle}>
+            Actualizar
+          </button>
         </section>
       )}
 
-      {nextAction === 'RECIBIR_CARGA' && operation?.pendingLoad && (
+      {viewState === 'EMPTY_NO_LOAD' && operation?.assignment && (
+        <section style={panelStyle}>
+          <h3>Ruta asignada</h3>
+          <div style={{ display: 'grid', gap: '10px', margin: '16px 0' }}>
+            <Metric label="Ruta asignada" value={routeName} />
+            <Metric label="Carga" value="Pendiente" />
+            <Metric label="Tiendas" value={storeCount} />
+          </div>
+          <p>{message || 'Tu ruta esta lista, pero aun no tienes carga preparada o recibida.'}</p>
+          <button type="button" onClick={() => void loadOperation()} style={primaryButtonStyle}>
+            Actualizar
+          </button>
+        </section>
+      )}
+
+      {viewState === 'EMPTY_NO_STORES' && operation && (
+        <section style={panelStyle}>
+          <h3>Ruta preparada</h3>
+          <div style={{ display: 'grid', gap: '10px', margin: '16px 0' }}>
+            <Metric label="Ruta asignada" value={routeName} />
+            <Metric label="Carga" value={loadStatusLabel} />
+            <Metric label="Tiendas" value={0} />
+          </div>
+          <p>{message || 'Esta ruta todavia no tiene tiendas asignadas.'}</p>
+          <button type="button" onClick={() => void loadOperation()} style={primaryButtonStyle}>
+            Actualizar
+          </button>
+        </section>
+      )}
+
+      {viewState === 'ERROR' && (
+        <section style={panelStyle}>
+          <h3>No fue posible cargar la operacion</h3>
+          <p>{message || 'Ocurrio un error de red o de consulta. Intenta de nuevo.'}</p>
+          <button type="button" onClick={() => void loadOperation()} style={primaryButtonStyle}>
+            Reintentar
+          </button>
+        </section>
+      )}
+
+      {viewState === 'READY' && nextAction === 'RECIBIR_CARGA' && operation?.pendingLoad && (
         <section style={panelStyle}>
           <p className="section-kicker">Carga pendiente</p>
           <h3>Carga pendiente</h3>
@@ -462,7 +541,7 @@ export function OperationPage() {
         </section>
       )}
 
-      {nextAction === 'INICIAR_JORNADA' && operation?.assignment && (
+      {viewState === 'READY' && nextAction === 'INICIAR_JORNADA' && operation?.assignment && (
         <section style={panelStyle}>
           <p className="section-kicker">Inicio de jornada</p>
           <h2>Hola, {sellerName}</h2>
@@ -481,7 +560,7 @@ export function OperationPage() {
         </section>
       )}
 
-      {nextAction === 'INICIAR_RUTA' && operation?.assignment && (
+      {viewState === 'READY' && nextAction === 'INICIAR_RUTA' && operation?.assignment && (
         <section style={panelStyle}>
           <p className="section-kicker">Carga recibida</p>
           <h3>Carga recibida correctamente</h3>
@@ -507,7 +586,7 @@ export function OperationPage() {
         </section>
       )}
 
-      {(nextAction === 'INICIAR_VISITA' || nextAction === 'IR_SIGUIENTE_TIENDA') && operation?.assignment && (
+      {viewState === 'READY' && (nextAction === 'INICIAR_VISITA' || nextAction === 'IR_SIGUIENTE_TIENDA') && operation?.assignment && (
         <>
           <RouteSummaryPanel
             assignment={operation.assignment}
@@ -526,7 +605,7 @@ export function OperationPage() {
         </>
       )}
 
-      {nextAction === 'REGISTRAR_VENTA' && operation?.execution?.current_store_id && (
+      {viewState === 'READY' && nextAction === 'REGISTRAR_VENTA' && operation?.execution?.current_store_id && (
         <section style={panelStyle}>
           <h3>Continuar visita</h3>
           <p>Hay una visita en curso. Continua el flujo comercial desde la tienda actual.</p>
@@ -538,7 +617,7 @@ export function OperationPage() {
         </section>
       )}
 
-      {nextAction === 'FINALIZAR_JORNADA' && (
+      {viewState === 'READY' && nextAction === 'FINALIZAR_JORNADA' && (
         <section style={panelStyle}>
           <h3>Ruta completada</h3>
           <p>Has terminado todas las visitas programadas.</p>
@@ -548,7 +627,7 @@ export function OperationPage() {
         </section>
       )}
 
-      {nextAction === 'IR_LIQUIDACION' && (
+      {viewState === 'READY' && nextAction === 'IR_LIQUIDACION' && (
         <section style={panelStyle}>
           <h3>Pendiente de liquidacion</h3>
           <p>La operacion esta lista para continuar con liquidacion en la siguiente entrega.</p>
@@ -556,6 +635,28 @@ export function OperationPage() {
       )}
     </div>
   );
+}
+
+function withTimeout<T>(promise: Promise<T>, label: string, timeoutMs = OPERATION_LOAD_TIMEOUT_MS) {
+  return Promise.race<T>([
+    promise,
+    new Promise<T>((_, reject) => {
+      window.setTimeout(() => reject(new Error(`${label} excedio ${timeoutMs}ms`)), timeoutMs);
+    }),
+  ]);
+}
+
+function formatAssignedRouteName(assignment: RouteAssignment | null | undefined) {
+  if (!assignment) return 'No disponible';
+
+  const label = `${assignment.routes?.code ?? ''} ${assignment.routes?.name ?? ''}`.trim();
+  return label || assignment.route_id;
+}
+
+function resolveLoadStatusLabel(operation: OperationState | null) {
+  if (operation?.pendingLoad) return 'Pendiente';
+  if (operation?.currentLoad) return 'Disponible';
+  return 'No disponible';
 }
 
 function RouteSummaryPanel({

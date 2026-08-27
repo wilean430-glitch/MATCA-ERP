@@ -1,4 +1,5 @@
 import { useAuth } from '@/app/providers/AuthProvider';
+import { PartnerDashboardPage } from '@/pages/PartnerDashboardPage';
 
 const homeCopy = {
   Vendedor: {
@@ -21,10 +22,19 @@ const homeCopy = {
     title: 'Produccion',
     body: 'Control de recetas, insumos, ordenes y producto terminado.',
   },
+  Socio: {
+    title: 'Operacion comercial',
+    body: 'Consulta inventario propio, entradas, ventas y liquidaciones sin usar el proceso productivo MATCA.',
+  },
 } as const;
 
 export function RoleHomePage() {
   const { primaryRole } = useAuth();
+
+  if (primaryRole === 'Socio') {
+    return <PartnerDashboardPage />;
+  }
+
   const content = primaryRole ? homeCopy[primaryRole] : null;
 
   return (

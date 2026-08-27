@@ -2,6 +2,62 @@ import { supabase } from '@/lib/supabase/client';
 import { Product, ProductCreate, ProductUpdate } from './types';
 import { cacheProducts, getCachedProducts } from '@/lib/offline/localInventoryRepository';
 import { enqueueOfflineOperation } from '@/lib/offline/sync-engine';
+import { createLocalId } from '@/lib/offline/offlineTypes';
+
+function normalizeNullableText(value: unknown) {
+  if (value === null || value === undefined) return null;
+  const normalized = String(value).trim();
+  return normalized.length > 0 ? normalized : null;
+}
+
+function normalizeNonNegativeNumber(value: unknown) {
+  if (value === null || value === undefined || value === '') return null;
+  const parsed = Number(value);
+  if (!Number.isFinite(parsed)) return null;
+  return parsed >= 0 ? parsed : null;
+}
+
+function normalizeNonNegativeInteger(value: unknown) {
+  const parsed = normalizeNonNegativeNumber(value);
+  if (parsed === null) return null;
+  return Math.max(0, Math.trunc(parsed));
+}
+
+function normalizeProductPayload(payload: Record<string, unknown>) {
+  const isRawMaterial = payload.is_raw_material === true || payload.item_type === 'MATERIA_PRIMA';
+  const itemType = isRawMaterial ? 'MATERIA_PRIMA' : 'PRODUCTO_TERMINADO';
+  const explicitSellable = typeof payload.is_sellable === 'boolean' ? payload.is_sellable : null;
+  const isSellable = explicitSellable ?? !isRawMaterial;
+
+  return {
+    ...payload,
+    sku: String(payload.sku ?? '').trim(),
+    name: String(payload.name ?? '').trim(),
+    item_type: itemType,
+    is_raw_material: isRawMaterial,
+    is_sellable: isSellable,
+    is_active: payload.is_active === false ? false : true,
+    flavor: normalizeNullableText(payload.flavor),
+    presentation: normalizeNullableText(payload.presentation),
+    internal_code: normalizeNullableText(payload.internal_code),
+    barcode: normalizeNullableText(payload.barcode),
+    category: normalizeNullableText(payload.category),
+    brand: normalizeNullableText(payload.brand),
+    unit: normalizeNullableText(payload.unit),
+    photo_path: normalizeNullableText(payload.photo_path),
+    description: normalizeNullableText(payload.description),
+    size_grams: normalizeNonNegativeNumber(payload.size_grams),
+    weight: normalizeNonNegativeNumber(payload.weight),
+    cost_price: normalizeNonNegativeNumber(payload.cost_price),
+    sale_price: normalizeNonNegativeNumber(payload.sale_price),
+    iva_percent: normalizeNonNegativeNumber(payload.iva_percent),
+    current_stock: normalizeNonNegativeInteger(payload.current_stock) ?? 0,
+    minimum_stock: normalizeNonNegativeInteger(payload.minimum_stock) ?? 0,
+    stock_max: normalizeNonNegativeInteger(payload.stock_max),
+    is_production: payload.is_production === true,
+    owner_operator_id: normalizeNullableText(payload.owner_operator_id),
+  };
+}
 
 export async function getProducts(): Promise<Product[]> {
   try {
@@ -53,16 +109,16 @@ export async function getProductById(id: string): Promise<Product | null> {
 
 export async function createProduct(payload: ProductCreate) {
   const now = new Date().toISOString();
-  const final = {
+  const final = normalizeProductPayload({
     ...payload,
-    is_active: payload.is_active ?? true,
     created_at: (payload as any).created_at ?? now,
-  } as Record<string, unknown>;
+    updated_at: now,
+  } as Record<string, unknown>);
 
   const { data, error } = await supabase.from('products').insert(final).select();
   if (error) {
     // enqueue offline operation and return a local simulated result instead of throwing
-    const localId = String((payload as any).id ?? 'local_' + Date.now());
+    const localId = String((payload as any).id ?? createLocalId('product'));
     const simulated = { ...(final as Record<string, unknown>), id: localId, remote_id: null };
     await enqueueOfflineOperation({
       localId,
@@ -95,11 +151,12 @@ export async function createProduct(payload: ProductCreate) {
 }
 
 export async function updateProduct(id: string, payload: ProductUpdate) {
-  const { data, error } = await supabase.from('products').update(payload).eq('id', id).select();
+  const normalizedPayload = normalizeProductPayload({ ...payload, updated_at: new Date().toISOString() });
+  const { data, error } = await supabase.from('products').update(normalizedPayload).eq('id', id).select();
   if (error) {
     // enqueue offline operation and return simulated local result
-    const localId = String((payload as any).id ?? id ?? 'local_' + Date.now());
-    const simulated = { ...(payload as Record<string, unknown>), id: localId };
+    const localId = String((payload as any).id ?? id ?? createLocalId('product'));
+    const simulated = { ...(normalizedPayload as Record<string, unknown>), id: localId };
     await enqueueOfflineOperation({
       localId,
       entityName: 'product',

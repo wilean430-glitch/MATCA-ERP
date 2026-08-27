@@ -342,6 +342,10 @@ export function StoresPage() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }
 
+  function handleVisit(store: Store) {
+    navigate(`/visit/${store.id}?returnTo=/tiendas`);
+  }
+
   const statusLabel = (store: Store) => ((store.operative_status ?? 'activa') === 'activa' ? 'Activa' : 'Inactiva');
   const statusBadgeStyle = (store: Store) => ((store.operative_status ?? 'activa') === 'activa' ? { background: '#dcfce7', color: '#166534' } : { background: '#fee2e2', color: '#991b1b' });
 
@@ -480,7 +484,7 @@ export function StoresPage() {
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <button type="button" onClick={() => startEdit(store)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#f59e0b', color: '#fff', fontWeight: 700 }}>Editar</button>
                       <button type="button" onClick={() => toggleStatus(store)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 700 }}>{status === 'Activa' ? 'Desactivar' : 'Reactivar'}</button>
-                      <button type="button" onClick={() => navigate(`/visit/${store.id}`)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: 700 }}>Visitar</button>
+                      <button type="button" onClick={() => handleVisit(store)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: 700 }}>Visitar</button>
                     </div>
                   </div>
 

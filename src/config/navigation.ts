@@ -44,6 +44,7 @@ export const navigationByRole: Record<AppRole, NavigationItem[]> = {
   Administrador: [
     { label: 'Inicio', path: '/', icon: Home },
     { label: 'Productos', path: '/productos', icon: Package },
+    { label: 'Socios', path: '/socios', icon: Users },
     { label: 'Planeacion', path: '/planeacion', icon: Lightbulb },
     { label: 'Tiendas', path: '/tiendas', icon: Store },
     { label: 'Rutas', path: '/rutas', icon: Route },
@@ -63,7 +64,9 @@ export const navigationByRole: Record<AppRole, NavigationItem[]> = {
   ],
   Prospector: [
     { label: 'Prospectos', path: '/prospectos', icon: Store },
-    { label: 'Visitas', path: '/visitas', icon: ClipboardList },
+    { label: 'Nuevo', path: '/prospectos/nuevo', icon: ClipboardList },
+    { label: 'Seguimientos', path: '/prospectos/seguimientos', icon: ClipboardCheck },
+    { label: 'Historial', path: '/prospectos/historial', icon: BarChart3 },
     { label: 'Sync', path: '/sync', icon: Wifi },
   ],
   Produccion: [
@@ -73,5 +76,8 @@ export const navigationByRole: Record<AppRole, NavigationItem[]> = {
     { label: 'Inventario', path: '/inventario', icon: Boxes },
     { label: 'Compras', path: '/compras', icon: Truck },
     { label: 'Reportes', path: '/reportes', icon: BarChart3 },
+  ],
+  Socio: [
+    { label: 'Inicio', path: '/socio', icon: Home },
   ],
 };

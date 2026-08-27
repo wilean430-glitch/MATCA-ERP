@@ -15,7 +15,7 @@ type AssignmentRow = {
   routes: { id: string; code: string; name: string } | { id: string; code: string; name: string }[] | null;
 };
 
-const allowedRoleNames = ['Administrador', 'Supervisor', 'Vendedor', 'Produccion', 'Prospectador', 'Prospector'];
+const allowedRoleNames = ['Administrador', 'Supervisor', 'Vendedor', 'Produccion', 'Prospectador', 'Prospector', 'Socio'];
 
 export async function getRoles() {
   const { data, error } = await supabase
@@ -87,6 +87,7 @@ export async function createAuthUser(values: UserFormValues) {
       full_name: values.full_name,
       display_name: values.display_name || values.full_name,
       role_id: values.role_id,
+      partner_operator: values.partner_operator,
     },
   });
 
@@ -96,7 +97,7 @@ export async function createAuthUser(values: UserFormValues) {
   return data as { user_id: string };
 }
 
-export async function updateUserProfile(user: ManagedUser, values: Omit<UserFormValues, 'email' | 'password'> & { avatar_path?: string | null }) {
+export async function updateUserProfile(user: ManagedUser, values: Omit<UserFormValues, 'email' | 'password' | 'partner_operator'> & { avatar_path?: string | null }) {
   const displayName = values.display_name.trim() || values.full_name.trim();
 
   const { error: profileError } = await supabase

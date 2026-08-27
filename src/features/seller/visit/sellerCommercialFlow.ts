@@ -56,6 +56,7 @@ export function isSellableProduct(product: Record<string, unknown>) {
   if (product.is_active === false || product.active === false) return false;
   if (product.is_raw_material === true || product.raw_material === true) return false;
   if (product.is_internal === true || product.internal === true) return false;
+  if (typeof product.is_sellable === 'boolean') return product.is_sellable;
 
   const searchableText = [
     product.name,

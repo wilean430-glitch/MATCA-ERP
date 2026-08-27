@@ -41,7 +41,14 @@ export function RouteLoadPlanningPage() {
         const [allProducts, sellers] = await Promise.all([getProducts(), fetchSellerOptions()]);
         if (cancelled) return;
 
-        setProducts(allProducts.filter((product) => isProductInType(product, 'PRODUCTO_TERMINADO')));
+        setProducts(
+          allProducts.filter(
+            (product) =>
+              product.is_active !== false &&
+              isProductInType(product, 'PRODUCTO_TERMINADO') &&
+              product.is_sellable !== false,
+          ),
+        );
         setSellerOptions(sellers);
         if (sellers.length > 0) {
           setSelectedSellerId((current) => current || sellers[0].id);
