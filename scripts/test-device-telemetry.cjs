@@ -26,11 +26,18 @@ async function run(){
   await db.syncPullState.put({key:'pull',userId:user,scope:'team:0;planning:0',protocol:1,revision:1,snapshotAt:now,lastSuccessAt:now});
   const business=async()=>({queue:await db.syncQueue.toArray(),sales:await db.sales.toArray(),payments:await db.payments.toArray()});
   const before=await business();
-  t.recordSyncCycle(user,{id:randomUUID(),state:'success',durationMs:1234});
+  const cycleId='00000000-0777-4777-8777-000000000777';
+  t.recordSyncCycle(user,{id:cycleId,state:'success',durationMs:1234});
   const collected=await t.collectDeviceHealth(user);
   assert.equal(collected.pending,1);assert.equal(collected.errors,0);assert.equal(collected.unknown_owner,1);
   assert.equal(collected.platform,'android');assert.equal(collected.storage_warning,true);assert.equal(collected.cycle_state,'success');
-  assert.equal(JSON.stringify(collected).includes('SECRET'),false);assert.equal(JSON.stringify(collected).includes('777'),false);
+  assert.equal(JSON.stringify(collected).includes('SECRET'),false);
+  assert.equal(collected.cycle_id,cycleId,'a legitimate diagnostic UUID may contain digits also used by a sale amount');
+  assert.deepEqual(Object.keys(collected).sort(),[
+    'protocol','release','platform','visibility','online','pending','syncing','waiting','errors','unknown_owner',
+    'oldest_pending_at','last_download_at','storage_persistent','storage_warning','cycle_id','cycle_state',
+    'cycle_duration_ms','error_categories',
+  ].sort(),'telemetry contains only diagnostic fields, never a sale amount, customer, token or business payload');
   await Promise.all([t.reportDeviceHealth(user),t.reportDeviceHealth(user)]);
   assert.equal(sent.length,1,'cross-tab metadata throttles concurrent observations');
   assert.equal(sent[0].p_sequence,1);const device=sent[0].p_device_id;
