@@ -7,7 +7,8 @@ const root = path.resolve(__dirname, '..');
 const calls = [];
 let history = {}, failure = null, emptyWrite = false, noCount = false;
 const allowed = new Set(['visits','route_assignments','route_executions','route_plans','load_plans','suggested_orders',
-  'demand_forecasts','supervisor_sessions','seller_journeys','route_closures','route_load_proposals','route_daily_orders']);
+  'demand_forecasts','supervisor_sessions','seller_journeys','route_closures','route_load_proposals','route_daily_orders',
+  'prospector_day_itineraries','prospector_route_controls','additional_journey_requests','prospects','stores']);
 const supabase = { from(table) {
   let action = 'read', selected, filter, patch;
   const query = {
@@ -20,7 +21,9 @@ const supabase = { from(table) {
       if (failure === table) return { error: { code: '42501', message: 'Permission denied' } };
       if (action === 'read') {
         assert.ok(allowed.has(table), 'only actual schema references are queried');
-        assert.equal(filter.column, 'route_id'); assert.equal(selected.fields, 'id');
+        const column = table === 'prospects' ? 'suggested_route_id' : 'route_id';
+        assert.equal(filter.column, column); assert.equal(selected.fields, column);
+        assert.deepEqual(structuredClone(selected.options), { count: 'exact', head: true });
         return { count: noCount ? null : history[table] ?? 0, error: null };
       }
       assert.equal(table, 'routes', 'never delete child assignments before parent');
@@ -57,7 +60,8 @@ async function run() {
   noCount = false;
   await api.archiveUsedRoute('route');
   const archive = calls.at(-1);
-  assert.deepEqual(Object.keys(archive.patch), ['deleted_at']);
+  assert.deepEqual(Object.keys(archive.patch), ['is_active', 'deleted_at']);
+  assert.equal(archive.patch.is_active, false);
   assert.equal(archive.action, 'update');
   const source = fs.readFileSync(path.join(root, 'src/pages/RoutesPage.tsx'), 'utf8');
   assert.match(source, /async function deleteRoute\(route: Route\)\s*\{\s*setRemovalRoute\(route\);/,

@@ -50,7 +50,7 @@ suites.push('test-route-visit-calendar.cjs');
 suites.push('test-store-calendar-preservation.cjs');
 suites.push('test-weekly-compensation-postgres.cjs','test-weekly-compensation-client.cjs');
 for (const suite of suites) {
-  const result = spawnSync(process.execPath, ['scripts/' + suite], { stdio: 'inherit', shell: false });
+  const result = spawnSync(process.execPath, ['--require', 'fake-indexeddb/auto', 'scripts/' + suite], { stdio: 'inherit', shell: false });
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 console.log(`PASS: ${suites.length} sync/offline regression suites. No production mutations performed.`);

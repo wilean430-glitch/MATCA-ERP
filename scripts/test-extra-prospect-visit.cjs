@@ -28,8 +28,14 @@ assert.equal(domain.state,'PENDIENTE');assert.equal(domain.attempts.length,0);as
 const prospect={id:'p',prospectist_user_id:'seller',store_id:'esquinita',suggested_route_id:'tuesday',
   status:'EN_PRUEBA',visit_day:'martes',first_sale_at:'2026-10-07T00:53:25Z'};
 const before=trial.trialSchedule(prospect,[old],'2026-10-20'),after=trial.trialSchedule(prospect,[old,extra],'2026-10-20');
-assert.equal(before.dueToday,false);assert.equal(after.dueToday,true);assert.equal(after.onTodaysPlan,true);
+assert.equal(before.dueToday,true,'an absent decision-maker does not complete the trial follow-up');assert.equal(after.dueToday,true);assert.equal(after.onTodaysPlan,true);
 assert.equal(after.nextDue,before.nextDue,'additional visit does not rewrite quincenal calendar');
+const completed={...old,final_outcome:'SIN_VENTA',no_sale_reason:'No compra'};
+const completedBefore=trial.trialSchedule(prospect,[completed],'2026-10-20');
+const completedAfter=trial.trialSchedule(prospect,[completed,extra],'2026-10-20');
+assert.equal(completedBefore.dueToday,false,'a completed follow-up respects the next fortnight');
+assert.equal(completedAfter.dueToday,true,'an explicit extra visit reopens today after a completed follow-up');
+assert.equal(completedAfter.nextDue,completedBefore.nextDue,'the extra authorization preserves the normal calendar');
 assert.equal(trial.trialSchedule(prospect,[old,extra],'2026-10-21').dueToday,false,'not on Wednesday');
 assert.equal(f.writes.length,0);
 console.log('PASS: explicit additional prospect visit becomes pending today, preserves two attempts and terminal parent, rejects cross-scope/stale linkage, selects new pending visit and preserves trial calendar without financial writes.');

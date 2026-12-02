@@ -40,7 +40,7 @@ async function run() {
   await waiting;
   assert.deepEqual(removed, ['matca-erp-ancient-static'], 'previous open-tab assets are retained');
   let response;
-  callbacks.get('fetch')({ request: { method: 'GET', url: 'https://matca.test/prospectos', mode: 'navigate' }, respondWith: promise => { response = promise; } });
+  callbacks.get('fetch')({ request: { method: 'GET', url: 'https://matca.test/prospectos', mode: 'navigate', headers: new Headers() }, respondWith: promise => { response = promise; } });
   assert.equal(await (await response).text(), 'offline shell');
   const dist = fs.existsSync('dist/sw.js') ? fs.readFileSync('dist/sw.js', 'utf8') : '';
   assert.ok(dist.includes('const BUILD_ASSETS = ["'), 'run npm run build first: compiled offline shell must contain its asset list');
