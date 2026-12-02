@@ -1,9 +1,0 @@
-{
-  "passed": true,
-  "checks": [
-    "320: local-first summary, 5000-row queue, five tables only, live changes without redownload, offline label, role/account masking, same-day resume",
-    "390: local-first summary, 5000-row queue, five tables only, live changes without redownload, offline label, role/account masking, same-day resume",
-    "1440: local-first summary, 5000-row queue, five tables only, live changes without redownload, offline label, role/account masking, same-day resume"
-  ],
-  "realOperations": 0
-}

@@ -1,9 +1,0 @@
-{
-  "passed": true,
-  "realOperations": 0,
-  "checks": [
-    "360: no route selector/query/payload, admin and worker review, discrepancy/correction, once-only receipt, liquidation UI excluded, exception audit, no overflow, lost-response request UUID preserved",
-    "768: no route selector/query/payload, admin and worker review, discrepancy/correction, once-only receipt, liquidation UI excluded, exception audit, no overflow",
-    "1280: no route selector/query/payload, admin and worker review, discrepancy/correction, once-only receipt, liquidation UI excluded, exception audit, no overflow"
-  ]
-}

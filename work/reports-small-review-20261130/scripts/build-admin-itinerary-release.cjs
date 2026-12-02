@@ -1,2 +1,0 @@
-const path=require('node:path'),{pathToFileURL}=require('node:url');
-(async()=>{const{build}=await import('vite'),stage=path.resolve('work/admin-itinerary-review-20261113'),config=await import(pathToFileURL(path.join(stage,'vite.config.js')));await build({...config.default,root:stage,configFile:false,logLevel:'warn'});console.log('PASS: isolated reviewed production build.');})().catch(e=>{console.error(e);process.exitCode=1});

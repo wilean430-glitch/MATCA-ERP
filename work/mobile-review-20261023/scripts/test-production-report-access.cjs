@@ -1,8 +1,0 @@
-const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),ts=require('typescript');
-const exportsObject={};vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/config/navigation.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:exportsObject,require:()=>new Proxy({},{get:()=>function Icon(){}})});
-const menu=exportsObject.navigationByRole;assert.equal(menu.Produccion.some(x=>x.path==='/reportes'),false);assert.equal(menu.Supervisor.some(x=>x.path==='/reportes'),true);assert.deepEqual(Array.from(menu.Produccion,x=>x.path),['/produccion','/planeacion','/recetas','/inventario','/compras','/sync']);
-const router=fs.readFileSync('src/app/router.tsx','utf8');assert.match(router,/path: 'reportes', element: requireRoles\(ADMIN_SUPERVISOR, <ReportsPage/);assert.doesNotMatch(router,/ADMIN_SUPERVISOR_PRODUCCION/);
-const reports=fs.readFileSync('src/pages/ReportsPage.tsx','utf8');assert.match(reports,/function ReportsPage\(\)\s*\{\s*return <RoleGate allow=\{\['Administrador','Supervisor'\]\}/);assert.match(reports,/<FinancialReports\/>/);
-const home=fs.readFileSync('src/pages/RoleHomePage.tsx','utf8');assert.match(home,/primaryRole === 'Produccion'[\s\S]*?<Navigate to="\/produccion"/);
-for(const name of ['production/ProductionTable','purchases/PurchasesTable','recipes/RecipesTable']){const s=fs.readFileSync('src/features/'+name+'.tsx','utf8');assert.match(s,/mobile-records-table/);assert.match(s,/data-label=/);assert.match(s,/onView/);}
-console.log('PASS: all production profiles exclude Reports, direct route and component guards retained, supervisor access preserved, operational start screen and visible mobile record labels. No database mutations.');

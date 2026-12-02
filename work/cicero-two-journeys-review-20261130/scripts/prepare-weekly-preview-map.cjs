@@ -1,7 +1,0 @@
-const fs=require('node:fs'),path=require('node:path');const dir='outputs/weekly-route-audit-20261113';
-const r=JSON.parse(fs.readFileSync(`${dir}/road-preview.json`));
-const z=13,n=2**z,tx=lon=>Math.floor((lon+180)/360*n),ty=lat=>Math.floor((1-Math.asinh(Math.tan(lat*Math.PI/180))/Math.PI)/2*n);
-const lon=x=>x/n*360-180,lat=y=>Math.atan(Math.sinh(Math.PI*(1-2*y/n)))*180/Math.PI;
-const pts=r.geometry.coordinates,minX=Math.min(...pts.map(p=>p[0])),maxX=Math.max(...pts.map(p=>p[0])),minY=Math.min(...pts.map(p=>p[1])),maxY=Math.max(...pts.map(p=>p[1]));
-const tiles=[];for(let x=tx(minX);x<=tx(maxX);x++)for(let y=ty(maxY);y<=ty(minY);y++)tiles.push({x,y,z,nw:[lon(x),lat(y)],se:[lon(x+1),lat(y+1)]});
-(async()=>{fs.mkdirSync(`${dir}/tiles`,{recursive:true});for(const t of tiles){const file=`${dir}/tiles/${z}-${t.x}-${t.y}.png`;if(!fs.existsSync(file)){const res=await fetch(`https://tile.openstreetmap.org/${z}/${t.x}/${t.y}.png`,{headers:{'User-Agent':'MATCA-RoutePreview/1.0 (one-off authorized route review)'},signal:AbortSignal.timeout(20000)});if(!res.ok)throw Error(`Tile ${res.status}`);fs.writeFileSync(file,Buffer.from(await res.arrayBuffer()));await new Promise(r=>setTimeout(r,1050));}t.image='data:image/png;base64,'+fs.readFileSync(file).toString('base64');}fs.writeFileSync(`${dir}/map-tiles.json`,JSON.stringify(tiles));console.log(JSON.stringify({tiles:tiles.length,bytes:fs.statSync(`${dir}/map-tiles.json`).size,bounds:[minX,minY,maxX,maxY]}));})().catch(e=>{console.error(e.message);process.exitCode=1;});

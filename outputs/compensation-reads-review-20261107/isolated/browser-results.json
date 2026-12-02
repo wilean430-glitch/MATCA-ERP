@@ -1,8 +1,0 @@
-{
-  "passed": true,
-  "checks": [
-    "390: shared initial/fresh reads, 20-event burst, pre-payment late response, hidden/resume, disabled section, all 61 historical entries reachable, complete totals, offline/permission/account guards"
-  ],
-  "source": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\compensation-reads-review-20261107",
-  "realOperations": 0
-}

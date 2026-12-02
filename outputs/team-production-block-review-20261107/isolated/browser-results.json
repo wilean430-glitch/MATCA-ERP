@@ -1,9 +1,0 @@
-{
-  "passed": true,
-  "source": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\team-production-block-review-20261107",
-  "checks": [
-    "390: paged pay/weeks/orders/balances/requests/Team, full totals, whole-list search, draft retention, confirmed-event coalescing, late-response protection, transient errors, permission withdrawal and account isolation"
-  ],
-  "fixtureRecordsPerList": 61,
-  "realOperations": 0
-}

@@ -1,9 +1,0 @@
-{
-  "passed": true,
-  "checks": 22,
-  "realBackupValidated": true,
-  "realBackupModified": false,
-  "hostedWrites": 0,
-  "duplicateRestoreSafe": true,
-  "inventoryReplay": false
-}

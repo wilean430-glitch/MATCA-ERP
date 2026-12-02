@@ -1,9 +1,0 @@
-{
-  "passed": true,
-  "checks": [
-    "320: actual form/resolver rejects missing fields and invalid stock range; normalized prices, text, legacy UUID and blank text preserved",
-    "390: actual form/resolver rejects missing fields and invalid stock range; normalized prices, text, legacy UUID and blank text preserved",
-    "1440: actual form/resolver rejects missing fields and invalid stock range; normalized prices, text, legacy UUID and blank text preserved"
-  ],
-  "realOperations": 0
-}

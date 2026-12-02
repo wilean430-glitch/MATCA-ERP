@@ -1,9 +1,0 @@
-{
-  "passed": true,
-  "origin": "https://matca-erp.vercel.app",
-  "moneyOnly": true,
-  "monitorRouteSettings": true,
-  "routeSettingsLazyChunk": true,
-  "realBusinessWrites": 0,
-  "verifiedAt": "2026-11-13T16:46:46.562Z"
-}

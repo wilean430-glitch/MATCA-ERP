@@ -1,3 +1,0 @@
-import{execFileSync}from'node:child_process';
-const adb=process.cwd()+'/outputs/final-optimization-review-20261108/android-tools/platform-tools/adb.exe';const port=Number(execFileSync(adb,['forward','tcp:0','localabstract:chrome_devtools_remote'],{encoding:'utf8',windowsHide:true}).trim());
-try{const base='http://127.0.0.1:'+port;const tabs=await(await fetch(base+'/json/list')).json();console.log(JSON.stringify({tabs:tabs.map(x=>({type:x.type,scheme:x.url?.split(':')[0],local:x.url?.includes('127.0.0.1')?x.url:undefined}))}));const r=await fetch(base+'/json/new?about:blank',{method:'PUT'});console.log(JSON.stringify({newQaTabStatus:r.status,result:(await r.text()).slice(0,160)}));}finally{execFileSync(adb,['forward','--remove','tcp:'+port],{windowsHide:true});}

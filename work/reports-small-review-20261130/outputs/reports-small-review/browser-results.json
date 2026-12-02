@@ -1,8 +1,0 @@
-{
-  "passed": true,
-  "checks": [
-    "390: same day/week/month in totals and history; names; pagination; person/payment/detail; failed/stale reads preserve coherent dates; no duplicate Sales menu; unchanged layout fits",
-    "1280: same day/week/month in totals and history; names; pagination; person/payment/detail; failed/stale reads preserve coherent dates; no duplicate Sales menu; unchanged layout fits"
-  ],
-  "realOperations": 0
-}

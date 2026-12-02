@@ -1,9 +1,0 @@
-{
-  "mutableSearchPathWarnings": 0,
-  "remainingCategories": [
-    "rls_enabled_no_policy",
-    "authenticated_security_definer_function_executable",
-    "auth_leaked_password_protection"
-  ],
-  "note": "Existing privileged functions retain authenticated-only grants; no business rows were changed."
-}
