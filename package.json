@@ -8,7 +8,8 @@
     "build": "tsc -b && vite build",
     "preview": "vite preview",
     "lint": "eslint .",
-    "test:sync": "node scripts/run-sync-tests.cjs"
+    "test:sync": "node scripts/run-sync-tests.cjs",
+    "prepare": "node scripts/install-git-hooks.cjs"
   },
   "dependencies": {
     "@hookform/resolvers": "5.9.2",

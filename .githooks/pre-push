@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+printf "MATCA: comprobando build y sincronizacion antes del push...\n"
+npm run build
+npm run test:sync
