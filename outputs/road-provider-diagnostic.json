@@ -1,0 +1,1 @@
+{"passed":false,"checks":[{"endpoint":"/vroom/v0","status":200,"shape":{"code":0,"routes":1,"unassigned":0}},{"endpoint":"/openrouteservice/v2/directions/driving-car/geojson","status":200,"shape":{"featureType":"LineString","waypoints":3}}],"kind":"RouteError","safeDetail":"El servicio no devolvio el trazado completo por calles.","error":"Provider response incomplete"}

@@ -1,0 +1,22 @@
+{
+  "readOnly": true,
+  "unchangedSinceInspection": true,
+  "result": [
+    {
+      "id": "6c7f99c8-6f75-44aa-af84-58514dfd25b7",
+      "status": "active",
+      "finished_at": null,
+      "fingerprint": "016ce3d30f085eeb16e1c3c635c9f239",
+      "recovery_table": null,
+      "existing_historical_receipts": 13
+    },
+    {
+      "id": "b782e3d9-3617-43b7-bfeb-96b1942dafd0",
+      "status": "completed",
+      "finished_at": "2026-11-23 21:07:36.541+00",
+      "fingerprint": "bbdecaaac5f02bc01b7c55c2c0f421d3",
+      "recovery_table": null,
+      "existing_historical_receipts": 13
+    }
+  ]
+}

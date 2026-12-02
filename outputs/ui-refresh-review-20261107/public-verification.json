@@ -1,0 +1,11 @@
+{
+  "origin": "https://matca-erp.vercel.app",
+  "release": "2026.11.07-ui.refresh.1",
+  "cache": "matca-erp-v2026-11-07-ui-refresh-1",
+  "entry": "/assets/index-CbacnQo3.js",
+  "bytes": 822646,
+  "sha256": "25be1be4d25e601f86139591c728157c20b5dab9f2567ea6d26bd2474b8aaaa2",
+  "swSha256": "3cbd54d06be4f94b4d4e460dbb99490b878de0dde6495eac2cb9d7c4f2a8c492",
+  "offlineAssetsVerified": 158,
+  "verifiedAt": "2026-11-07T16:34:58.459Z"
+}

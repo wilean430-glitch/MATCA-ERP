@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "fixture": "750 business rows in native IndexedDB API backed by fake-indexeddb; no live operations",
+  "before": {
+    "puts": 750,
+    "gets": 1350,
+    "queueScans": 41
+  },
+  "after": {
+    "puts": 0,
+    "gets": 750,
+    "queueScans": 30
+  },
+  "checks": [
+    "same first projection",
+    "unchanged quiet business data",
+    "nested changes applied",
+    "sale total changes applied",
+    "legacy timestamp semantics retained",
+    "pending local edits protected"
+  ]
+}

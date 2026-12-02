@@ -18,14 +18,19 @@ export function PurchasesPage() {
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
-    setOrders(listPurchaseOrders());
+    let cancelled = false;
+    const refresh = () => { void listPurchaseOrders().then(rows => { if (!cancelled) setOrders(rows); })
+      .catch(error => { if (!cancelled) setToast({ type: 'error', message: error.message }); }); };
+    refresh();
+    window.addEventListener('offline-data-refreshed', refresh);
+    return () => { cancelled = true; window.removeEventListener('offline-data-refreshed', refresh); };
   }, []);
 
   useEffect(() => {
     const state = location.state as { toast?: ToastState } | null;
     if (state?.toast) {
       setToast(state.toast);
-      setOrders(listPurchaseOrders());
+      void listPurchaseOrders().then(setOrders).catch(error => setToast({ type: 'error', message: error.message }));
       navigate(location.pathname, { replace: true, state: null });
     }
   }, [location.pathname, location.state, navigate]);

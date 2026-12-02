@@ -1,0 +1,31 @@
+{
+  "status": "General patch validated; exact device queue reproduction awaiting user backup",
+  "findings": [
+    "historical administrative adjustments omitted from stock reconciliation",
+    "visits/changes from previous journeys could enter fallback calculation",
+    "binary floating-point receipt difference",
+    "valid non-v4 identifiers rejected",
+    "stale account/operator closure guard",
+    "uncaught list load failure and unbounded refresh",
+    "uncached direct detail could never download itself",
+    "sync-finished detail refresh missing",
+    "inventory totals require safe integers"
+  ],
+  "tests": {
+    "historicalLedger": {
+      "available": 165,
+      "expected": 40,
+      "preservedCurrentVehicle": 220,
+      "preservedCash": 1625
+    },
+    "browserWidths": [
+      320,
+      390,
+      1440
+    ],
+    "durableCloseReplay": true,
+    "serverReturnAndRollback": true,
+    "originalFinancialWrites": 0
+  },
+  "phoneBackupStillRequired": true
+}

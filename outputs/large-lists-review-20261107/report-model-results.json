@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "fixtureSales": 2000,
+  "fixtureItems": 6000,
+  "before": {
+    "itemLookups": 12000000,
+    "paymentLookups": 4000000
+  },
+  "after": {
+    "itemLookups": 6000,
+    "paymentLookups": 6000
+  },
+  "checks": [
+    "exact full output equivalence",
+    "ambiguous payments",
+    "explicit and legacy aliases",
+    "source ordering",
+    "cancelled/deleted/superseded rows",
+    "malformed quantities and totals",
+    "30 mixed linking cases",
+    "immutable input"
+  ],
+  "businessWrites": 0
+}

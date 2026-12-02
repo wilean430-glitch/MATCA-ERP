@@ -69,9 +69,9 @@ function Status({ label, value, ok }: { label: string; value: string; ok: boolea
   );
 }
 
-const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))', gap: 12 } satisfies React.CSSProperties;
+const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))', gap: 12 } satisfies React.CSSProperties;
 const panelStyle = { background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: 18, marginTop: 16, display: 'grid', gap: 6 } satisfies React.CSSProperties;
 const warningPanelStyle = { ...panelStyle, borderColor: '#fbbf24', background: '#fffbeb' } satisfies React.CSSProperties;
 const labelStyle = { margin: 0, color: '#64748b', fontSize: 13, fontWeight: 800 } satisfies React.CSSProperties;
-const statusGridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 10 } satisfies React.CSSProperties;
+const statusGridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))', gap: 10 } satisfies React.CSSProperties;
 const statusStyle = { border: '1px solid', borderRadius: 10, padding: 12, display: 'grid', gap: 4 } satisfies React.CSSProperties;

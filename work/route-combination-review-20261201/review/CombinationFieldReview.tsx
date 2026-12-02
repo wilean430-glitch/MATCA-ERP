@@ -1,0 +1,22 @@
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/app/providers/AuthProvider';
+import { readCombinationDay } from '@/features/routes/combinations/api';
+import { combinationAssignment, combinationProgressStops, type RouteCombination } from '@/features/routes/combinations/model';
+import { CombinationFieldBanner } from '@/features/routes/combinations/CombinationFieldBanner';
+import { calculateRouteProgress, startRouteExecution } from '@/domain/routes/routeExecution';
+import { getSellerJourneys } from '@/lib/offline/localJourneyRepository';
+import { latestJourney, visitsForJourneyProgress } from '@/domain/seller-operation/journeyPeriod';
+import { offlineDb } from '@/lib/offline/db';
+import { cacheRemoteRows } from '@/lib/offline/remoteCache';
+import { supabase } from '@/lib/supabase/client';
+import type { RouteStoreStop, RouteVisit } from '@/domain/routes/types';
+export function CombinationFieldReview(){
+ const {user}=useAuth();const [plan,setPlan]=useState<RouteCombination|null>(null),[visits,setVisits]=useState<RouteVisit[]>([]),[active,setActive]=useState(false),[selected,setSelected]=useState<string|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
+ async function load(local=false){try{const p=await readCombinationDay(user!.id,undefined,local);setPlan(p);const journey=latestJourney(await getSellerJourneys(user!.id));setActive(journey?.status==='active');if(p){const rows=await offlineDb.visits.where('seller_id').equals(user!.id).toArray();setVisits(visitsForJourneyProgress(rows as unknown as RouteVisit[],journey));}}catch(e){setError((e as Error).message)}}
+ useEffect(()=>{void load();Object.assign(window,{reviewCombinationOffline:async()=>{const p=await readCombinationDay(user!.id,undefined,true);const j=latestJourney(await getSellerJourneys(user!.id));const rows=await offlineDb.visits.where('seller_id').equals(user!.id).toArray();const visits=visitsForJourneyProgress(rows as unknown as RouteVisit[],j);return p?calculateRouteProgress(combinationProgressStops(p,visits),visits):null}})},[user?.id]);
+ const stops=plan?combinationProgressStops(plan,visits):[];const progress=calculateRouteProgress(stops,visits);const chosen=stops.find(s=>s.store_id===selected&&!visits.some(v=>v.store_id===selected&&v.departure_at))??progress.nextStop;
+ async function start(){if(!plan)return;setBusy(true);setError('');try{await startRouteExecution(combinationAssignment(plan),user!.id,progress.nextStop?.store_id??null);await load()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+ async function finish(){if(!plan||!chosen)return;setBusy(true);setError('');try{const {data,error}=await supabase.rpc('review_finish_visit',{plan_id:plan.id,store_id:chosen.store_id});if(error)throw error;await cacheRemoteRows('visits',[data]);setSelected(null);await load()}catch(e){setError((e as Error).message)}finally{setBusy(false)}}
+ return <div className="page rc-page"><p className="section-kicker">RUTA · PROSPECTISTA</p><h1>Recorrido del día</h1><p className="rc-muted">Los botones de visita de esta revisión usan datos de ejemplo.</p>{error&&<p role="alert" className="rc-warning">{error}</p>}{plan?<><CombinationFieldBanner assignment={combinationAssignment(plan)} stops={stops} visits={visits} active={active&&!busy} onChoose={s=>setSelected(s.store_id)}/>{!active?<button className="button-primary" disabled={busy} onClick={()=>void start()}>Iniciar recorrido</button>:chosen?<section className="rc-panel"><span className="rc-badge">Siguiente visita · {chosen.stop_kind==='prospect'?'Prospecto':'Tienda'}</span><h2 style={{marginTop:14}}>{chosen.stores?.name}</h2><p className="rc-muted">{chosen.combination_sources?.map(s=>s.name+' · '+s.source_date).join(' / ')}</p><button className="button-primary" disabled={busy} onClick={()=>void finish()}>Simular visita terminada</button></section>:<section className="rc-panel"><h2>Recorrido completado</h2><p>El avance se conserva.</p></section>}<details className="rc-panel"><summary>Ver recorrido completo</summary>{stops.map((s,i)=><div className="rc-stop" key={s.id}><span>{i+1}. {s.stores?.name}<small>{s.combination_completed?'Terminada':'Pendiente'} · {s.combination_sources?.map(x=>x.name).join(' + ')}</small></span></div>)}</details><button className="button-secondary" onClick={()=>location.reload()}>Simular cerrar y abrir</button></>:<section className="rc-panel"><h2>Ruta habitual</h2><p>No hay una combinación confirmada para este día.</p></section>}</div>
+}
+

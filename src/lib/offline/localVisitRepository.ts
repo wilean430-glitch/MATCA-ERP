@@ -1,6 +1,8 @@
 import { offlineDb } from '@/lib/offline/db';
 import { createLocalId, nowIso } from '@/lib/offline/offlineTypes';
 import { enqueueOfflineOperation } from '@/lib/offline/sync-engine';
+import { beginSellerJourney } from '@/lib/offline/localJourneyRepository';
+import { cacheRemoteRows } from '@/lib/offline/remoteCache';
 
 function toRemotePayload(payload: Record<string, unknown>) {
   const {
@@ -39,9 +41,17 @@ async function findExistingVisit(localId: string, payload: Record<string, unknow
 }
 
 export async function saveLocalVisit(payload: Record<string, unknown>) {
+  return offlineDb.transaction('rw', offlineDb.visits, offlineDb.sellerJourneys, offlineDb.syncQueue, async () => {
   const requestedId = String(payload.local_id ?? payload.id ?? createLocalId('visit'));
   const now = nowIso();
   const existing = await findExistingVisit(requestedId, payload);
+  if (!existing && payload.seller_id && ['en_curso', 'en_proceso', 'active', 'pendiente'].includes(String(payload.status ?? 'en_curso').toLowerCase())) {
+    // The first visit must not precede the journey created in this same transaction.
+    const arrival = String(payload.arrival_at ?? payload.created_at ?? now);
+    const startedAt = Number.isFinite(new Date(arrival).getTime()) ? arrival : now;
+    await beginSellerJourney(String(payload.seller_id), payload.operator_id ? String(payload.operator_id) : null,
+      payload.route_id ? String(payload.route_id) : null, startedAt);
+  }
   const localId = String(existing?.local_id ?? existing?.id ?? requestedId);
   const existingRemoteId = existing?.remote_id;
   const remoteVisitId = isUuid(existingRemoteId) ? String(existingRemoteId) : isUuid(localId) ? localId : createLocalId('visit_remote');
@@ -70,28 +80,24 @@ export async function saveLocalVisit(payload: Record<string, unknown>) {
   });
 
   return record;
+  });
 }
 
 export async function getCachedVisits(routeId: string, sellerId: string) {
   const visits = await offlineDb.visits.where('seller_id').equals(sellerId).toArray();
-  return visits.filter((visit) => visit.route_id === routeId);
+  return visits.filter(row => !row.sync_unavailable_at).filter((visit) => visit.route_id === routeId);
+}
+
+export async function getCachedStoreVisitsForSeller(storeId: string, sellerId: string) {
+  const visits = await offlineDb.visits.where('store_id').equals(storeId).toArray();
+  return visits.filter(row => !row.sync_unavailable_at).filter((visit) => visit.seller_id === sellerId);
 }
 
 export async function getCachedOpenVisit(storeId: string, sellerId: string) {
   const visits = await offlineDb.visits.where('store_id').equals(storeId).toArray();
-  return visits.find((visit) => visit.seller_id === sellerId && visit.status === 'en_curso') ?? null;
+  return visits.filter(row => !row.sync_unavailable_at).find((visit) => visit.seller_id === sellerId && visit.status === 'en_curso') ?? null;
 }
 
 export async function cacheRemoteVisits(visits: Record<string, unknown>[]) {
-  const now = nowIso();
-  await offlineDb.visits.bulkPut(
-    visits.map((visit) => ({
-      ...visit,
-      local_id: String(visit.id),
-      remote_id: String(visit.id),
-      sync_status: 'synced' as const,
-      created_offline_at: String(visit.created_at ?? now),
-      updated_offline_at: now,
-    })),
-  );
+  await cacheRemoteRows('visits', visits);
 }

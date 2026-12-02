@@ -2,10 +2,10 @@ import { useEffect } from 'react';
 import { Box, Boxes, Factory, ImageIcon, PackageCheck, ShoppingBag, Tag, Wallet } from 'lucide-react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ProductCreateSchema, ProductCreate } from '@/domain/products/types';
+import { ProductCreateSchema, ProductCreate, type ProductCreateInput } from '@/domain/products/types';
 import { getTypeCopy, RAW_MATERIAL_UNIT_OPTIONS, type ProductItemType } from '@/features/products/productTypes';
 
-type ProductFormValues = ProductCreate;
+type ProductFormValues = ProductCreateInput;
 
 type Props = {
   defaultValues?: Partial<ProductCreate>;
@@ -34,22 +34,22 @@ export default function ProductForm({
     reset,
     watch,
     formState: { errors },
-  } = useForm<ProductFormValues>({
-    resolver: zodResolver(ProductCreateSchema as any),
-    defaultValues: defaultValues as any,
+  } = useForm<ProductFormValues, unknown, ProductCreate>({
+    resolver: zodResolver(ProductCreateSchema),
+    defaultValues,
   });
 
-  const photoPath = watch('photo_path');
+  const photoPath = String(watch('photo_path') ?? '');
   const productionEnabled = watch('is_production');
   const sellable = watch('is_sellable');
   const isRawMaterial = watch('is_raw_material');
   const itemType = watch('item_type');
-  const currentUnit = watch('unit');
+  const currentUnit = String(watch('unit') ?? '');
   const typeCopy = getTypeCopy(articleType);
   const hasCustomUnit = Boolean(currentUnit && !RAW_MATERIAL_UNIT_OPTIONS.includes(currentUnit as any));
 
   useEffect(() => {
-    reset(defaultValues as any);
+    reset(defaultValues);
   }, [defaultValues, reset]);
 
   return (
@@ -127,14 +127,17 @@ export default function ProductForm({
           <label className="input-group">
             <span>Precio costo</span>
             <input type="number" step="any" {...register('cost_price', { valueAsNumber: true })} />
+            {errors.cost_price && <span className="field-error">{errors.cost_price.message}</span>}
           </label>
           <label className="input-group">
             <span>Precio venta</span>
             <input type="number" step="any" {...register('sale_price', { valueAsNumber: true })} />
+            {errors.sale_price && <span className="field-error">{errors.sale_price.message}</span>}
           </label>
           <label className="input-group">
             <span>IVA %</span>
             <input type="number" step="any" {...register('iva_percent', { valueAsNumber: true })} />
+            {errors.iva_percent && <span className="field-error">{errors.iva_percent.message}</span>}
           </label>
           <label className="input-group">
             <span>Unidad</span>
@@ -155,10 +158,12 @@ export default function ProductForm({
           <label className="input-group">
             <span>Peso</span>
             <input type="number" step="any" {...register('weight', { valueAsNumber: true })} />
+            {errors.weight && <span className="field-error">{errors.weight.message}</span>}
           </label>
           <label className="input-group">
             <span>Tamaño (gramos)</span>
             <input type="number" step="any" {...register('size_grams', { valueAsNumber: true })} />
+            {errors.size_grams && <span className="field-error">{errors.size_grams.message}</span>}
           </label>
         </div>
       </div>
@@ -173,14 +178,17 @@ export default function ProductForm({
           <label className="input-group">
             <span>Stock actual</span>
             <input type="number" {...register('current_stock', { valueAsNumber: true })} />
+            {errors.current_stock && <span className="field-error">{errors.current_stock.message}</span>}
           </label>
           <label className="input-group">
             <span>Stock mínimo</span>
             <input type="number" {...register('minimum_stock', { valueAsNumber: true })} />
+            {errors.minimum_stock && <span className="field-error">{errors.minimum_stock.message}</span>}
           </label>
           <label className="input-group">
             <span>Stock máximo</span>
             <input type="number" {...register('stock_max', { valueAsNumber: true })} />
+            {errors.stock_max && <span className="field-error">{errors.stock_max.message}</span>}
           </label>
         </div>
       </div>

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   AlertTriangle,
@@ -8,13 +8,22 @@ import {
   Cloud,
   CloudOff,
   PackageCheck,
+  RefreshCw,
   Route,
   ShoppingCart,
   Store,
   User,
 } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
-import { registerLocalRouteReception } from '@/lib/offline/localRouteReceptionRepository';
+import { closeDailyClosure } from '@/domain/routes/routeClosure';
+import { offlineDb } from '@/lib/offline/db';
+import { loadLiquidationDraft, saveLiquidationDraft, liquidationDraftKey, liquidationDraftSource } from '@/lib/offline/localLiquidationDraft';
+import { processSyncQueue } from '@/lib/offline/syncProcessor';
+import { refreshAccessibleSellerActivity } from '@/lib/offline/sharedCommercialData';
+import { withLocalReadDeadline } from '@/lib/offline/localReadDeadline';
+import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
+import { liquidationCashDifference, type LiquidationMoney } from '@/domain/routes/liquidationMoney';
+import { isTechnicalLiquidationBlock, liquidationIssueLabel } from '@/domain/routes/liquidationIssues';
 import {
   formatMinutes,
   formatMoney,
@@ -22,6 +31,7 @@ import {
   formatReceptionTime,
   getRouteReceptionDetail,
   ProductQuantitySummary,
+  ReceptionIssue,
   RouteReceptionDetail,
 } from '@/pages/routeReceptionData';
 
@@ -29,10 +39,10 @@ type WizardStep = 1 | 2 | 3 | 4;
 type ReceptionSignalStatus = 'green' | 'yellow' | 'red';
 
 const steps: Array<{ id: WizardStep; title: string; subtitle: string }> = [
-  { id: 1, title: 'Verificacion', subtitle: 'Resumen de la ruta' },
+  { id: 1, title: 'Recepcion', subtitle: 'Resumen de la ruta' },
   { id: 2, title: 'Dinero', subtitle: 'Captura de efectivo' },
   { id: 3, title: 'Inventario', subtitle: 'Conteo de productos' },
-  { id: 4, title: 'Confirmacion', subtitle: 'Finalizar recepcion' },
+  { id: 4, title: 'Cierre', subtitle: 'Cerrar liquidacion' },
 ];
 
 const cardStyle = {
@@ -53,7 +63,8 @@ const metricStyle = {
 export function RouteReceptionDetailPage() {
   const { routeClosureId } = useParams();
   const navigate = useNavigate();
-  const { roles, user } = useAuth();
+  const { roles, user, profile, currentOperator } = useAuth();
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [detail, setDetail] = useState<RouteReceptionDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [step, setStep] = useState<WizardStep>(1);
@@ -63,15 +74,81 @@ export function RouteReceptionDetailPage() {
   const [isRegistering, setIsRegistering] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [registrationError, setRegistrationError] = useState<string | null>(null);
+  const registrationLock = useRef(false);
+  const [closeSyncStatus, setCloseSyncStatus] = useState<'pending' | 'synced' | 'error'>('pending');
+  const [closeSyncError, setCloseSyncError] = useState('');
+  const [draftReady, setDraftReady] = useState(false);
+  const [draftError, setDraftError] = useState('');
+  const [draftChanged, setDraftChanged] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshError, setRefreshError] = useState('');
+  const refreshAction = useRef<(() => void) | null>(null);
+  const currentDetail = useRef(detail);
+  currentDetail.current = detail;
+  const draftSession = useRef<{key: string; revision: number; chain: Promise<unknown>} | null>(null);
+
+  useEffect(() => {
+    if (!showSuccess || !routeClosureId) return;
+    let active = true;
+    const check = async () => {
+      try {
+        const rows = await offlineDb.routeClosures.toArray();
+        const row = rows.find(closure => [closure.id, closure.local_id, closure.remote_id].some(id => id === routeClosureId));
+        if (!active || !row) return;
+        setCloseSyncStatus(row.daily_closure_status === 'closed' && row.sync_status === 'synced' ? 'synced' : row.sync_status === 'error' ? 'error' : 'pending');
+        setCloseSyncError(String(row.sync_error ?? ''));
+      } catch (error) {
+        console.warn('[RouteReceptionDetail] could not read acknowledgement', error);
+      }
+    };
+    void check();
+    window.addEventListener('offline-sync-finished', check);
+    window.addEventListener('offline-data-refreshed', check);
+    return () => {
+      active = false;
+      window.removeEventListener('offline-sync-finished', check);
+      window.removeEventListener('offline-data-refreshed', check);
+    };
+  }, [showSuccess, routeClosureId]);
 
   useEffect(() => {
     let mounted = true;
 
     async function loadDetail() {
       setLoading(true);
+      setDraftReady(false);
+      setDraftError('');
+      draftSession.current = null;
+      const identity = getSyncIdentity();
       try {
-        const loaded = routeClosureId ? await getRouteReceptionDetail(routeClosureId) : null;
-        if (mounted) setDetail(loaded);
+        let loaded = routeClosureId ? await withLocalReadDeadline(getRouteReceptionDetail(routeClosureId, true)) : null;
+        assertSyncIdentity(identity);
+        if (!loaded && routeClosureId && navigator.onLine) {
+          await withLocalReadDeadline(refreshAccessibleSellerActivity(), 30000);
+          assertSyncIdentity(identity);
+          loaded = await withLocalReadDeadline(getRouteReceptionDetail(routeClosureId, true));
+        }
+        if (loaded && currentOperator?.id && loaded.operatorId !== currentOperator.id) throw new Error('Esta liquidación corresponde a otro operador. Selecciona su operador antes de abrirla.');
+        if (!mounted) return;
+        const draft = loaded && routeClosureId && user?.id && !loaded.isClosed
+          ? await loadLiquidationDraft(user.id, loaded.operatorId, routeClosureId) : undefined;
+        if (!mounted) return;
+        setDetail(loaded);
+        setShowSuccess(Boolean(loaded?.isClosed));
+        setCloseSyncStatus(loaded?.syncStatus === 'synced' ? 'synced' : loaded?.syncStatus === 'error' ? 'error' : 'pending');
+        if (loaded && routeClosureId && user?.id) {
+          const source = liquidationDraftSource(loaded.money.expectedCash, loaded.inventory);
+          draftSession.current = {key: liquidationDraftKey(user.id, loaded.operatorId, routeClosureId), revision: draft?.revision ?? 0, chain: Promise.resolve()};
+          setCashReceived(draft?.cash ?? String(loaded.sales.receivedCash));
+          setReceivedInventory({...Object.fromEntries(loaded.inventory.map(item => [item.productId, String(item.receivedQuantity ?? item.quantity)])), ...draft?.counts});
+          setSupervisorNotes(draft?.notes ?? loaded.observations ?? '');
+          setStep(draft && draft.source === source ? draft.step : loaded.isClosed ? 4 : 1);
+          setDraftChanged(Boolean(draft && draft.source !== source));
+          setDraftError('');
+          setDraftReady(true);
+        }
+      } catch (error) {
+        if (mounted) setDraftError(error instanceof Error ? error.message : 'No fue posible recuperar la captura.');
       } finally {
         if (mounted) setLoading(false);
       }
@@ -81,23 +158,98 @@ export function RouteReceptionDetailPage() {
     return () => {
       mounted = false;
     };
-  }, [routeClosureId]);
+  }, [routeClosureId, user?.id, currentOperator?.id, loadAttempt]);
 
   useEffect(() => {
-    if (!detail) return;
-    setCashReceived(String(detail.sales.totalCollected));
-    setReceivedInventory(
-      Object.fromEntries(detail.inventory.map((item) => [item.productId, String(item.quantity)])),
-    );
-  }, [detail]);
+    if (!draftReady || !routeClosureId || !user?.id) return;
+    let mounted = true;
+    let running: Promise<void> | null = null;
+    const identity = getSyncIdentity();
+    const refresh = async (localOnly = false) => {
+      if (running || registrationLock.current || !mounted) return;
+      setRefreshing(true);
+      running = (async () => {
+        try {
+          if (!localOnly) {
+            if (!navigator.onLine) throw new Error('Sin conexion. Conservamos tu captura; vuelve a actualizar cuando tengas internet.');
+            await withLocalReadDeadline(refreshAccessibleSellerActivity(), 30000);
+          }
+          assertSyncIdentity(identity);
+          const updated = await withLocalReadDeadline(getRouteReceptionDetail(routeClosureId, true));
+          assertSyncIdentity(identity);
+          if (!mounted || registrationLock.current) return;
+          if (!updated) throw new Error('La liquidacion ya no esta disponible para esta cuenta.');
+          const previous = currentDetail.current;
+          if (previous && previous.operatorId !== updated.operatorId) throw new Error('Cambio el operador de la liquidacion. Vuelve a abrirla.');
+          if (previous && liquidationDraftSource(previous.money.expectedCash, previous.inventory)
+            !== liquidationDraftSource(updated.money.expectedCash, updated.inventory)) setDraftChanged(true);
+          setDetail(updated);
+          if (updated.isClosed) {
+            setShowSuccess(true);
+            setCloseSyncStatus(updated.syncStatus === 'synced' ? 'synced' : updated.syncStatus === 'error' ? 'error' : 'pending');
+            setCashReceived(String(updated.sales.receivedCash));
+            setReceivedInventory(Object.fromEntries(updated.inventory.map(item => [item.productId, String(item.receivedQuantity ?? item.quantity)])));
+          }
+          setRefreshError('');
+        } catch (error) {
+          if (mounted) setRefreshError(error instanceof Error ? error.message : 'No se pudo descargar la jornada completa. Tu captura se conserva.');
+        } finally {
+          if (mounted) setRefreshing(false);
+        }
+      })();
+      try { await running; } finally { running = null; }
+    };
+    const fromServer = () => { void refresh(); };
+    const fromCache = () => { void refresh(true); };
+    refreshAction.current = fromServer;
+    window.addEventListener('online', fromServer);
+    window.addEventListener('offline-data-refreshed', fromCache);
+    window.addEventListener('offline-sync-finished', fromCache);
+    if (navigator.onLine) fromServer();
+    return () => {
+      mounted = false;
+      refreshAction.current = null;
+      window.removeEventListener('online', fromServer);
+      window.removeEventListener('offline-data-refreshed', fromCache);
+      window.removeEventListener('offline-sync-finished', fromCache);
+    };
+  }, [draftReady, routeClosureId, user?.id, currentOperator?.id]);
 
-  const cashExpected = detail?.sales.totalCollected ?? 0;
-  const cashReceivedNumber = Number(cashReceived || 0);
-  const cashDifference = cashReceivedNumber - cashExpected;
+  useEffect(() => {
+    if (!draftReady || !detail || detail.isClosed || showSuccess || draftChanged || !routeClosureId || !user?.id) return;
+    void persistDraftBeforeClose().catch(error => setDraftError(error instanceof Error ? error.message : 'No se pudo guardar la captura.'));
+  }, [draftReady, detail, step, cashReceived, supervisorNotes, receivedInventory, showSuccess, draftChanged, routeClosureId, user?.id]);
+
+  function persistDraftBeforeClose() {
+    const session = draftSession.current;
+    if (!session || !detail || !user?.id || !routeClosureId) return Promise.reject(new Error('La captura aun no esta lista.'));
+    const draft = {userId:user.id, operatorId:detail.operatorId, closureId:routeClosureId,
+      source:liquidationDraftSource(detail.money.expectedCash, detail.inventory),
+      cash:cashReceived, counts:receivedInventory, notes:supervisorNotes, step};
+    session.chain = session.chain.catch(() => undefined).then(async () => {
+      const saved = await saveLiquidationDraft(draft, session.revision);
+      session.revision = saved.revision;
+      if (draftSession.current === session) setDraftError('');
+    });
+    return session.chain;
+  }
+
+  function retrySavedClosure() {
+    setCloseSyncError('');
+    void processSyncQueue({retryErrors:true}).catch(error => setCloseSyncError(error instanceof Error ? error.message : 'No se pudo iniciar la sincronizacion.'));
+  }
+
+  const cashExpected = detail?.money.expectedCash ?? 0;
+  const cashReceivedNumber = cashReceived.trim() === '' ? Number.NaN : Number(cashReceived);
+  const cashDifference = useMemo(() => {
+    try { return liquidationCashDifference(cashExpected, cashReceivedNumber); }
+    catch { return Number.NaN; }
+  }, [cashExpected, cashReceivedNumber]);
   const inventoryRows = useMemo(
     () =>
       (detail?.inventory ?? []).map((item) => {
-        const received = Number(receivedInventory[item.productId] || 0);
+        const raw = receivedInventory[item.productId];
+        const received = raw == null || raw.trim() === '' ? Number.NaN : Number(raw);
         const difference = received - item.quantity;
         const unitPrice = item.unitPrice ?? null;
         return {
@@ -110,14 +262,16 @@ export function RouteReceptionDetailPage() {
     [detail?.inventory, receivedInventory],
   );
   const rowsWithDifference = inventoryRows.filter((item) => item.difference !== 0);
-  const inventoryDifferenceValue = inventoryRows.reduce((total, item) => total + (item.value ?? 0), 0);
+  const inventoryDifferenceValue = detail?.inventoryDifferenceValueSnapshot ?? inventoryRows.reduce((total, item) => total + (item.value ?? 0), 0);
   const hasDifferences = cashDifference !== 0 || rowsWithDifference.length > 0;
+  const hasBlockingOperationalIssues = (detail?.blockingIssues.length ?? 0) > 0;
+  const hasClosureDifferences = hasDifferences || hasBlockingOperationalIssues;
   const receptionStatus = getReceptionStatus(detail, hasDifferences);
 
   if (loading) {
     return (
       <div className="page">
-        <p className="section-kicker">RECEPCION</p>
+        <p className="section-kicker">LIQUIDACION</p>
         <h2>Cargando detalle...</h2>
       </div>
     );
@@ -126,14 +280,15 @@ export function RouteReceptionDetailPage() {
   if (!detail) {
     return (
       <div className="page">
-        <p className="section-kicker">RECEPCION</p>
-        <button type="button" onClick={() => navigate('/recepcion')} style={styles.backButton}>
+        <p className="section-kicker">LIQUIDACION</p>
+        <button type="button" onClick={() => navigate('/liquidaciones')} style={styles.backButton}>
           <ArrowLeft size={18} />
           Volver
         </button>
         <section style={cardStyle}>
-          <h2 style={{ marginTop: 0 }}>Cierre no encontrado</h2>
-          <p style={{ color: '#64748b', marginBottom: 0 }}>No existe informacion local para este cierre de ruta.</p>
+          <h2 style={{ marginTop: 0 }}>{draftError ? 'No se pudo abrir la liquidación' : 'Cierre no encontrado'}</h2>
+          <p role={draftError ? 'alert' : undefined} style={{ color: '#64748b', marginBottom: 0 }}>{draftError || 'No existe informacion local para este cierre de ruta.'}</p>
+          <button type="button" style={styles.secondaryButton} onClick={() => setLoadAttempt(value => value + 1)}>Volver a intentar</button>
         </section>
       </div>
     );
@@ -144,6 +299,7 @@ export function RouteReceptionDetailPage() {
   }
 
   function goPrevious() {
+    if (registrationLock.current || showSuccess) return;
     setStep((current) => Math.max(current - 1, 1) as WizardStep);
   }
 
@@ -153,12 +309,48 @@ export function RouteReceptionDetailPage() {
   }
 
   async function registerReceptionVisualFlow() {
-    if (!routeClosureId || isRegistering || showSuccess) return;
+    if (!routeClosureId || registrationLock.current || isRegistering || showSuccess) return;
+    if (currentOperator?.id && detail?.operatorId !== currentOperator.id) {
+      setRegistrationError('Cambió el operador. Vuelve a abrir la liquidación antes de confirmar.');
+      return;
+    }
+    if (refreshing || refreshError) {
+      setRegistrationError(refreshing ? 'Espera la verificacion de la jornada antes de cerrar.' : 'Actualiza la liquidacion antes de cerrar. Tu captura se conserva.');
+      return;
+    }
 
     setRegistrationError(null);
+    if (!draftReady || draftChanged) {
+      setRegistrationError('Revisa los datos actualizados de la captura antes de cerrar.');
+      return;
+    }
+    const technicalIssues = detail?.blockingIssues.filter(isTechnicalLiquidationBlock) ?? [];
+    if (!Number.isFinite(cashReceivedNumber) || cashReceivedNumber < 0
+      || inventoryRows.some(item => !Number.isSafeInteger(item.received) || item.received < 0)) {
+      setRegistrationError('Captura el efectivo y todas las cantidades. Escribe 0 cuando no se recibe nada; no dejes campos vacios.');
+      return;
+    }
+    if (technicalIssues.length) {
+      setRegistrationError(`Datos por revisar: ${technicalIssues.map(issue => issue.message).join(' ')} Sincroniza antes de cerrar; una observacion no resuelve este bloqueo.`);
+      return;
+    }
+
+    const issueSummary = detail?.blockingIssues.map((issue) => issue.message).join(' ') ?? '';
+    if (hasClosureDifferences && !supervisorNotes.trim()) {
+      setRegistrationError(
+        issueSummary
+          ? `Antes de cerrar con diferencias, registra una observacion. Diferencias detectadas: ${issueSummary}`
+          : 'Antes de cerrar con diferencias, registra una observacion.',
+      );
+      setStep(4);
+      return;
+    }
+
+    registrationLock.current = true;
     setIsRegistering(true);
 
     try {
+      await persistDraftBeforeClose();
       const payload = {
         route_closure_id: routeClosureId,
         supervisor_id: user?.id ?? '',
@@ -173,39 +365,48 @@ export function RouteReceptionDetailPage() {
         })),
       };
 
-      const result = await registerLocalRouteReception(payload);
+      await closeDailyClosure({
+        closureId: routeClosureId,
+        supervisorId: user?.id ?? '',
+        supervisorName: profile?.full_name || profile?.display_name || user?.email || 'Supervisor',
+        receivedCash: cashReceivedNumber,
+        justification: hasClosureDifferences
+          ? {
+              reason: 'Diferencias registradas en liquidacion',
+              observations: supervisorNotes.trim(),
+            }
+          : undefined,
+      }, payload);
 
-      window.setTimeout(() => {
-        setIsRegistering(false);
-        setShowSuccess(true);
-        window.setTimeout(() => {
-          navigate('/recepcion', {
-            state: {
-              receivedRouteClosureId: routeClosureId,
-              receivedAt: result.reception.received_at,
-            },
-          });
-        }, 1000);
-      }, 1000);
+      setShowSuccess(true);
     } catch (error) {
+      setRegistrationError(error instanceof Error ? error.message : 'No fue posible cerrar la liquidacion.');
+    } finally {
+      registrationLock.current = false;
       setIsRegistering(false);
-      setRegistrationError(error instanceof Error ? error.message : 'No fue posible registrar la recepcion.');
     }
   }
 
   return (
-    <div className="page route-reception-detail">
-      <p className="section-kicker">RECEPCION</p>
+    <div className="page route-reception-detail" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
+      <p className="section-kicker">LIQUIDACION</p>
+      {draftError && <section role="alert" style={cardStyle}><strong>Captura no guardada</strong><p>{draftError}</p></section>}
+      {draftChanged && <section role="alert" style={cardStyle}><strong>Los datos esperados cambiaron</strong><p>Tu captura se conservo. Revisa el efectivo y todos los productos contra el nuevo desglose.</p><button type="button" style={styles.secondaryButton} onClick={() => {setStep(2); setDraftChanged(false);}}>Revisar captura</button></section>}
+      {(showSuccess || detail.isClosed) && closeSyncStatus !== 'synced' && <section role="status" style={cardStyle}><strong>{closeSyncStatus === 'error' ? 'Error al confirmar en servidor' : 'Confirmacion en servidor pendiente'}</strong><p>No se volvera a cerrar ni a crear otro comprobante.</p>{closeSyncError && <p>{closeSyncError}</p>}<button type="button" style={styles.secondaryButton} onClick={retrySavedClosure}><RefreshCw size={18} />Reintentar sincronizacion</button></section>}
       <div style={styles.pageHeader}>
-        <button type="button" onClick={() => navigate('/recepcion')} style={styles.backButton}>
+        <button type="button" onClick={() => navigate('/liquidaciones')} style={styles.backButton}>
           <ArrowLeft size={18} />
           Volver
         </button>
         <div>
-          <h2 style={{ margin: 0 }}>Recepcion de Ruta</h2>
-          <p style={{ margin: '4px 0 0', color: '#64748b' }}>{detail.routeCode} / Detalle de ruta</p>
+          <h2 style={{ margin: 0 }}>Liquidacion de ruta</h2>
+          <p style={{ margin: '4px 0 0', color: '#64748b' }}>{detail.routeCode} / Recepcion y cierre</p>
         </div>
+        <button type="button" onClick={() => refreshAction.current?.()} disabled={refreshing || isRegistering || !draftReady} style={styles.secondaryButton}>
+          <RefreshCw size={18} />{refreshing ? 'Verificando jornada...' : 'Actualizar liquidacion'}
+        </button>
       </div>
+      {refreshError && <section role="alert" style={cardStyle}><strong>No se pudo actualizar este equipo</strong><p>{refreshError}</p><p>El efectivo, el conteo y las observaciones siguen guardados.</p></section>}
 
       <section style={styles.compactHeaderCard}>
         <div style={styles.headerGrid}>
@@ -220,7 +421,7 @@ export function RouteReceptionDetailPage() {
               </p>
             </div>
           </div>
-          {step === 1 ? <ReceptionSignal status={receptionStatus} /> : <StatusBadge status={detail.syncStatus} label={detail.syncLabel} />}
+          {showSuccess ? <StatusBadge status={closeSyncStatus} label={closeSyncStatus === 'synced' ? 'Confirmada en servidor' : closeSyncStatus === 'error' ? 'Error al sincronizar' : 'Pendiente de confirmar'} /> : detail.isClosed || step !== 1 ? <StatusBadge status={detail.syncStatus} label={detail.isClosed && detail.syncStatus === 'error' ? 'Pendiente de sincronizar' : detail.syncLabel} /> : <ReceptionSignal status={receptionStatus} />}
         </div>
 
         <div style={styles.infoGrid}>
@@ -233,55 +434,183 @@ export function RouteReceptionDetailPage() {
         </div>
       </section>
 
-      <StepTimeline currentStep={step} />
+      {detail.isClosed ? (
+        <ClosedReceptionSummary
+          detail={{...detail, syncStatus:closeSyncStatus, syncLabel:closeSyncStatus === 'synced' ? 'Confirmada en servidor' : 'Confirmacion pendiente'}}
+          cashExpected={cashExpected}
+          cashReceived={cashReceivedNumber}
+          cashDifference={cashDifference}
+          inventoryRows={inventoryRows}
+          rowsWithDifference={rowsWithDifference}
+          inventoryDifferenceValue={inventoryDifferenceValue}
+        />
+      ) : (
+        <>
+          <StepTimeline currentStep={step} />
 
-      <div key={step} className="route-reception-step-panel">
-        {step === 1 && (
-          <StepOne detail={detail} cashDifference={cashDifference} receptionStatus={receptionStatus} onNext={goNext} />
-        )}
+          <div key={step} className="route-reception-step-panel" style={{ minWidth: 0, gridTemplateColumns: 'minmax(0, 1fr)' }}>
+            {step === 1 && (
+              <StepOne detail={detail} cashDifference={cashDifference} receptionStatus={receptionStatus} onNext={goNext} />
+            )}
 
-        {step === 2 && (
-          <StepTwo
-            expected={cashExpected}
-            received={cashReceived}
-            difference={cashDifference}
-            notes={supervisorNotes}
-            onReceivedChange={setCashReceived}
-            onNotesChange={setSupervisorNotes}
-            onPrevious={goPrevious}
-            onNext={goNext}
-          />
-        )}
+            {step === 2 && (
+              <StepTwo
+                money={detail.money}
+                expected={cashExpected}
+                received={cashReceived}
+                difference={cashDifference}
+                notes={supervisorNotes}
+                onReceivedChange={setCashReceived}
+                onNotesChange={setSupervisorNotes}
+                onPrevious={goPrevious}
+                onNext={goNext}
+              />
+            )}
 
-        {step === 3 && (
-          <StepThree
-            rows={inventoryRows}
-            onReceivedChange={(productId, value) => setReceivedInventory((current) => ({ ...current, [productId]: value }))}
-            onMarkCorrect={markInventoryAsCorrect}
-            onPrevious={goPrevious}
-            onNext={goNext}
-          />
-        )}
+            {step === 3 && (
+              <StepThree
+                rows={inventoryRows}
+                onReceivedChange={(productId, value) => setReceivedInventory((current) => ({ ...current, [productId]: value }))}
+                onMarkCorrect={markInventoryAsCorrect}
+                onPrevious={goPrevious}
+                onNext={goNext}
+              />
+            )}
 
-        {step === 4 && (
-          <StepFour
-            detail={detail}
-            cashExpected={cashExpected}
-            cashReceived={cashReceivedNumber}
-            cashDifference={cashDifference}
-            inventoryRows={inventoryRows}
-            inventoryDifferenceValue={inventoryDifferenceValue}
-            rowsWithDifference={rowsWithDifference}
-            notes={supervisorNotes}
-            hasDifferences={hasDifferences}
-            isRegistering={isRegistering}
-            showSuccess={showSuccess}
-            registrationError={registrationError}
-            onPrevious={goPrevious}
-            onFinish={registerReceptionVisualFlow}
-          />
-        )}
-      </div>
+            {step === 4 && (
+              <StepFour
+                detail={detail}
+                cashExpected={cashExpected}
+                cashReceived={cashReceivedNumber}
+                cashDifference={cashDifference}
+                inventoryRows={inventoryRows}
+                inventoryDifferenceValue={inventoryDifferenceValue}
+                rowsWithDifference={rowsWithDifference}
+                notes={supervisorNotes}
+                hasDifferences={hasDifferences}
+                onNotesChange={setSupervisorNotes}
+                hasClosureDifferences={hasClosureDifferences}
+                isRegistering={isRegistering}
+                refreshing={refreshing || Boolean(refreshError)}
+                showSuccess={showSuccess}
+                closeSyncStatus={closeSyncStatus}
+                closeSyncError={closeSyncError}
+                onDone={() => navigate('/liquidaciones')}
+                registrationError={registrationError}
+                onPrevious={goPrevious}
+                onFinish={registerReceptionVisualFlow}
+              />
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+function ClosedReceptionSummary({
+  detail,
+  cashExpected,
+  cashReceived,
+  cashDifference,
+  inventoryRows,
+  rowsWithDifference,
+  inventoryDifferenceValue,
+}: {
+  detail: RouteReceptionDetail;
+  cashExpected: number;
+  cashReceived: number;
+  cashDifference: number;
+  inventoryRows: Array<ProductQuantitySummary & { received: number; difference: number; value: number | null }>;
+  rowsWithDifference: Array<ProductQuantitySummary & { received: number; difference: number; value: number | null }>;
+  inventoryDifferenceValue: number;
+}) {
+  const hasRealDifferences = cashDifference !== 0 || rowsWithDifference.length > 0 || detail.blockingIssues.length > 0;
+
+  return (
+    <div style={styles.closedLayout}>
+      <section style={styles.closedHero}>
+        <div style={styles.closedHeroContent}>
+          <span style={styles.closedIcon}>
+            <CheckCircle2 size={26} />
+          </span>
+          <div>
+              <p style={styles.closedKicker}>{detail.syncStatus === 'synced' ? 'LIQUIDACION CONFIRMADA' : 'CONFIRMACION PENDIENTE'}</p>
+            <h2 style={styles.closedTitle}>{detail.syncStatus === 'synced' ? 'Jornada recibida correctamente' : 'Cierre guardado en este equipo'}</h2>
+            <p style={styles.closedSubtitle}>
+              {detail.syncStatus === 'synced' ? 'El efectivo, inventario y documentos quedaron registrados para esta ruta.' : 'La confirmacion y devolucion al almacen siguen pendientes del servidor.'}
+            </p>
+          </div>
+        </div>
+        <div style={styles.closedStamp}>
+          <span>Cierre</span>
+          <strong>{formatReceptionTime(detail.closedAt ?? detail.receivedAt ?? detail.finishedAt)}</strong>
+          <small>{formatReceptionDate(detail.closedAt ?? detail.receivedAt ?? detail.finishedAt)}</small>
+        </div>
+      </section>
+
+      <section style={styles.summaryStrip}>
+        <Metric label="Tiendas visitadas" value={`${detail.visits.visited}/${detail.visits.assigned}`} />
+        <Metric label="Ventas" value={detail.sales.count} />
+        <Metric label="Piezas vendidas" value={detail.sales.piecesSold} />
+        <Metric label="Cobrado" value={formatMoney(cashReceived)} />
+        <Metric label="Diferencia" value={formatSignedMoney(cashDifference)} />
+      </section>
+
+      {hasRealDifferences ? (
+        <IssueList blockingIssues={detail.blockingIssues} warnings={[]} />
+      ) : (
+        <section style={styles.cleanNotice}>
+          <CheckCircle2 size={22} />
+          <div>
+            <strong>Sin diferencias operativas</strong>
+            <p>{detail.syncStatus === 'synced' ? 'La liquidacion fue confirmada sin diferencias operativas.' : 'El cierre sigue guardado. Falta verificar todos los datos en el servidor antes de confirmar la liquidacion.'}</p>
+          </div>
+        </section>
+      )}
+
+      {detail.warnings.length > 0 ? <IssueList blockingIssues={[]} warnings={detail.warnings} /> : null}
+
+      <section style={styles.twoColumnGrid}>
+        <div style={cardStyle}>
+          <SectionTitle icon={<CircleDollarSign size={20} />} title="Dinero" />
+          <div style={styles.metricsGrid}>
+            <Metric label="Esperado" value={formatMoney(cashExpected)} />
+            <Metric label="Recibido" value={formatMoney(cashReceived)} />
+            <Metric label="Diferencia" value={formatSignedMoney(cashDifference)} />
+          </div>
+        </div>
+
+        <div style={cardStyle}>
+          <SectionTitle icon={<PackageCheck size={20} />} title="Inventario" />
+          <div style={styles.metricsGrid}>
+            <Metric label="Productos revisados" value={inventoryRows.length} />
+            <Metric label="Con diferencia" value={rowsWithDifference.length} />
+            <Metric label="Monto aprox." value={formatMoney(inventoryDifferenceValue)} />
+          </div>
+        </div>
+      </section>
+
+      {rowsWithDifference.length > 0 ? (
+        <section style={cardStyle}>
+          <SectionTitle icon={<AlertTriangle size={20} />} title="Productos con diferencia" />
+          <div style={styles.closedRows}>
+            {rowsWithDifference.map((row) => (
+              <div key={row.productId} style={styles.closedRow}>
+                <span>{row.productName}</span>
+                <strong style={{ color: getInventoryColor(row.difference) }}>{formatSignedNumber(row.difference)}</strong>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      <section style={cardStyle}>
+        <SectionTitle icon={<ShoppingCart size={20} />} title="Observaciones" />
+        <p style={{ ...styles.readOnlyBox, marginTop: '12px', whiteSpace: 'pre-wrap' }}>
+          {detail.observations || 'Jornada cerrada sin observaciones adicionales.'}
+        </p>
+      </section>
     </div>
   );
 }
@@ -325,7 +654,7 @@ function StepOne({
     <>
       <section style={cardStyle}>
         <div style={styles.sectionHeader}>
-          <SectionTitle icon={<Store size={20} />} title="Verificacion de ruta" />
+          <SectionTitle icon={<Store size={20} />} title="Recepcion de ruta" />
           <ReceptionSignal status={receptionStatus} />
         </div>
         <div style={styles.metricsGrid}>
@@ -349,12 +678,15 @@ function StepOne({
         </div>
       </section>
 
+      <IssueList blockingIssues={detail.blockingIssues} warnings={detail.warnings} />
+
       <WizardActions onNext={onNext} />
     </>
   );
 }
 
 function StepTwo({
+  money,
   expected,
   received,
   difference,
@@ -364,6 +696,7 @@ function StepTwo({
   onPrevious,
   onNext,
 }: {
+  money: LiquidationMoney;
   expected: number;
   received: string;
   difference: number;
@@ -376,9 +709,19 @@ function StepTwo({
   return (
     <>
       <section style={cardStyle}>
-        <SectionTitle icon={<CircleDollarSign size={20} />} title="Recepcion de efectivo" />
+        <SectionTitle icon={<CircleDollarSign size={20} />} title="Conteo de efectivo" />
+        <div style={styles.metricsGrid}>
+          <Metric label="Vendido en jornada" value={formatMoney(money.salesAmount)} />
+          <Metric label="Cobros registrados" value={formatMoney(money.registeredPayments)} />
+          <Metric label="Credito pendiente registrado" value={formatMoney(money.credits)} />
+          <Metric label="Contado pendiente de cobro" value={formatMoney(money.pendingCashCollections)} />
+          <Metric label="Abonos a credito de la jornada" value={formatMoney(money.creditPayments)} />
+          <Metric label="Cobros de ventas anteriores" value={formatMoney(money.priorCollections)} />
+          {money.unallocatedPayments > 0 ? <Metric label="Cobros sin venta identificada" value={formatMoney(money.unallocatedPayments)} /> : null}
+          {money.nonCashPayments > 0 ? <Metric label="Cobros no efectivos" value={formatMoney(money.nonCashPayments)} /> : null}
+        </div>
         <div style={styles.moneyGrid}>
-          <MoneyCard label="Dinero esperado" value={formatMoney(expected)} tone="neutral" helper="Total calculado por el cierre" />
+          <MoneyCard label="Efectivo esperado" value={formatMoney(expected)} tone="neutral" helper="Contado exigible y abonos en efectivo" />
           <label style={styles.moneyCard}>
             <p style={styles.moneyLabel}>Dinero recibido</p>
             <input
@@ -404,7 +747,7 @@ function StepTwo({
           value={notes}
           onChange={(event) => onNotesChange(event.target.value)}
           rows={4}
-          placeholder="Escribe alguna observacion sobre la recepcion de efectivo..."
+          placeholder="Escribe alguna observacion sobre la conteo de efectivo..."
           style={styles.textarea}
         />
       </section>
@@ -434,7 +777,7 @@ function StepThree({
     <>
       <section style={cardStyle}>
         <div style={styles.sectionHeader}>
-          <SectionTitle icon={<PackageCheck size={20} />} title="Recepcion de inventario" />
+          <SectionTitle icon={<PackageCheck size={20} />} title="Conteo de inventario" />
           <button type="button" onClick={onMarkCorrect} style={styles.successButton}>
             <CheckCircle2 size={18} />
             Todo correcto
@@ -508,9 +851,15 @@ function StepFour({
   inventoryDifferenceValue,
   rowsWithDifference,
   notes,
+  onNotesChange,
   hasDifferences,
+  hasClosureDifferences,
   isRegistering,
+  refreshing = false,
   showSuccess,
+  closeSyncStatus,
+  closeSyncError,
+  onDone,
   registrationError,
   onPrevious,
   onFinish,
@@ -523,26 +872,35 @@ function StepFour({
   inventoryDifferenceValue: number;
   rowsWithDifference: Array<ProductQuantitySummary & { received: number; difference: number; value: number | null }>;
   notes: string;
+  onNotesChange: (value: string) => void;
   hasDifferences: boolean;
+  hasClosureDifferences: boolean;
   isRegistering: boolean;
+  refreshing?: boolean;
   showSuccess: boolean;
+  closeSyncStatus: 'pending' | 'synced' | 'error';
+  closeSyncError: string;
+  onDone: () => void;
   registrationError: string | null;
   onPrevious: () => void;
   onFinish: () => void;
 }) {
+  const technicalBlocked = detail.blockingIssues.some(isTechnicalLiquidationBlock);
   return (
     <>
-      <section style={{ ...cardStyle, borderColor: hasDifferences ? '#fde68a' : '#86efac', background: hasDifferences ? '#fffbeb' : '#f0fdf4' }}>
+      {!showSuccess && <section style={{ ...cardStyle, borderColor: hasClosureDifferences || technicalBlocked ? '#fde68a' : '#86efac', background: hasClosureDifferences || technicalBlocked ? '#fffbeb' : '#f0fdf4' }}>
         <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-          {hasDifferences ? <AlertTriangle color="#a16207" /> : <CheckCircle2 color="#15803d" />}
+          {hasClosureDifferences || technicalBlocked ? <AlertTriangle color="#a16207" /> : <CheckCircle2 color="#15803d" />}
           <div>
-            <h3 style={{ margin: 0 }}>{hasDifferences ? 'Recepción registrada con diferencias' : 'Recepción lista para registrarse'}</h3>
+            <h3 style={{ margin: 0 }}>{refreshing ? 'Verificacion de la jornada pendiente' : technicalBlocked ? 'Faltan datos de la jornada' : hasClosureDifferences ? 'Liquidacion con diferencias por documentar' : 'Liquidacion lista para cerrar'}</h3>
             <p style={{ margin: '4px 0 0', color: '#475569' }}>
-              {hasDifferences ? 'Las diferencias quedarán disponibles para revisión del supervisor.' : 'Toda la información fue revisada correctamente.'}
+              {technicalBlocked ? 'Actualiza esta liquidacion antes de confirmar. Una observacion no sustituye los datos faltantes.' : hasClosureDifferences ? 'Las diferencias de efectivo, conteo o visitas pendientes requieren una observacion.' : 'Sin diferencias de efectivo o conteo. Los avisos documentales se conservan por separado.'}
             </p>
           </div>
         </div>
-      </section>
+      </section>}
+
+      <IssueList blockingIssues={detail.blockingIssues} warnings={detail.warnings} />
 
       <section style={cardStyle}>
         <SectionTitle icon={<CircleDollarSign size={20} />} title="Resumen dinero" />
@@ -577,20 +935,29 @@ function StepFour({
 
       <section style={cardStyle}>
         <SectionTitle icon={<Cloud size={20} />} title="Estado de sincronizacion" />
-        <StatusBadge status={detail.syncStatus} label={detail.syncLabel} />
+        <StatusBadge status={showSuccess ? closeSyncStatus : detail.syncStatus} label={showSuccess ? (closeSyncStatus === 'synced' ? 'Confirmada en servidor' : closeSyncStatus === 'error' ? 'Error al sincronizar' : 'Pendiente de confirmar') : detail.syncLabel} />
       </section>
 
       <section style={cardStyle}>
         <SectionTitle icon={<ShoppingCart size={20} />} title="Observaciones" />
-        <p style={{ ...styles.readOnlyBox, whiteSpace: 'pre-wrap' }}>{notes || detail.observations || 'Sin observaciones registradas.'}</p>
+        <label htmlFor="reception-final-notes">Observacion del supervisor</label>
+        <textarea
+          id="reception-final-notes"
+          value={notes}
+          disabled={isRegistering || showSuccess}
+          onChange={event => onNotesChange(event.target.value)}
+          rows={4}
+          style={{ ...styles.readOnlyBox, boxSizing: 'border-box', width: '100%', resize: 'vertical' }}
+        />
       </section>
 
       {showSuccess && (
-        <section style={styles.successCard}>
-          <CheckCircle2 size={34} color="#15803d" />
-          <strong style={{ fontSize: '20px' }}>Recepción registrada</strong>
-          <span>Ruta recibida correctamente.</span>
-          <span style={{ color: '#475569' }}>La información quedó lista para sincronizar.</span>
+        <section role="status" style={{ ...styles.successCard, ...(closeSyncStatus !== 'synced' ? { background: '#fffbeb', borderColor: '#f59e0b' } : {}) }}>
+          {closeSyncStatus === 'synced' ? <CheckCircle2 size={34} color="#15803d" /> : <Cloud size={34} color="#a16207" />}
+          <strong style={{ fontSize: '20px' }}>{closeSyncStatus === 'synced' ? 'Cierre confirmado en el servidor' : 'Cierre guardado en este equipo'}</strong>
+          <span>{closeSyncStatus === 'synced' ? 'La liquidacion y la devolucion de inventario quedaron confirmadas.' : 'Confirmacion del servidor pendiente. No vuelvas a cerrar: el cierre quedo guardado para sincronizar.'}</span>
+          {closeSyncStatus === 'error' ? <span>La sincronizacion encontro un error. Revisa Sync; los datos se conservaron. {closeSyncError}</span> : null}
+          <button type="button" onClick={onDone} style={styles.backButton}><ArrowLeft size={18} />Ver liquidaciones</button>
         </section>
       )}
 
@@ -599,19 +966,19 @@ function StepFour({
           <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', color: '#991b1b' }}>
             <AlertTriangle />
             <div>
-              <strong>No se pudo registrar la recepcion</strong>
+              <strong>No se pudo cerrar la liquidacion</strong>
               <p style={{ margin: '4px 0 0' }}>{registrationError}</p>
             </div>
           </div>
         </section>
       )}
 
-      <WizardActions
+      {!showSuccess && <WizardActions
         onPrevious={onPrevious}
-        finishLabel={isRegistering ? 'Registrando recepción...' : 'Registrar recepción'}
+        finishLabel={isRegistering ? 'Cerrando liquidacion...' : refreshing ? 'Verifica la jornada para cerrar' : 'Cerrar liquidacion'}
         onFinish={onFinish}
-        finishDisabled={isRegistering || showSuccess}
-      />
+        finishDisabled={isRegistering || showSuccess || technicalBlocked || refreshing}
+      />}
     </>
   );
 }
@@ -692,14 +1059,53 @@ function MoneyCard({ label, value, helper }: { label: string; value: string; ton
 }
 
 function StatusBadge({ status, label }: { status: RouteReceptionDetail['syncStatus']; label: string }) {
-  const color = status === 'synced' ? '#15803d' : status === 'error' ? '#b91c1c' : '#b45309';
-  const background = status === 'synced' ? '#dcfce7' : status === 'error' ? '#fee2e2' : '#fef3c7';
+  const color = status === 'synced' ? '#15803d' : status === 'local' ? '#0f766e' : status === 'error' ? '#b45309' : '#b45309';
+  const background = status === 'synced' ? '#dcfce7' : status === 'local' ? '#ccfbf1' : status === 'error' ? '#fffbeb' : '#fef3c7';
 
   return (
     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px', justifySelf: 'start', color, background, borderRadius: '999px', padding: '8px 12px', fontWeight: 800 }}>
       {status === 'synced' ? <Cloud size={18} /> : <CloudOff size={18} />}
       {label}
     </span>
+  );
+}
+
+function IssueList({ blockingIssues, warnings }: { blockingIssues: ReceptionIssue[]; warnings: ReceptionIssue[] }) {
+  if (blockingIssues.length === 0 && warnings.length === 0) return null;
+
+  return (
+    <section style={cardStyle}>
+      {blockingIssues.length > 0 ? (
+        <div>
+          <SectionTitle icon={<AlertTriangle size={20} />} title="Revisiones necesarias" />
+          <div style={styles.issueList}>
+            {blockingIssues.map((issue) => (
+              <IssueRow key={`${issue.type}-${issue.code}`} issue={issue} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+      {warnings.length > 0 ? (
+        <div style={{ marginTop: blockingIssues.length > 0 ? '16px' : 0 }}>
+          <SectionTitle icon={<CloudOff size={20} />} title="Advertencias" />
+          <div style={styles.issueList}>
+            {warnings.map((issue) => (
+              <IssueRow key={`${issue.type}-${issue.code}`} issue={issue} />
+            ))}
+          </div>
+        </div>
+      ) : null}
+    </section>
+  );
+}
+
+function IssueRow({ issue }: { issue: ReceptionIssue }) {
+  const isBlocking = issue.severity === 'blocking';
+  return (
+    <div style={{ ...styles.issueRow, borderColor: isBlocking ? '#fecaca' : '#fde68a', background: isBlocking ? '#fef2f2' : '#fffbeb' }}>
+      <span style={{ ...styles.issueDot, background: isBlocking ? '#dc2626' : '#d97706' }} />
+      <span><strong>{liquidationIssueLabel(issue)}: </strong>{issue.message}</span>
+    </div>
   );
 }
 
@@ -722,8 +1128,8 @@ function InventoryStatus({ difference }: { difference: number }) {
 
 function getReceptionStatus(detail: RouteReceptionDetail | null, hasDifferences: boolean): ReceptionSignalStatus {
   if (!detail) return 'yellow';
-  if (detail.syncStatus === 'error' || detail.visits.pending > 0) return 'red';
-  if (hasDifferences || detail.syncStatus === 'pending') return 'yellow';
+  if (detail.blockingIssues.length > 0) return 'red';
+  if (hasDifferences) return 'yellow';
   return 'green';
 }
 
@@ -731,8 +1137,8 @@ function getReceptionSignalCopy(status: ReceptionSignalStatus) {
   if (status === 'green') {
     return {
       shortLabel: 'Correcta',
-      title: 'La ruta fue completada correctamente.',
-      description: 'No se detectan diferencias importantes para esta recepcion.',
+      title: 'La ruta esta lista para liquidarse.',
+      description: 'No se detectan diferencias importantes para cerrar la liquidacion.',
       color: '#15803d',
       background: '#f0fdf4',
       border: '#86efac',
@@ -741,8 +1147,8 @@ function getReceptionSignalCopy(status: ReceptionSignalStatus) {
   if (status === 'red') {
     return {
       shortLabel: 'Revisar',
-      title: 'La recepcion requiere revision.',
-      description: 'Existen pendientes o errores que conviene revisar antes de continuar.',
+      title: 'La liquidacion requiere revision.',
+      description: 'Existen diferencias reales que deben corregirse o justificarse antes de cerrar.',
       color: '#b91c1c',
       background: '#fef2f2',
       border: '#fecaca',
@@ -750,8 +1156,8 @@ function getReceptionSignalCopy(status: ReceptionSignalStatus) {
   }
   return {
     shortLabel: 'Atencion',
-    title: 'La recepcion tiene puntos por validar.',
-    description: 'Hay diferencias o informacion pendiente de sincronizar para que el supervisor la revise.',
+    title: 'La liquidacion tiene puntos por validar.',
+    description: 'Hay advertencias tecnicas, pero no bloquean el cierre operativo.',
     color: '#a16207',
     background: '#fffbeb',
     border: '#fde68a',
@@ -771,6 +1177,7 @@ function getDifferenceBackground(value: number) {
 }
 
 function getDifferenceLabel(value: number) {
+  if (!Number.isFinite(value)) return 'Revisa el importe capturado';
   if (value === 0) return 'Correcto';
   if (value > 0) return 'Sobra';
   return 'Falta';
@@ -783,6 +1190,7 @@ function getInventoryColor(value: number) {
 }
 
 function formatSignedMoney(value: number) {
+  if (!Number.isFinite(value)) return 'Importe invalido';
   if (value === 0) return formatMoney(0);
   return `${value > 0 ? '+' : '-'}${formatMoney(Math.abs(value))}`;
 }
@@ -793,6 +1201,99 @@ function formatSignedNumber(value: number) {
 }
 
 const styles: Record<string, React.CSSProperties> = {
+  closedLayout: {
+    display: 'grid',
+    gap: '16px',
+  },
+  closedHero: {
+    display: 'flex',
+      flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '18px',
+    padding: '22px',
+    color: '#07111f',
+    background: 'linear-gradient(135deg, #f0fdf4 0%, #ffffff 70%)',
+    border: '1px solid #86efac',
+    borderRadius: '8px',
+    boxShadow: '0 10px 24px rgb(15 23 42 / 6%)',
+  },
+  closedHeroContent: {
+    display: 'flex',
+      flex: '1 1 280px',
+    alignItems: 'center',
+    gap: '16px',
+    minWidth: 0,
+  },
+  closedIcon: {
+    display: 'inline-grid',
+    width: '52px',
+    height: '52px',
+    flex: '0 0 auto',
+    placeItems: 'center',
+    color: '#ffffff',
+    background: '#16a34a',
+    borderRadius: '8px',
+  },
+  closedKicker: {
+    margin: '0 0 6px',
+    color: '#16a34a',
+    fontSize: '13px',
+    fontWeight: 900,
+  },
+  closedTitle: {
+    margin: 0,
+    color: '#07111f',
+    fontSize: '28px',
+    lineHeight: 1.08,
+    fontWeight: 900,
+  },
+  closedSubtitle: {
+    margin: '8px 0 0',
+    color: '#52657f',
+    fontSize: '16px',
+  },
+  closedStamp: {
+    display: 'grid',
+    minWidth: '130px',
+    justifyItems: 'end',
+    gap: '2px',
+    color: '#334155',
+    textAlign: 'right',
+  },
+  summaryStrip: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 150px), 1fr))',
+    gap: '10px',
+  },
+  cleanNotice: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    gap: '10px',
+    padding: '16px',
+    color: '#166534',
+    background: '#f0fdf4',
+    border: '1px solid #86efac',
+    borderRadius: '8px',
+  },
+  twoColumnGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+    gap: '14px',
+  },
+  closedRows: {
+    display: 'grid',
+    gap: '8px',
+    marginTop: '12px',
+  },
+  closedRow: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: '14px',
+    padding: '10px 0',
+    borderBottom: '1px solid #e5e7eb',
+  },
   compactHeaderCard: {
     background: '#ffffff',
     border: '1px solid #e5e7eb',
@@ -802,6 +1303,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   pageHeader: {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: '14px',
   },
@@ -818,14 +1320,15 @@ const styles: Record<string, React.CSSProperties> = {
     fontWeight: 700,
   },
   headerGrid: {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr) auto',
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'space-between',
     gap: '12px',
     alignItems: 'start',
   },
   infoGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit,minmax(145px,1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 145px), 1fr))',
     gap: '8px',
     marginTop: '10px',
   },
@@ -878,15 +1381,36 @@ const styles: Record<string, React.CSSProperties> = {
   },
   metricsGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 140px), 1fr))',
     gap: '10px',
     marginTop: '14px',
   },
   moneyGrid: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(auto-fit,minmax(210px,1fr))',
+    gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 210px), 1fr))',
     gap: '14px',
     marginTop: '14px',
+  },
+  issueList: {
+    display: 'grid',
+    gap: '8px',
+    marginTop: '12px',
+  },
+  issueRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: '10px',
+    border: '1px solid',
+    borderRadius: '8px',
+    padding: '10px 12px',
+    color: '#0f172a',
+    fontWeight: 700,
+  },
+  issueDot: {
+    width: '10px',
+    height: '10px',
+    borderRadius: '999px',
+    flex: '0 0 auto',
   },
   moneyCard: {
     background: '#ffffff',
@@ -979,6 +1503,7 @@ const styles: Record<string, React.CSSProperties> = {
   },
   actions: {
     display: 'flex',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: '12px',

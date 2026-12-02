@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "checks": [
+    "390: work/stock/history/detail/pay/admin selects the matching query; unpaid history retained; refresh keeps draft; denied account hides data; no business command",
+    "320: work/stock/history/detail/pay/admin selects the matching query; unpaid history retained; refresh keeps draft; denied account hides data; no business command",
+    "1440: work/stock/history/detail/pay/admin selects the matching query; unpaid history retained; refresh keeps draft; denied account hides data; no business command"
+  ],
+  "productionWrites": 0
+}

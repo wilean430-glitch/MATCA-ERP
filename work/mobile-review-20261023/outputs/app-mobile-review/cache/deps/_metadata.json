@@ -1,0 +1,82 @@
+{
+  "hash": "ca232306",
+  "configHash": "5f36e910",
+  "lockfileHash": "15c6e26d",
+  "browserHash": "b8c8a152",
+  "optimized": {
+    "react": {
+      "src": "../../../../../../node_modules/react/index.js",
+      "file": "react.js",
+      "fileHash": "557de9dd",
+      "needsInterop": true
+    },
+    "react-dom": {
+      "src": "../../../../../../node_modules/react-dom/index.js",
+      "file": "react-dom.js",
+      "fileHash": "2a323fbc",
+      "needsInterop": true
+    },
+    "react-dom/client": {
+      "src": "../../../../../../node_modules/react-dom/client.js",
+      "file": "react-dom_client.js",
+      "fileHash": "f34782b5",
+      "needsInterop": true
+    },
+    "react/jsx-runtime": {
+      "src": "../../../../../../node_modules/react/jsx-runtime.js",
+      "file": "react_jsx-runtime.js",
+      "fileHash": "116ebd3d",
+      "needsInterop": true
+    },
+    "react/jsx-dev-runtime": {
+      "src": "../../../../../../node_modules/react/jsx-dev-runtime.js",
+      "file": "react_jsx-dev-runtime.js",
+      "fileHash": "6cb243e7",
+      "needsInterop": true
+    },
+    "react-router-dom": {
+      "src": "../../../../../../node_modules/react-router-dom/dist/index.js",
+      "file": "react-router-dom.js",
+      "fileHash": "32548504",
+      "needsInterop": false
+    },
+    "lucide-react": {
+      "src": "../../../../../../node_modules/lucide-react/dist/esm/lucide-react.js",
+      "file": "lucide-react.js",
+      "fileHash": "7d7a121e",
+      "needsInterop": false
+    },
+    "dexie": {
+      "src": "../../../../../../node_modules/dexie/import-wrapper.mjs",
+      "file": "dexie.js",
+      "fileHash": "c14628bc",
+      "needsInterop": false
+    },
+    "react-leaflet": {
+      "src": "../../../../../../node_modules/react-leaflet/lib/index.js",
+      "file": "react-leaflet.js",
+      "fileHash": "5446960d",
+      "needsInterop": false
+    },
+    "leaflet": {
+      "src": "../../../../../../node_modules/leaflet/dist/leaflet-src.js",
+      "file": "leaflet.js",
+      "fileHash": "6e2389d1",
+      "needsInterop": true
+    }
+  },
+  "chunks": {
+    "chunk-3WW25BNV": {
+      "file": "chunk-3WW25BNV.js"
+    },
+    "chunk-HETHXRYF": {
+      "file": "chunk-HETHXRYF.js"
+    },
+    "chunk-JECH5NB3": {
+      "file": "chunk-JECH5NB3.js"
+    },
+    "chunk-G3PMV62Z": {
+      "file": "chunk-G3PMV62Z.js"
+    }
+  }
+}

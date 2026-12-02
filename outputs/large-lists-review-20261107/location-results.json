@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "workers": 1000,
+  "locations": 5000,
+  "latestAndTiesPreserved": true,
+  "malformedLegacyTimesPreserved": true,
+  "freshnessExpires": true,
+  "sourceUnchanged": true
+}

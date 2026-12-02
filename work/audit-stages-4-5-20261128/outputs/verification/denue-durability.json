@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "checks": 35,
+  "database": "native IndexedDB simulation",
+  "atomicAcknowledgement": true,
+  "lostResponseNoDuplicate": true,
+  "malformedAndForeignRecordsPreserved": true,
+  "unifiedPendingCounts": true,
+  "firstSaleRequiresServerConfirmation": true,
+  "realOperations": 0
+}

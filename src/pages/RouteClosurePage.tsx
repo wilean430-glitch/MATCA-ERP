@@ -568,7 +568,7 @@ const detailHeaderStyle = {
 
 const metricGridStyle = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(135px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 135px), 1fr))',
   gap: '10px',
   marginTop: '12px',
 } satisfies CSSProperties;
@@ -584,7 +584,7 @@ const metricStyle = {
 
 const columnsStyle = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
   gap: '10px',
   marginTop: '12px',
 } satisfies CSSProperties;
@@ -610,7 +610,7 @@ const rowStyle = {
 
 const moneyGridStyle = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))',
   gap: '10px',
   marginTop: '12px',
 } satisfies CSSProperties;

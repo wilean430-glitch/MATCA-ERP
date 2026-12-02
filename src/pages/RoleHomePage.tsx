@@ -1,4 +1,7 @@
+import { AdminOverview } from './AdminOverview';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthProvider';
+import { useHomeSignals } from "@/features/home/useHomeSignals";
 import { PartnerDashboardPage } from '@/pages/PartnerDashboardPage';
 
 const homeCopy = {
@@ -11,8 +14,8 @@ const homeCopy = {
     body: 'Seguimiento de vendedores, rutas activas, alertas y cierres.',
   },
   Administrador: {
-    title: 'Administracion MATCA',
-    body: 'Control de catalogos, rutas, carga, inventario, usuarios y configuracion.',
+    title: 'Tu operación, en orden',
+    body: 'Revisa los pendientes y continúa con el trabajo de hoy.',
   },
   Prospector: {
     title: 'Prospeccion',
@@ -30,20 +33,36 @@ const homeCopy = {
 
 export function RoleHomePage() {
   const { primaryRole } = useAuth();
+  const { signals, signalsReady, signalsError } = useHomeSignals();
+  const content = primaryRole ? homeCopy[primaryRole] : null;
+  const isAdmin = primaryRole === 'Administrador';
 
   if (primaryRole === 'Socio') {
     return <PartnerDashboardPage />;
   }
 
-  const content = primaryRole ? homeCopy[primaryRole] : null;
+  if (primaryRole === 'Prospector') {
+    return <Navigate to="/prospectos" replace />;
+  }
+
+  if (primaryRole === 'Produccion') {
+    return <Navigate to="/produccion" replace />;
+  }
 
   return (
-    <div className="page">
-      <p className="section-kicker">Inicio</p>
-      <h2>{content?.title ?? 'Rol no asignado'}</h2>
-      <p className="page-description">
-        {content?.body ?? 'Asigna un rol al usuario para mostrar su navegacion operativa.'}
-      </p>
+    <div className="page role-home-page">
+      <header className="role-home-header">
+        <div>
+          <p className="section-kicker">Inicio</p>
+          <h2>{content?.title ?? 'Rol no asignado'}</h2>
+          <p className="page-description">
+            {content?.body ?? 'Asigna un rol al usuario para mostrar su navegacion operativa.'}
+          </p>
+        </div>
+      </header>
+
+      {isAdmin && <AdminOverview signals={signals} signalsReady={signalsReady} signalsError={signalsError} />}
     </div>
   );
 }
+

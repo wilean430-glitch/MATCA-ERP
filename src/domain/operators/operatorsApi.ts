@@ -2,6 +2,8 @@ import { supabase } from '@/lib/supabase/client';
 import { createLocalId, nowIso } from '@/lib/offline/offlineTypes';
 import { offlineDb } from '@/lib/offline/db';
 import { enqueueOfflineOperation } from '@/lib/offline/sync-engine';
+import { cacheRemoteRows } from '@/lib/offline/remoteCache';
+import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
 import { assertPositiveQuantity, assertStockAvailable, calculateSellerCommission } from '@/domain/operators/operatorPolicies';
 import type {
   CommercialAgreement,
@@ -38,29 +40,56 @@ function pendingMetadata(id: string) {
 }
 
 export async function cacheOperators(rows: Record<string, unknown>[]) {
-  await offlineDb.operators.bulkPut(rows.filter((row) => row.id).map((row) => ({ ...row, ...localMetadata(String(row.id)) })));
+  await cacheRemoteRows('operators', rows);
 }
 
 export async function cacheOperatorProducts(rows: Record<string, unknown>[]) {
-  await offlineDb.operatorProducts.bulkPut(rows.filter((row) => row.id).map((row) => ({ ...row, ...localMetadata(String(row.id)) })));
+  await cacheRemoteRows('operatorProducts', rows);
 }
 
-export async function cacheOperatorInventoryStock(rows: Record<string, unknown>[]) {
-  await offlineDb.operatorInventoryStock.bulkPut(rows.filter((row) => row.id).map((row) => ({ ...row, ...localMetadata(String(row.id)) })));
+export async function cacheOperatorInventoryStock(rows: Record<string, unknown>[], readStartedAt?: number) {
+  await offlineDb.transaction('rw', [offlineDb.operatorInventoryStock, offlineDb.operatorInventoryMovements, offlineDb.warehouseMovements, offlineDb.syncQueue], async () => {
+    const queue = await offlineDb.syncQueue.toArray();
+    const movements = await offlineDb.operatorInventoryMovements.toArray();
+    const warehouseMovements = await offlineDb.warehouseMovements.toArray();
+    for (const row of rows) {
+      if (!row.id) continue;
+      const key = [row.product_id, row.owner_operator_id, row.custodian_operator_id].map(String);
+      const sameStock = (movement: Record<string, unknown>) => [movement.product_id, movement.owner_operator_id, movement.custodian_operator_id].map(String).every((value, index) => value === key[index]);
+      const localRows = await offlineDb.operatorInventoryStock.where('[product_id+owner_operator_id+custodian_operator_id]').equals(key).toArray();
+      const local = localRows.find(stock => stock.remote_id === row.id || stock.local_id === row.id) ?? localRows[0];
+      // Stock is derived from movements, not its own outbox row. Keep optimistic
+      // quantities until their movements have been acknowledged by the server.
+      if (movements.some(movement => movement.sync_status !== 'synced' && sameStock(movement)) ||
+        warehouseMovements.some(movement => movement.sync_status !== 'synced' && String(movement.product_id) === key[0]
+          && String(movement.operator_id) === key[1] && key[1] === key[2]) ||
+        queue.some(item => item.entityName === 'operator_inventory_movement' && item.status !== 'synced' && sameStock(item.payload))) continue;
+      if (localRows.some(stock => stock.sync_status !== 'synced' || (readStartedAt !== undefined && Date.parse(String(stock.updated_offline_at)) > readStartedAt))) continue;
+      if (local?.server_updated_at && row.updated_at && Date.parse(String(local.server_updated_at)) > Date.parse(String(row.updated_at))) continue;
+      await offlineDb.operatorInventoryStock.put({
+        ...local, ...row, ...localMetadata(String(local?.local_id ?? row.id)),
+        remote_id: String(row.id), server_updated_at: row.updated_at ?? null,
+      });
+      for (const duplicate of localRows) {
+        if (duplicate.local_id !== local?.local_id) await offlineDb.operatorInventoryStock.delete(String(duplicate.local_id));
+      }
+    }
+  });
 }
 
 export async function cacheCommercialAgreements(rows: Record<string, unknown>[]) {
-  await offlineDb.commercialAgreements.bulkPut(rows.filter((row) => row.id).map((row) => ({ ...row, ...localMetadata(String(row.id)) })));
+  await cacheRemoteRows('commercialAgreements', rows);
 }
 
 export async function cacheSettlements(rows: Record<string, unknown>[]) {
-  await offlineDb.settlements.bulkPut(rows.filter((row) => row.id).map((row) => ({ ...row, ...localMetadata(String(row.id)) })));
+  await cacheRemoteRows('settlements', rows);
 }
 
 export async function getOperators(): Promise<Operator[]> {
   const { data, error } = await supabase.from('operators').select('*').order('name');
   if (error) {
-    return (await offlineDb.operators.orderBy('name').toArray()) as unknown as Operator[];
+    return (await offlineDb.operators.toArray()).filter(row => !row.sync_unavailable_at)
+      .sort((left, right) => String(left.name ?? '').localeCompare(String(right.name ?? ''))) as unknown as Operator[];
   }
   await cacheOperators((data ?? []) as Record<string, unknown>[]);
   return (data ?? []) as Operator[];
@@ -71,7 +100,32 @@ export async function getMatcaOperator() {
   return operators.find((operator) => operator.code === MATCA_OPERATOR_CODE) ?? operators[0] ?? null;
 }
 
+export async function getInventoryTransferTargets(sourceOperatorId:string): Promise<Pick<Operator,'id'|'code'|'name'|'active'>[]> {
+  const identity=getSyncIdentity();
+  if (!identity.userId) throw new Error('Inicia sesion para consultar destinos.');
+  if (typeof navigator!=='undefined' && !navigator.onLine) {
+    const rows=await offlineDb.operators.toArray();
+    assertSyncIdentity(identity);
+    return rows.filter(row => !row.sync_unavailable_at).filter(row=>row.active && row.id!==sourceOperatorId).map(row=>({id:String(row.id),code:String(row.code),name:String(row.name),active:true}));
+  }
+  const {data,error}=await supabase.rpc('list_inventory_transfer_targets',{p_source:sourceOperatorId});
+  assertSyncIdentity(identity);
+  if (error) throw error;
+  await cacheOperators(data ?? []);
+  assertSyncIdentity(identity);
+  return data ?? [];
+}
+
 export async function getOperatorContext(userId: string): Promise<OperatorContext> {
+  const identity = getSyncIdentity();
+  const cached = async () => {
+    const memberships = (await offlineDb.userOperatorMemberships.where('user_id').equals(userId).toArray())
+      .filter(row => !row.sync_unavailable_at)
+      .filter(row => row.active && (row.operators as { active?: boolean } | undefined)?.active !== false) as unknown as OperatorContext['memberships'];
+    assertSyncIdentity(identity);
+    return { memberships, primaryOperator: memberships.find(row => row.is_primary)?.operators ?? memberships[0]?.operators ?? null };
+  };
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return cached();
   const { data, error } = await supabase
     .from('user_operator_memberships')
     .select('*, operators(*)')
@@ -79,10 +133,10 @@ export async function getOperatorContext(userId: string): Promise<OperatorContex
     .eq('active', true)
     .order('is_primary', { ascending: false });
 
+  assertSyncIdentity(identity);
+
   if (error) {
-    const memberships = (await offlineDb.userOperatorMemberships.where('user_id').equals(userId).toArray()) as unknown as OperatorContext['memberships'];
-    const primaryOperator = memberships.find((membership) => membership.is_primary)?.operators ?? null;
-    return { memberships, primaryOperator };
+    return cached();
   }
 
   await offlineDb.userOperatorMemberships.bulkPut(
@@ -128,7 +182,7 @@ export async function getOperatorProducts(operatorId: string): Promise<OperatorP
     .eq('active', true);
 
   if (error) {
-    return (await offlineDb.operatorProducts.where('operator_id').equals(operatorId).toArray()) as unknown as OperatorProduct[];
+    return (await offlineDb.operatorProducts.where('operator_id').equals(operatorId).toArray()).filter(row => !row.sync_unavailable_at) as unknown as OperatorProduct[];
   }
 
   await cacheOperatorProducts((data ?? []) as Record<string, unknown>[]);
@@ -136,6 +190,7 @@ export async function getOperatorProducts(operatorId: string): Promise<OperatorP
 }
 
 export async function getOperatorInventoryStock(operatorId: string): Promise<OperatorInventoryStock[]> {
+  const readStartedAt = Date.now();
   const { data, error } = await supabase
     .from('operator_inventory_stock')
     .select('*, products(name, sku, sale_price), owner_operator:operators!operator_inventory_stock_owner_operator_id_fkey(name, code), custodian_operator:operators!operator_inventory_stock_custodian_operator_id_fkey(name, code)')
@@ -143,11 +198,25 @@ export async function getOperatorInventoryStock(operatorId: string): Promise<Ope
     .order('updated_at', { ascending: false });
 
   if (error) {
-    return (await offlineDb.operatorInventoryStock.where('custodian_operator_id').equals(operatorId).toArray()) as unknown as OperatorInventoryStock[];
+    return (await offlineDb.operatorInventoryStock.where('custodian_operator_id').equals(operatorId).toArray()).filter(row => !row.sync_unavailable_at) as unknown as OperatorInventoryStock[];
   }
 
-  await cacheOperatorInventoryStock((data ?? []) as Record<string, unknown>[]);
-  return (data ?? []) as OperatorInventoryStock[];
+  await cacheOperatorInventoryStock((data ?? []) as Record<string, unknown>[], readStartedAt);
+  return (await offlineDb.operatorInventoryStock.where('custodian_operator_id').equals(operatorId).toArray()).filter(row => !row.sync_unavailable_at) as unknown as OperatorInventoryStock[];
+}
+
+async function assertWarehouseActor(actorUserId:string,operatorId:string) {
+  const identity=getSyncIdentity();
+  if (!identity.userId || identity.userId!==actorUserId) throw new Error('El movimiento debe pertenecer a la cuenta actual.');
+  const profile=await offlineDb.authProfiles.get(actorUserId);
+  const admin=profile?.roles.includes('Administrador');
+  if (!admin && !profile?.roles.some(role=>['Supervisor','Produccion','Socio'].includes(role))) throw new Error('Este perfil no puede modificar inventario de almacen.');
+  if (!admin) {
+    const context=await getOperatorContext(actorUserId);
+    if (!context.memberships.some(row=>row.operator_id===operatorId && row.active && row.operators?.active!==false)) throw new Error('No tienes acceso al operador de este inventario.');
+  }
+  assertSyncIdentity(identity);
+  return identity;
 }
 
 export async function registerFinishedGoodsEntry(input: {
@@ -158,6 +227,11 @@ export async function registerFinishedGoodsEntry(input: {
   notes?: string | null;
 }) {
   assertPositiveQuantity(input.quantity);
+  const identity=await assertWarehouseActor(input.actorUserId,input.operatorId);
+  return offlineDb.transaction('rw', [offlineDb.products,offlineDb.warehouseMovements,offlineDb.operatorInventoryStock, offlineDb.syncQueue], async () => {
+  assertSyncIdentity(identity);
+  const product=await offlineDb.products.get(input.productId);
+  if (!product || Boolean(product.sync_unavailable_at) || product.owner_operator_id!==input.operatorId) throw new Error('El producto no pertenece a este operador.');
   const movementId = createLocalId('operator_movement');
   const now = nowIso();
   const movement = {
@@ -173,7 +247,10 @@ export async function registerFinishedGoodsEntry(input: {
     notes: input.notes ?? null,
   };
 
-  await offlineDb.operatorInventoryMovements.put({ ...movement, ...pendingMetadata(movementId) });
+  const warehouseMovement={id:movementId,batch_id:movementId,product_id:input.productId,operator_id:input.operatorId,
+    delta:input.quantity,actor_user_id:input.actorUserId,reason:'ENTRADA_PRODUCCION',notes:input.notes ?? null,created_at:now,...pendingMetadata(movementId)};
+  await offlineDb.warehouseMovements.put(warehouseMovement);
+  await offlineDb.products.update(input.productId,{current_stock:Number(product.current_stock ?? 0)+input.quantity,updated_offline_at:now});
   await applyLocalOperatorStockDelta({
     productId: input.productId,
     ownerOperatorId: input.operatorId,
@@ -182,13 +259,14 @@ export async function registerFinishedGoodsEntry(input: {
   });
   await enqueueOfflineOperation({
     localId: movementId,
-    entityName: 'operator_inventory_movement',
-    tableName: 'operator_inventory_movements',
+    entityName: 'warehouse_movement',
+    tableName: 'warehouse_movements',
     operation: 'insert',
-    payload: movement,
+    payload: warehouseMovement,
   });
 
   return movement;
+  });
 }
 
 export async function registerOperatorTransfer(input: {
@@ -200,9 +278,9 @@ export async function registerOperatorTransfer(input: {
   actorUserId: string;
   notes?: string | null;
 }) {
-  const sourceStock = await getStockFor(input.productId, input.ownerOperatorId, input.sourceOperatorId);
-  assertStockAvailable(sourceStock, input.quantity);
-
+  assertPositiveQuantity(input.quantity);
+  if (input.sourceOperatorId===input.targetOperatorId) throw new Error('El origen y el destino deben ser diferentes.');
+  const identity=await assertWarehouseActor(input.actorUserId,input.sourceOperatorId);
   const transferId = createLocalId('operator_transfer');
   const now = nowIso();
   const transfer: OperatorInventoryTransfer = {
@@ -250,6 +328,9 @@ export async function registerOperatorTransfer(input: {
     'rw',
     [offlineDb.operatorInventoryTransfers, offlineDb.operatorInventoryMovements, offlineDb.operatorInventoryStock, offlineDb.syncQueue],
     async () => {
+      assertSyncIdentity(identity);
+      const sourceStock = await getStockFor(input.productId, input.ownerOperatorId, input.sourceOperatorId);
+      assertStockAvailable(sourceStock, input.quantity);
       await offlineDb.operatorInventoryTransfers.put({ ...transfer, ...pendingMetadata(transferId) });
       await offlineDb.operatorInventoryMovements.bulkPut([
         { ...outMovement, ...pendingMetadata(outMovementId) },
@@ -267,8 +348,6 @@ export async function registerOperatorTransfer(input: {
         custodianOperatorId: input.targetOperatorId,
         delta: input.quantity,
       });
-    },
-  );
   await enqueueOfflineOperation({
     localId: transferId,
     entityName: 'operator_inventory_transfer',
@@ -290,6 +369,8 @@ export async function registerOperatorTransfer(input: {
     operation: 'insert',
     payload: inMovement,
   });
+    },
+  );
 
   return transfer;
 }
@@ -297,7 +378,7 @@ export async function registerOperatorTransfer(input: {
 export async function getCommercialAgreements(): Promise<CommercialAgreement[]> {
   const { data, error } = await supabase.from('commercial_agreements').select('*').eq('active', true);
   if (error) {
-    return (await offlineDb.commercialAgreements.where('active').equals(1).toArray()) as unknown as CommercialAgreement[];
+    return (await offlineDb.commercialAgreements.where('active').equals(1).toArray()).filter(row => !row.sync_unavailable_at) as unknown as CommercialAgreement[];
   }
   await cacheCommercialAgreements((data ?? []) as Record<string, unknown>[]);
   return (data ?? []) as CommercialAgreement[];
@@ -316,7 +397,7 @@ export async function getSettlementsForOperator(operatorId: string): Promise<Set
       .equals(operatorId)
       .or('seller_operator_id')
       .equals(operatorId)
-      .toArray()) as unknown as Settlement[];
+      .toArray()).filter(row => !row.sync_unavailable_at) as unknown as Settlement[];
   }
 
   await cacheSettlements((data ?? []) as Record<string, unknown>[]);
@@ -342,11 +423,12 @@ export async function previewSettlementItem(input: {
 }
 
 async function getStockFor(productId: string, ownerOperatorId: string, custodianOperatorId: string) {
-  return (await offlineDb.operatorInventoryStock
+  const rows = await offlineDb.operatorInventoryStock
     .where('[product_id+owner_operator_id+custodian_operator_id]')
     .equals([productId, ownerOperatorId, custodianOperatorId])
-    .first()
-    .catch(() => null)) as OperatorInventoryStock | null;
+    .toArray()
+    .catch(() => []);
+  return (rows.find(row => !row.sync_unavailable_at) ?? null) as unknown as OperatorInventoryStock | null;
 }
 
 async function applyLocalOperatorStockDelta(input: {
@@ -356,7 +438,7 @@ async function applyLocalOperatorStockDelta(input: {
   delta: number;
 }) {
   const id = `${input.productId}:${input.ownerOperatorId}:${input.custodianOperatorId}`;
-  const existing = (await offlineDb.operatorInventoryStock.get(id).catch(() => null)) as Record<string, unknown> | null;
+  const existing = await getStockFor(input.productId, input.ownerOperatorId, input.custodianOperatorId) as unknown as Record<string, unknown> | null;
   const quantity = Number(existing?.quantity ?? 0) + Number(input.delta);
 
   if (quantity < 0) {
@@ -365,8 +447,8 @@ async function applyLocalOperatorStockDelta(input: {
 
   await offlineDb.operatorInventoryStock.put({
     ...(existing ?? {}),
-    local_id: id,
-    id,
+    local_id: String(existing?.local_id ?? id),
+    id: existing?.id ?? id,
     product_id: input.productId,
     owner_operator_id: input.ownerOperatorId,
     custodian_operator_id: input.custodianOperatorId,

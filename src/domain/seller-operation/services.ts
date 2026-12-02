@@ -72,7 +72,7 @@ export function getNextSellerAction(snapshot: SellerOperationSnapshot): SellerNe
 
   if (snapshot.currentVisit?.state === 'FINALIZADA' && snapshot.pendingStores > 0) return 'IR_SIGUIENTE_TIENDA';
   if (snapshot.pendingStores === 0 && snapshot.journey?.state === 'EN_OPERACION') return 'FINALIZAR_JORNADA';
-  if (snapshot.journey?.state === 'PENDIENTE_LIQUIDACION') return 'IR_LIQUIDACION';
+  if (snapshot.journey?.state === 'PENDIENTE_LIQUIDACION' || snapshot.journey?.state === 'RUTA_FINALIZADA') return 'IR_LIQUIDACION';
 
   return 'INICIAR_VISITA';
 }

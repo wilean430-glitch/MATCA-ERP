@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { useAuth } from '@/app/providers/AuthProvider';
 import { useLocation, useNavigate } from 'react-router-dom';
 import {
   CalendarDays,
@@ -21,9 +22,17 @@ import {
   ReceptionPriority,
   ReceptionRouteListItem,
 } from '@/pages/routeReceptionData';
+import { getDailyClosureCandidatesForSupervisor, type DailyClosureCandidate } from '@/domain/routes/routeClosure';
 
 type ReceptionTab = 'pending' | 'today' | 'history';
 type SortOption = 'priority' | 'arrival' | 'route' | 'seller' | 'newest' | 'oldest';
+type LocalAuditResult = {
+  reviewed: number;
+  ready: number;
+  blocked: number;
+  warningOnly: number;
+  blockers: Array<{ routeLabel: string; message: string }>;
+};
 
 const priorityStyles: Record<ReceptionPriority, { color: string; text: string }> = {
   high: { color: '#ff3b38', text: '#e6332f' },
@@ -78,50 +87,44 @@ function ReceptionCard({ route }: { route: ReceptionRouteListItem }) {
   const isReceived = route.bucket !== 'pending';
   const operationalColor = isReceived ? '#16a34a' : priority.color;
   const isSynced = route.syncStatus === 'synced';
+  const syncTone = getSyncTone(route.syncStatus, isReceived);
+  const syncLabel = isReceived && route.syncStatus === 'error' ? 'Pendiente de sincronizar' : route.syncLabel;
+  const primaryDate = isReceived ? formatReceivedDateTime(route.receivedAt ?? route.finishedAt) : formatReceptionDate(route.finishedAt);
 
   return (
-    <button type="button" onClick={() => navigate(`/recepcion/${route.id}`)} className="route-reception-card" style={styles.card}>
+    <button type="button" onClick={() => navigate(`/liquidaciones/${route.id}`)} className="route-reception-card" style={{ ...styles.card, ...(isReceived ? styles.receivedCard : {}) }}>
       <span style={{ ...styles.priorityRail, background: operationalColor }} />
-      <span style={styles.priorityColumn}>
-        <span style={{ ...styles.priorityCircle, background: operationalColor }}>
-          {isReceived ? <CheckCircle2 size={26} strokeWidth={3} /> : '!'}
-        </span>
-        <span style={{ ...styles.priorityBadge, background: operationalColor }}>{isReceived ? 'RECIBIDA' : route.priorityLabel}</span>
-      </span>
       <span style={styles.cardMain}>
-        <strong className="route-reception-code" style={styles.routeCode}>{route.routeCode}</strong>
-        <span style={styles.routeName}>{route.routeName}</span>
-        <span style={styles.cardLine}>
-          <User size={22} />
-          {route.sellerName}
+        <span style={styles.routeTopline}>
+          <strong className="route-reception-code" style={styles.routeCode}>{route.routeCode}</strong>
+          <span style={{ ...styles.statusPill, color: operationalColor, background: isReceived ? '#f0fdf4' : '#fffbeb', borderColor: isReceived ? '#bbf7d0' : '#fde68a' }}>
+            {isReceived ? <CheckCircle2 size={16} /> : null}
+            {isReceived ? 'Cerrada' : route.priorityLabel}
+          </span>
         </span>
-        <span style={styles.cardLine}>
-          <Store size={22} />
-          {route.storeCount} tiendas
+        <span style={styles.routeName}>{route.routeName}</span>
+        <span style={styles.cardFacts}>
+          <span style={styles.cardLine}>
+            <User size={20} />
+            {route.sellerName}
+          </span>
+          <span style={styles.cardLine}>
+            <Store size={20} />
+            {route.storeCount} tiendas
+          </span>
         </span>
       </span>
       <span style={styles.cardMeta}>
-        {isReceived ? (
-          <span style={{ ...styles.cardLine, alignItems: 'flex-start', color: '#15803d' }}>
-            <span aria-hidden="true">📥</span>
-            <span style={styles.receivedTimeBlock}>
-              <strong style={styles.receivedLabel}>Recibida</strong>
-              <span style={styles.receivedTime}>{formatReceivedDateTime(route.receivedAt ?? route.finishedAt)}</span>
-            </span>
+        <span style={{ ...styles.metaBlock, color: isReceived ? '#15803d' : priority.text }}>
+          {isReceived ? <CheckCircle2 size={18} /> : <Clock3 size={18} />}
+          <span style={styles.receivedTimeBlock}>
+            <strong style={styles.receivedLabel}>{isReceived ? 'Cerrada' : formatElapsed(route.minutesSinceFinished)}</strong>
+            <span style={styles.receivedTime}>{primaryDate}</span>
           </span>
-        ) : (
-          <span style={{ ...styles.cardLine, color: priority.text }}>
-            <Clock3 size={22} />
-            {formatElapsed(route.minutesSinceFinished)}
-          </span>
-        )}
-        <span style={styles.cardLine}>
-          <CalendarDays size={22} />
-          {formatReceptionDate(route.finishedAt)}
         </span>
-        <span style={{ ...styles.cardLine, color: isSynced ? '#18a858' : route.syncStatus === 'error' ? '#b91c1c' : '#e38a00' }}>
-          {isSynced ? <Cloud size={22} /> : <CloudOff size={22} />}
-          {route.syncLabel}
+        <span style={{ ...styles.syncPill, color: syncTone.color, background: syncTone.background }}>
+          {isSynced ? <Cloud size={18} /> : <CloudOff size={18} />}
+          {syncLabel}
         </span>
       </span>
       <ChevronRight size={38} strokeWidth={3} style={styles.cardChevron} />
@@ -129,26 +132,63 @@ function ReceptionCard({ route }: { route: ReceptionRouteListItem }) {
   );
 }
 
+function getSyncTone(status: ReceptionRouteListItem['syncStatus'], isReceived = false) {
+  if (status === 'synced') return { color: '#15803d', background: '#dcfce7', border: '#bbf7d0' };
+  if (status === 'local') return { color: '#0f766e', background: '#ccfbf1', border: '#99f6e4' };
+  if (isReceived && status === 'error') return { color: '#64748b', background: '#f8fafc', border: '#e2e8f0' };
+  if (status === 'error') return { color: '#b45309', background: '#fffbeb', border: '#fde68a' };
+  return { color: '#1d4ed8', background: '#eff6ff', border: '#bfdbfe' };
+}
+
 export function RouteReceptionPage() {
+  const {user,currentOperator} = useAuth();
+  const loadGeneration = useRef(0);
+  const [loadError,setLoadError] = useState('');
   const location = useLocation();
   const [routes, setRoutes] = useState<ReceptionRouteListItem[]>([]);
   const [query, setQuery] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('priority');
   const [activeTab, setActiveTab] = useState<ReceptionTab>('pending');
   const [loading, setLoading] = useState(true);
+  const [auditResult, setAuditResult] = useState<LocalAuditResult | null>(null);
 
   async function loadRoutes() {
+    const generation = ++loadGeneration.current;
     setLoading(true);
+    setLoadError('');
     try {
-      setRoutes(await getRouteReceptionListItems());
+      const next = await getRouteReceptionListItems({operatorId:currentOperator?.id,onWarning:message=>{if(generation===loadGeneration.current)setLoadError(message);}});
+      if(generation===loadGeneration.current)setRoutes(next);
+    } catch(error) {
+      if(generation===loadGeneration.current)setLoadError(error instanceof Error?error.message:'No se pudo cargar la lista. Vuelve a intentar.');
     } finally {
-      setLoading(false);
+      if(generation===loadGeneration.current)setLoading(false);
     }
   }
 
+  async function runLocalAudit() {
+    const candidates = await getDailyClosureCandidatesForSupervisor();
+    const openCandidates = candidates.filter((candidate) => candidate.status !== 'closed');
+    const ready = openCandidates.filter((candidate) => candidate.status === 'ready_to_close');
+    const blocked = openCandidates.filter((candidate) => candidate.status === 'with_differences');
+    const warningOnly = openCandidates.filter((candidate) => candidate.status === 'ready_to_close' && candidate.investigations.length > 0);
+    setAuditResult({
+      reviewed: openCandidates.length,
+      ready: ready.length,
+      blocked: blocked.length,
+      warningOnly: warningOnly.length,
+      blockers: blocked.slice(0, 4).map((candidate) => ({
+        routeLabel: candidate.routeLabel,
+        message: summarizeBlockingDifferences(candidate),
+      })),
+    });
+  }
+
   useEffect(() => {
+    setRoutes([]);
     void loadRoutes();
-  }, []);
+    return()=>{loadGeneration.current++;};
+  }, [user?.id,currentOperator?.id]);
 
   useEffect(() => {
     const state = location.state as { receivedRouteClosureId?: string; receivedAt?: string } | null;
@@ -182,19 +222,60 @@ export function RouteReceptionPage() {
   }, [activeTab, query, routes, sortBy]);
 
   return (
-    <main className="route-reception-screen" style={styles.screen}>
+    <main className="route-reception-screen liquidations-screen" style={styles.screen}>
       <div className="route-reception-title-row" style={styles.titleRow}>
         <div>
-          <h2 style={styles.title}>Recepcion de Ruta</h2>
-          <p style={styles.subtitle}>Rutas pendientes de recepcion</p>
+          <p style={styles.kicker}>CIERRE OPERATIVO</p>
+          <h2 style={styles.title}>Liquidaciones</h2>
+          <p style={styles.subtitle}>Recibe al vendedor, valida efectivo e inventario, y deja la jornada cerrada.</p>
         </div>
-        <button type="button" onClick={loadRoutes} style={styles.refreshButton}>
-          <RefreshCw size={24} />
-          Actualizar
-        </button>
+        <div style={styles.titleActions}>
+          {import.meta.env.DEV ? (
+            <button type="button" onClick={() => void runLocalAudit()} style={styles.auditButton}>
+              Auditar local
+            </button>
+          ) : null}
+          <button type="button" onClick={loadRoutes} style={styles.refreshButton}>
+            <RefreshCw size={24} />
+            Actualizar
+          </button>
+        </div>
       </div>
 
       <div style={styles.divider} />
+      {loadError && <section role="alert" style={styles.auditPanel}><strong>No se pudo verificar la lista</strong><p>{loadError}</p><button type="button" disabled={loading} onClick={()=>void loadRoutes()}>Volver a intentar</button></section>}
+
+      {auditResult ? (
+        <section style={styles.auditPanel}>
+          <div style={styles.auditHeader}>
+            <div>
+              <p style={styles.auditKicker}>AUDITORIA LOCAL</p>
+              <h3 style={styles.auditTitle}>{auditResult.blocked > 0 ? 'Hay bloqueos por revisar' : 'Liquidaciones listas'}</h3>
+            </div>
+            <button type="button" onClick={() => setAuditResult(null)} style={styles.auditCloseButton}>
+              Cerrar
+            </button>
+          </div>
+          <div style={styles.auditGrid}>
+            <MetricMini label="Revisadas" value={auditResult.reviewed} />
+            <MetricMini label="Listas" value={auditResult.ready} tone="success" />
+            <MetricMini label="Bloqueos" value={auditResult.blocked} tone={auditResult.blocked > 0 ? 'danger' : 'neutral'} />
+            <MetricMini label="Solo avisos" value={auditResult.warningOnly} tone="warning" />
+          </div>
+          {auditResult.blockers.length > 0 ? (
+            <div style={styles.auditIssues}>
+              {auditResult.blockers.map((item) => (
+                <div key={`${item.routeLabel}-${item.message}`} style={styles.auditIssue}>
+                  <strong>{item.routeLabel}</strong>
+                  <span>{item.message}</span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <p style={styles.auditOkText}>No hay bloqueos reales. Si hay advertencias de sincronizacion, no deben impedir el cierre operativo.</p>
+          )}
+        </section>
+      ) : null}
 
       <section className="route-reception-controls" style={styles.controls} aria-label="Herramientas de busqueda">
         <label style={styles.searchBox}>
@@ -223,7 +304,7 @@ export function RouteReceptionPage() {
         </label>
       </section>
 
-      <div className="route-reception-tabs" style={styles.tabs} role="tablist" aria-label="Recepciones de ruta">
+      <div className="route-reception-tabs" style={styles.tabs} role="tablist" aria-label="Liquidaciones de ruta">
         <button
           type="button"
           role="tab"
@@ -231,7 +312,7 @@ export function RouteReceptionPage() {
           onClick={() => setActiveTab('pending')}
           style={{ ...styles.tab, ...(activeTab === 'pending' ? styles.activeTab : {}) }}
         >
-          Pendientes <span style={styles.tabBadge}>{counts.pending}</span>
+          Pendientes <span style={{ ...styles.tabBadge, ...(activeTab === 'pending' ? styles.tabBadgeActive : {}) }}>{counts.pending}</span>
         </button>
         <button
           type="button"
@@ -240,7 +321,7 @@ export function RouteReceptionPage() {
           onClick={() => setActiveTab('today')}
           style={{ ...styles.tab, ...(activeTab === 'today' ? styles.activeTab : {}) }}
         >
-          Recibidas hoy ({counts.today})
+          Cerradas hoy <span style={{ ...styles.tabBadge, ...(activeTab === 'today' ? styles.tabBadgeActive : {}) }}>{counts.today}</span>
         </button>
         <button
           type="button"
@@ -249,19 +330,47 @@ export function RouteReceptionPage() {
           onClick={() => setActiveTab('history')}
           style={{ ...styles.tab, ...(activeTab === 'history' ? styles.activeTab : {}) }}
         >
-          Historial
+          Historial <span style={{ ...styles.tabBadge, ...(activeTab === 'history' ? styles.tabBadgeActive : {}) }}>{counts.history}</span>
         </button>
       </div>
 
       <section style={styles.list} aria-live="polite">
         {loading ? <p style={styles.emptyState}>Cargando rutas...</p> : null}
-        {!loading && visibleRoutes.length === 0 ? <p style={styles.emptyState}>No hay rutas reales para mostrar.</p> : null}
+        {!loading && visibleRoutes.length === 0 ? <p style={styles.emptyState}>No hay liquidaciones para mostrar.</p> : null}
         {!loading && visibleRoutes.map((route) => <ReceptionCard key={route.id} route={route} />)}
       </section>
 
-      <footer style={styles.footerText}>{counts.pending} rutas pendientes de recepcion</footer>
+      <footer style={styles.footerText}>{counts.pending} liquidaciones pendientes</footer>
     </main>
   );
+}
+
+function MetricMini({ label, value, tone = 'neutral' }: { label: string; value: number; tone?: 'neutral' | 'success' | 'warning' | 'danger' }) {
+  const colors = {
+    neutral: { color: '#0f172a', background: '#f8fafc', border: '#e2e8f0' },
+    success: { color: '#15803d', background: '#f0fdf4', border: '#bbf7d0' },
+    warning: { color: '#b45309', background: '#fffbeb', border: '#fde68a' },
+    danger: { color: '#b91c1c', background: '#fef2f2', border: '#fecaca' },
+  }[tone];
+
+  return (
+    <span style={{ ...styles.auditMetric, color: colors.color, background: colors.background, borderColor: colors.border }}>
+      <span>{label}</span>
+      <strong>{value}</strong>
+    </span>
+  );
+}
+
+function summarizeBlockingDifferences(candidate: DailyClosureCandidate) {
+  const blockers = candidate.differences.filter((difference) =>
+    difference.type === 'cash' ||
+    difference.type === 'inventory' ||
+    difference.type === 'documents' ||
+    difference.code === 'PENDING_VISITS',
+  );
+
+  if (blockers.length === 0) return 'sin bloqueo operativo visible';
+  return blockers.map((difference) => difference.message).join(' ');
 }
 
 const styles: Record<string, React.CSSProperties> = {
@@ -275,53 +384,163 @@ const styles: Record<string, React.CSSProperties> = {
     justifyContent: 'space-between',
     gap: 18,
   },
+  titleActions: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    flexWrap: 'wrap',
+    justifyContent: 'flex-end',
+  },
+  auditButton: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 42,
+    marginTop: 14,
+    color: '#19304f',
+    background: '#f8fafc',
+    border: '1px solid #cbd5e1',
+    borderRadius: 8,
+    padding: '0 14px',
+    fontSize: 15,
+    fontWeight: 800,
+  },
+  kicker: {
+    margin: '0 0 6px',
+    color: '#5ee8a8',
+    fontSize: 13,
+    fontWeight: 900,
+    letterSpacing: 0,
+    textTransform: 'uppercase',
+  },
   title: {
     margin: 0,
     color: '#07111f',
-    fontSize: 34,
+    fontSize: 30,
     lineHeight: 1.12,
     fontWeight: 900,
     letterSpacing: 0,
   },
   subtitle: {
-    margin: '10px 0 0',
-    color: '#1f2937',
-    fontSize: 22,
-    lineHeight: 1.25,
+    maxWidth: 720,
+    margin: '14px 0 0',
+    color: '#52657f',
+    fontSize: 19,
+    lineHeight: 1.45,
   },
   refreshButton: {
     display: 'inline-flex',
     alignItems: 'center',
     gap: 10,
-    minHeight: 44,
-    marginTop: 9,
+    minHeight: 42,
+    marginTop: 14,
     color: '#14233b',
-    background: 'transparent',
-    border: 0,
-    fontSize: 18,
-    fontWeight: 500,
+    background: '#ffffff',
+    border: '1px solid #cbd5e1',
+    borderRadius: 8,
+    padding: '0 14px',
+    fontSize: 16,
+    fontWeight: 800,
+  },
+  auditPanel: {
+    margin: '0 0 18px',
+    padding: 18,
+    background: '#ffffff',
+    border: '1px solid #dbe3ee',
+    borderRadius: 8,
+    boxShadow: '0 4px 14px rgb(15 23 42 / 3%)',
+  },
+  auditHeader: {
+    display: 'flex',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: 14,
+    marginBottom: 14,
+  },
+  auditKicker: {
+    margin: '0 0 5px',
+    color: '#5ee8a8',
+    fontSize: 12,
+    fontWeight: 900,
+    letterSpacing: 0,
+  },
+  auditTitle: {
+    margin: 0,
+    color: '#07111f',
+    fontSize: 21,
+    lineHeight: 1.15,
+    fontWeight: 900,
+  },
+  auditCloseButton: {
+    minHeight: 34,
+    padding: '0 12px',
+    color: '#334155',
+    background: '#f8fafc',
+    border: '1px solid #cbd5e1',
+    borderRadius: 8,
+    fontSize: 14,
+    fontWeight: 800,
+  },
+  auditGrid: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
+    gap: 10,
+  },
+  auditMetric: {
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 12,
+    minHeight: 48,
+    padding: '0 13px',
+    border: '1px solid',
+    borderRadius: 8,
+    fontSize: 13,
+    fontWeight: 800,
+  },
+  auditIssues: {
+    display: 'grid',
+    gap: 8,
+    marginTop: 14,
+  },
+  auditIssue: {
+    display: 'grid',
+    gap: 4,
+    padding: '11px 13px',
+    color: '#7f1d1d',
+    background: '#fef2f2',
+    border: '1px solid #fecaca',
+    borderRadius: 8,
+    fontSize: 14,
+    lineHeight: 1.35,
+  },
+  auditOkText: {
+    margin: '12px 0 0',
+    color: '#166534',
+    fontSize: 15,
+    fontWeight: 700,
   },
   divider: {
     height: 1,
-    margin: '18px 0 17px',
+    margin: '22px 0 20px',
     background: '#d9dde5',
   },
   controls: {
     display: 'grid',
-    gridTemplateColumns: 'minmax(260px, 1fr) 150px 260px',
-    gap: 16,
+    gridTemplateColumns: 'minmax(260px, 1fr) 138px 248px',
+    gap: 14,
   },
   searchBox: {
     display: 'flex',
     alignItems: 'center',
     gap: 14,
-    minHeight: 60,
-    padding: '0 20px',
+    minHeight: 54,
+    padding: '0 18px',
     color: '#082040',
     background: '#ffffff',
     border: '1px solid #d3d8e1',
     borderRadius: 8,
-    boxShadow: '0 1px 2px rgb(15 23 42 / 3%)',
+    boxShadow: '0 1px 2px rgb(15 23 42 / 2%)',
   },
   searchInput: {
     width: '100%',
@@ -330,26 +549,26 @@ const styles: Record<string, React.CSSProperties> = {
     background: 'transparent',
     border: 0,
     outline: 0,
-    fontSize: 21,
+    fontSize: 18,
   },
   filterButton: {
     display: 'inline-flex',
     alignItems: 'center',
     justifyContent: 'center',
     gap: 12,
-    minHeight: 60,
+    minHeight: 54,
     color: '#07111f',
     background: '#ffffff',
     border: '1px solid #d3d8e1',
     borderRadius: 8,
-    fontSize: 20,
-    fontWeight: 600,
+    fontSize: 18,
+    fontWeight: 800,
   },
   sortBox: {
     position: 'relative',
     display: 'flex',
     alignItems: 'center',
-    minHeight: 60,
+    minHeight: 54,
     color: '#07111f',
     background: '#ffffff',
     border: '1px solid #d3d8e1',
@@ -358,15 +577,15 @@ const styles: Record<string, React.CSSProperties> = {
   sortSelect: {
     width: '100%',
     height: '100%',
-    minHeight: 58,
+    minHeight: 52,
     padding: '0 46px 0 18px',
     color: '#07111f',
     appearance: 'none',
     background: 'transparent',
     border: 0,
     outline: 0,
-    fontSize: 18,
-    fontWeight: 600,
+    fontSize: 16,
+    fontWeight: 800,
   },
   selectChevron: {
     position: 'absolute',
@@ -377,7 +596,7 @@ const styles: Record<string, React.CSSProperties> = {
     display: 'grid',
     gridTemplateColumns: '1fr 1fr 1fr',
     gap: 0,
-    marginTop: 22,
+    marginTop: 18,
     padding: 5,
     background: '#ffffff',
     border: '1px solid #cfd6df',
@@ -388,12 +607,12 @@ const styles: Record<string, React.CSSProperties> = {
     alignItems: 'center',
     justifyContent: 'center',
     gap: 10,
-    minHeight: 54,
+    minHeight: 48,
     color: '#07111f',
     background: 'transparent',
     border: 0,
     borderRadius: 7,
-    fontSize: 20,
+    fontSize: 18,
     fontWeight: 700,
   },
   activeTab: {
@@ -403,114 +622,142 @@ const styles: Record<string, React.CSSProperties> = {
   },
   tabBadge: {
     display: 'inline-grid',
-    minWidth: 36,
-    height: 36,
+    minWidth: 30,
+    height: 30,
     placeItems: 'center',
     color: '#07111f',
     background: '#ffc400',
     borderRadius: 999,
-    fontSize: 19,
+    fontSize: 16,
     fontWeight: 900,
+  },
+  tabBadgeActive: {
+    color: '#19304f',
+    background: '#ffffff',
   },
   list: {
     display: 'grid',
-    gap: 12,
-    marginTop: 20,
+    gap: 10,
+    marginTop: 18,
   },
   card: {
     position: 'relative',
     display: 'grid',
-    gridTemplateColumns: '130px minmax(220px, 1fr) minmax(260px, 0.85fr) 48px',
+    gridTemplateColumns: 'minmax(260px, 1fr) minmax(180px, 0.42fr) 24px',
     alignItems: 'center',
-    minHeight: 166,
+    minHeight: 106,
     overflow: 'hidden',
     width: '100%',
-    padding: '24px 22px 24px 0',
+    padding: '18px 18px 18px 24px',
     textAlign: 'left',
     color: '#07111f',
     background: '#ffffff',
     border: '1px solid #e0e5ec',
     borderRadius: 8,
-    boxShadow: '0 2px 6px rgb(15 23 42 / 6%)',
+    boxShadow: '0 4px 14px rgb(15 23 42 / 4%)',
+  },
+  receivedCard: {
+    borderColor: '#cfe9db',
+    background: 'linear-gradient(180deg, #ffffff 0%, #fbfefc 100%)',
   },
   priorityRail: {
     position: 'absolute',
     top: 0,
     bottom: 0,
     left: 0,
-    width: 7,
-  },
-  priorityColumn: {
-    display: 'grid',
-    justifyItems: 'center',
-    alignContent: 'center',
-    gap: 11,
-    paddingLeft: 18,
-  },
-  priorityCircle: {
-    display: 'grid',
-    width: 50,
-    height: 50,
-    placeItems: 'center',
-    color: '#ffffff',
-    borderRadius: 999,
-    fontSize: 28,
-    fontWeight: 900,
-    lineHeight: 1,
-  },
-  priorityBadge: {
-    display: 'inline-grid',
-    minWidth: 70,
-    minHeight: 30,
-    placeItems: 'center',
-    color: '#ffffff',
-    borderRadius: 999,
-    fontSize: 17,
-    fontWeight: 900,
+    width: 5,
   },
   cardMain: {
     display: 'grid',
-    gap: 10,
+    gap: 8,
+    minWidth: 0,
+  },
+  routeTopline: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 8,
+    minWidth: 0,
+    flexWrap: 'wrap',
   },
   routeCode: {
-    fontSize: 28,
-    lineHeight: 1,
+    fontSize: 22,
+    lineHeight: 1.08,
     fontWeight: 900,
+  },
+  statusPill: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+    minHeight: 28,
+    padding: '0 11px',
+    border: '1px solid',
+    borderRadius: 999,
+    fontSize: 13,
+    fontWeight: 900,
+    textTransform: 'uppercase',
   },
   routeName: {
     color: '#475569',
-    fontSize: 16,
+    fontSize: 15,
+    lineHeight: 1.35,
+  },
+  cardFacts: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 16,
+    flexWrap: 'wrap',
   },
   cardLine: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: 12,
+    gap: 8,
+    color: '#334155',
+    fontSize: 15,
+    fontWeight: 600,
+  },
+  metaBlock: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 10,
     color: '#111827',
-    fontSize: 19,
-    fontWeight: 500,
+    fontSize: 14,
+    fontWeight: 700,
   },
   receivedTimeBlock: {
     display: 'grid',
     gap: 2,
   },
   receivedLabel: {
-    color: '#15803d',
-    fontSize: 19,
+    color: 'inherit',
+    fontSize: 14,
     lineHeight: 1.1,
   },
   receivedTime: {
-    color: '#334155',
-    fontSize: 16,
+    color: '#52657f',
+    fontSize: 13,
     lineHeight: 1.2,
   },
   cardMeta: {
     display: 'grid',
-    gap: 18,
+    gap: 6,
     justifyItems: 'start',
+    paddingLeft: 16,
+    borderLeft: '1px solid #e5eaf0',
+  },
+  syncPill: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 8,
+    border: 0,
+    borderRadius: 999,
+    padding: '4px 9px',
+    fontSize: 12,
+    fontWeight: 700,
   },
   cardChevron: {
     justifySelf: 'center',
-    color: '#000000',
+    color: '#64748b',
+    width: 24,
   },
   footerText: {
     margin: '25px 0 0',

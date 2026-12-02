@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "checks": [
+    "Changing dates cancels abandoned query; old response cannot replace newer results",
+    "390: initial sharing, independent dates, full history, exact totals/detail, paging/search, invalid dates, failed refresh retention and account isolation",
+    "320: initial sharing, independent dates, full history, exact totals/detail, paging/search, invalid dates, failed refresh retention and account isolation",
+    "1440: initial sharing, independent dates, full history, exact totals/detail, paging/search, invalid dates, failed refresh retention and account isolation",
+    "Production and field roles make no financial reads"
+  ],
+  "realOperations": 0
+}

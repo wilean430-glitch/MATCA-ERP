@@ -10,7 +10,7 @@ type Props = {
 export default function PurchasesTable({ orders, onView }: Props) {
   return (
     <div className="product-table-wrapper">
-      <table className="product-table purchases-table">
+      <table className="product-table mobile-records-table purchases-table">
         <thead>
           <tr>
             <th>Número</th>
@@ -29,19 +29,19 @@ export default function PurchasesTable({ orders, onView }: Props) {
 
             return (
               <tr key={order.id} className="product-table-row">
-                <td>
+                <td className="record-main" data-label="Compra">
                   <strong>{order.purchaseNumber}</strong>
                   <div className="table-secondary-text">{order.invoice ? `Factura ${order.invoice}` : 'Sin factura'}</div>
                 </td>
-                <td>{formatDate(order.date)}</td>
-                <td>{order.supplier}</td>
-                <td>{order.productCount}</td>
-                <td>{formatMoney(order.total)}</td>
-                <td>
+                <td data-label="Fecha">{formatDate(order.date)}</td>
+                <td data-label="Proveedor">{order.supplier}</td>
+                <td data-label="Productos">{order.productCount}</td>
+                <td data-label="Total">{formatMoney(order.total)}</td>
+                <td data-label="Estado">
                   <span className={`badge ${status.badgeClassName}`}>{status.label}</span>
                 </td>
-                <td>{order.responsible}</td>
-                <td className="product-actions">
+                <td data-label="Responsable">{order.responsible}</td>
+                <td className="record-actions product-actions" data-label="Acciones">
                   <button type="button" className="icon-button" title="Ver" onClick={() => onView(order)}>
                     <Eye size={16} />
                   </button>

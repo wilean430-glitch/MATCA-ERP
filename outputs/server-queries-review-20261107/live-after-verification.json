@@ -1,0 +1,81 @@
+{
+  "completeFinancialPacketsIdentical": true,
+  "afterFinancialFingerprints": [
+    {
+      "fingerprints": [
+        {
+          "asOf": "2026-10-22T04:00:00+00:00",
+          "digest": "2169f5aef0991d0019c74ed46d073d58"
+        },
+        {
+          "asOf": "2026-10-26T06:00:00+00:00",
+          "digest": "2dbf9dba31a28d66ce5dbba95c7bad65"
+        },
+        {
+          "asOf": "2026-11-07T20:00:00+00:00",
+          "digest": "153e45ce0d6b4e635fafe8b2b170192d"
+        }
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "proname": "prospectist_compensation_snapshot",
+      "arguments": "p_user_id uuid",
+      "prosecdef": false,
+      "provolatile": "s",
+      "proconfig": [
+        "search_path=\"\"",
+        "row_security=on",
+        "statement_timeout=10s"
+      ],
+      "anon_execute": false,
+      "authenticated_execute": true,
+      "source_digest": "8c92fa7ba84eb2673eec5b1e09f69e68"
+    },
+    {
+      "proname": "compensation_sales",
+      "arguments": "person uuid, as_of timestamp with time zone",
+      "prosecdef": false,
+      "provolatile": "s",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "anon_execute": false,
+      "authenticated_execute": true,
+      "source_digest": "5c18d8ee6a7076c9461a51699e132931"
+    },
+    {
+      "proname": "compensation_person",
+      "arguments": "person uuid, as_of timestamp with time zone",
+      "prosecdef": false,
+      "provolatile": "s",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "anon_execute": false,
+      "authenticated_execute": true,
+      "source_digest": "831966b4180539f024b54abe1315db77"
+    },
+    {
+      "proname": "compensation_sales",
+      "arguments": "person uuid, as_of timestamp with time zone, p_start_date date",
+      "prosecdef": false,
+      "provolatile": "s",
+      "proconfig": [
+        "search_path=\"\""
+      ],
+      "anon_execute": false,
+      "authenticated_execute": true,
+      "source_digest": "177ced6263e066b7897f7ee883b3365d"
+    }
+  ],
+  "endpoint": [
+    {
+      "protocol": "1",
+      "complete": "true",
+      "people": 1
+    }
+  ],
+  "relatedSecurityAdvisories": []
+}

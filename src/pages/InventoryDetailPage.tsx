@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ArrowLeft, Box, Eye, LoaderCircle, Tag } from 'lucide-react';
+import { ArrowLeft, Box, Eye, LoaderCircle, MinusCircle, PlusCircle, Tag } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthProvider';
 import { getProductById } from '@/domain/products/productsApi';
@@ -69,21 +69,11 @@ export function InventoryDetailPage() {
             id: entry.id,
             date: date.toLocaleDateString('es-AR'),
             time: date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' }),
-            type: reason.includes('PRODUCCION')
-              ? 'Producción'
-              : reason.includes('COMPRA')
-                ? 'Compra'
-                : reason.includes('VENTA')
-                  ? 'Venta'
-                  : reason.includes('CARGA')
-                    ? 'Carga'
-                  : reason.includes('CAMBIO')
-                    ? 'ENTRADA_CAMBIO'
-                  : 'Ajuste',
-            quantity: entry.quantity,
-            origin: entry.origin,
-            user: entry.user,
-            notes: entry.notes,
+              type: getMovementLabel(reason),
+              quantity: entry.quantity,
+              origin: entry.origin,
+              user: entry.user,
+              notes: simplifyMovementNotes(entry.notes),
           };
         }),
       );
@@ -98,6 +88,19 @@ export function InventoryDetailPage() {
 
   const metrics = useMemo(() => (product ? getInventoryNumbers(product) : null), [product]);
   const status = useMemo(() => (product ? getInventoryStatus(product) : null), [product]);
+  const movementSummary = useMemo(
+    () =>
+      movementRows.reduce(
+        (summary, row) => {
+          const quantity = Number(row.quantity ?? 0);
+          if (quantity > 0) summary.inputs += quantity;
+          if (quantity < 0) summary.outputs += Math.abs(quantity);
+          return summary;
+        },
+        { inputs: 0, outputs: 0 },
+      ),
+    [movementRows],
+  );
 
   return (
     <div className="page products-page product-workspace">
@@ -142,6 +145,24 @@ export function InventoryDetailPage() {
                 </div>
               </div>
               <p className="page-description product-inline-description">Vista operativa centrada en stock actual, umbral mínimo y valorización del inventario.</p>
+            </div>
+
+            <div className="inventory-detail-summary">
+              <div className="inventory-summary-tile">
+                <PlusCircle size={18} />
+                <span>Entradas</span>
+                <strong>{movementSummary.inputs}</strong>
+              </div>
+              <div className="inventory-summary-tile">
+                <MinusCircle size={18} />
+                <span>Salidas</span>
+                <strong>{movementSummary.outputs}</strong>
+              </div>
+              <div className="inventory-summary-tile">
+                <Box size={18} />
+                <span>Stock actual</span>
+                <strong>{metrics.stock}</strong>
+              </div>
             </div>
 
             <div className="product-detail-card product-detail-page-card">
@@ -207,4 +228,46 @@ export function InventoryDetailPage() {
       ) : null}
     </div>
   );
+}
+
+function getMovementLabel(reason: string) {
+  if (reason.includes('PRODUCCION')) return 'Producción';
+  if (reason.includes('COMPRA')) return 'Compra';
+  if (reason.includes('VENTA')) return 'Venta';
+  if (reason.includes('CARGA')) return 'Carga';
+  if (reason.includes('CAMBIO')) return 'Cambio';
+  if (reason.includes('AJUSTE')) return 'Ajuste';
+  return 'Movimiento';
+}
+
+function simplifyMovementNotes(notes: string) {
+  if (!notes) return '-';
+
+  const parts = notes
+    .split('|')
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .filter((part) => !part.startsWith('usuario='))
+    .filter((part) => !part.endsWith('_id=-'))
+    .filter((part) => !part.includes('_id='))
+    .map((part) => {
+      const [key, value] = part.split('=');
+      if (!key || value === undefined) return part;
+      const label = {
+        tienda: 'Tienda',
+        articulo: 'Producto',
+        sku: 'SKU',
+        unidad: 'Unidad',
+        stock_anterior: 'Antes',
+        stock_nuevo: 'Despues',
+        compra: 'Compra',
+        produccion: 'Produccion',
+        venta: 'Venta',
+        cambio: 'Cambio',
+        carga: 'Carga',
+      }[key.trim()] ?? key.trim();
+      return `${label}: ${value.trim()}`;
+    });
+
+  return parts.slice(0, 5).join(' · ') || '-';
 }

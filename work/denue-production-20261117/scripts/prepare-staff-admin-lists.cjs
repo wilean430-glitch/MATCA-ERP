@@ -1,0 +1,34 @@
+const fs=require('node:fs'),base='work/team-production-block-review-20261107/';
+function admin(file){let s=fs.readFileSync(file,'utf8').replaceAll('\r','');const replace=(from,to)=>{if(!s.includes(from))throw Error('Admin list anchor missing '+from.slice(0,80));s=s.replace(from,to);};
+replace("import { FormEvent, useEffect, useState } from 'react';","import { FormEvent, useEffect, useMemo, useState } from 'react';\nimport { ListPagination, useListPage } from '@/components/navigation/ListPagination';");
+if(s.includes('  const { data, busy, run } = workspace;'))replace('  const { data, busy, run } = workspace;','  const { data: snapshot, busy, run } = workspace;\n  const data = snapshot;');
+else replace('  const data = snapshot && worker ? { ...snapshot, staff: snapshot.staff.filter(s=>s.user_id===worker), weeks:snapshot.weeks.filter(w=>w.worker_id===worker), requests:snapshot.requests.filter(r=>r.worker_id===worker), payments:snapshot.payments.filter(p=>p.worker_id===worker) } : snapshot;', '  const data = useMemo(() => snapshot && worker ? { ...snapshot, staff: snapshot.staff.filter(s=>s.user_id===worker), weeks:snapshot.weeks.filter(w=>w.worker_id===worker), requests:snapshot.requests.filter(r=>r.worker_id===worker), payments:snapshot.payments.filter(p=>p.worker_id===worker) } : snapshot, [snapshot,worker]);');
+replace('  const selected = data?.staff.find(s => s.user_id === workerId);',`  const peopleById=useMemo(()=>new Map(data?.staff.map(s=>[s.user_id,s])??[]),[data?.staff]);
+  const balanceByWorker=useMemo(()=>{const totals=new Map<string,number>();for(const week of data?.weeks??[])totals.set(week.worker_id,(totals.get(week.worker_id)??0)+Number(week.pending));return totals;},[data?.weeks]);
+  const pageScope=JSON.stringify([data?.actor_id,tab,workerId]);
+  const paymentPage=useListPage(data?.payments??[],pageScope);
+  const taskPage=useListPage(data?.tasks??[],pageScope);
+  const balancePage=useListPage(data?.staff??[],pageScope);
+  const [requestStatus,setRequestStatus]=useState('all');
+  const requests=useMemo(()=>data?.requests.filter(r=>requestStatus==='all'||r.status===requestStatus)??[],[data?.requests,requestStatus]);
+  const requestPage=useListPage(requests,pageScope+requestStatus);
+  const selected = peopleById.get(workerId);`);
+s=s.replaceAll('data.staff.find(s => s.user_id === r.worker_id)?.name','peopleById.get(r.worker_id)?.name').replaceAll('data.staff.find(s => s.user_id === p.worker_id)?.name','peopleById.get(p.worker_id)?.name').replaceAll('data.staff.find(s => s.user_id === t.worker_id)?.name','peopleById.get(t.worker_id)?.name');
+replace('data.tasks.slice().reverse().map(t =>','taskPage.visible.slice().reverse().map(t =>');
+// Retain the original newest-first order across pages, not just within a slice.
+replace('const taskPage=useListPage(data?.tasks??[],pageScope);','const reversedTasks=useMemo(()=>data?.tasks.slice().reverse()??[],[data?.tasks]);\n  const taskPage=useListPage(reversedTasks,pageScope);');
+replace('taskPage.visible.slice().reverse().map(t =>','taskPage.visible.map(t =>');
+replace('      <Link to="/produccion/anteriores"','      <ListPagination pagination={taskPage} label="Paginación de órdenes"/>\n      <Link to="/produccion/anteriores"');
+replace('<h2>Saldo pendiente por persona</h2>{data.staff.map','<h2>Saldo pendiente por persona</h2>{balancePage.visible.map');
+s=s.replaceAll('data.weeks.some(w => w.worker_id === s.user_id)','balanceByWorker.has(s.user_id)');
+replace('data.weeks.filter(w => w.worker_id === s.user_id).reduce((n,w) => n + Number(w.pending),0)','balanceByWorker.get(s.user_id)??0');
+replace('<form className="staff-form staff-admin-form" onSubmit={e => { e.preventDefault(); void run({ action: \'rate\'', '<ListPagination pagination={balancePage} label="Paginación de saldos"/>\n      <form className="staff-form staff-admin-form" onSubmit={e => { e.preventDefault(); void run({ action: \'rate\'');
+replace('<h2>Solicitudes de adelanto</h2>','<h2>Solicitudes de adelanto</h2><label>Mostrar solicitudes<select aria-label="Filtrar solicitudes" value={requestStatus} onChange={e=>setRequestStatus(e.target.value)}><option value="all">Todas</option><option value="pending">Pendientes</option><option value="paid">Entregadas</option><option value="rejected">Rechazadas</option></select></label>');
+replace('{!data.requests.length &&','{!requests.length &&');replace('{data.requests.map(r =>','{requestPage.visible.map(r =>');
+replace('Registrar entrega</button></div>}</div>)}</section>','Registrar entrega</button></div>}</div>)}<ListPagination pagination={requestPage} label="Paginación de solicitudes"/></section>');
+replace('{data.payments.map(p =>','{paymentPage.visible.map(p =>');
+replace('<strong>{staffMoney(Number(p.amount))}</strong></div>)}</section>','<strong>{staffMoney(Number(p.amount))}</strong></div>)}<ListPagination pagination={paymentPage} label="Paginación de pagos"/></section>');
+fs.writeFileSync(file,s);}
+admin(base+'src/features/production/StaffAdmin.tsx');
+fs.writeFileSync('outputs/team-production-block-review-20261107/admin-transform.cjs',"const fs=require('node:fs');module.exports="+admin.toString()+';');
+console.log('Prepared paged orders, balances, requests and payments; totals still use all weeks.');

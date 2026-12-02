@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "widths": [
+    320,
+    390,
+    1280
+  ],
+  "editableRealDenue": true,
+  "interestNoTrial": true,
+  "actualVisitPage": true,
+  "cancelAndRetrySameStore": true,
+  "paidButUnclosedNoTrial": true,
+  "closedPaidSaleStartsTrial": true,
+  "onePaymentOneProspect": true,
+  "isolatedInventory": true,
+  "noSupabaseRequests": true,
+  "noPageErrors": true
+}

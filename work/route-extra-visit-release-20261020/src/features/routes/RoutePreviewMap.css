@@ -1,0 +1,22 @@
+.route-map-frame { position: relative; min-width: 0; }
+.route-preview-map { height: 300px; width: 100%; border-radius: 6px; z-index: 0; background: #eef2f1; }
+.route-map-empty { display: flex; flex-direction: column; gap: 10px; align-items: center; justify-content: center; height: 250px; border: 1px dashed #dce4e1; border-radius: 6px; color: #84958e; background: #f6f9f7; font-size: 13px; text-align: center; padding: 20px; }
+.route-stop-number.leaflet-tooltip { background: transparent; border: 0; color: #fff; box-shadow: none; font: 700 11px system-ui, sans-serif; padding: 0; }
+.route-stop-number.leaflet-tooltip::before { display: none; }
+.route-map-center { position: absolute; right: 10px; top: 10px; z-index: 800; box-shadow: 0 1px 5px #20322a18; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid #d4dce1; border-radius: 6px; background: #fff; color: #33444d; cursor: pointer; }
+.route-map-caption { display: flex; align-items: center; gap: 10px 16px; padding-top: 10px; color: #788790; font-size: 11px; flex-wrap: wrap; }
+.route-map-caption > span { display: inline-flex; align-items: center; gap: 6px; }
+.route-map-caption i { display: inline-block; width: 18px; border-top: 2px dashed #087f70; }
+.route-map-caption .route-map-prospect-key i { border-color: #b36b14; }
+.route-map-notice { position: absolute; bottom: 40px; left: 8px; right: 8px; z-index: 800; display: flex; gap: 6px; align-items: center; padding: 7px 9px; color: #805a29; background: #fff9ec; border-radius: 4px; font-size: 11px; }
+.prospector-day-plan { margin: 18px 0; padding: 18px 0; border-top: 1px solid #dde6e1; border-bottom: 1px solid #dde6e1; min-width: 0; }
+.prospector-day-plan h3 { margin: 0 0 7px; font-size: 18px; }
+.prospector-day-plan > p { margin: 0 0 14px; color: #677a70; font-size: 13px; }
+.prospector-day-plan ol { margin: 16px 0 0; padding: 0; list-style: none; }
+.prospector-day-plan li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 10px 0; border-bottom: 1px solid #e7ece9; font-size: 13px; }
+.prospector-day-plan li > strong { flex: 1; min-width: 100px; overflow-wrap: anywhere; }
+.prospector-day-plan li > span:first-child { display: grid; place-items: center; width: 25px; height: 25px; flex: 0 0 25px; border-radius: 50%; background: #087f70; color: white; font-size: 11px; }
+.prospector-day-plan li[data-kind=prospect] > span:first-child { background: #b36b14; }
+.prospector-day-plan small { color: #78877e; }
+.prospector-day-plan .prospect-decision-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+@media(max-width:540px) { .route-preview-map { height: 300px; }.prospector-day-plan { padding: 15px 0; } }

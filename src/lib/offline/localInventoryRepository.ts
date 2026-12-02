@@ -2,6 +2,8 @@ import { offlineDb } from '@/lib/offline/db';
 import { createLocalId, nowIso } from '@/lib/offline/offlineTypes';
 import { enqueueOfflineOperation } from '@/lib/offline/sync-engine';
 import { supabase } from '@/lib/supabase/client';
+import { cacheRemoteRows } from '@/lib/offline/remoteCache';
+import { getSyncIdentity } from '@/lib/offline/syncIdentity';
 
 function toRemotePayload(payload: Record<string, unknown>) {
   const {
@@ -66,6 +68,25 @@ export type InventoryMovementEntry = {
   notes: string;
 };
 
+function inventorySignature(sellerId: string | null | undefined, quantities: Array<[string, number]>) {
+  const totals = new Map<string, number>();
+  for (const [id, quantity] of quantities) totals.set(id, (totals.get(id) ?? 0) + quantity);
+  return JSON.stringify([sellerId ?? null, [...totals].sort(([left], [right]) => left.localeCompare(right))]);
+}
+
+async function applyInventoryOnce(key: string, signature: string, apply: () => Promise<{ movementIds: string[]; appliedAt: string }>) {
+  return offlineDb.transaction('rw', [offlineDb.products, offlineDb.inventory, offlineDb.syncQueue, offlineDb.inventoryApplications, offlineDb.warehouseMovements], async () => {
+    const existing = await offlineDb.inventoryApplications.get(key);
+    if (existing) {
+      if (existing.signature !== signature) throw new Error('Esta operacion ya afecto inventario con otras cantidades. Requiere conciliacion antes de aplicarla de nuevo.');
+      return { movementIds: existing.movementIds, appliedAt: existing.appliedAt };
+    }
+    const result = await apply();
+    await offlineDb.inventoryApplications.put({ key, signature, ...result });
+    return result;
+  });
+}
+
 function getProductIdentity(product: Record<string, unknown>) {
   return String(product.id ?? product.local_id ?? product.remote_id ?? '');
 }
@@ -106,17 +127,7 @@ async function validateSellerStock(
     const quantity = Number(item.quantity);
     if (quantity <= 0) continue;
 
-    const existing =
-      (await offlineDb.inventory
-        .where('[product_id+seller_id]')
-        .equals([item.productId, sellerId])
-        .first()
-        .catch(() => null)) ??
-      (await offlineDb.inventory
-        .where('product_id')
-        .equals(item.productId)
-        .toArray()
-        .then((rows) => rows.find((row) => row.seller_id === sellerId) ?? null));
+    const existing = await findSellerInventoryRecord(item.productId, sellerId);
 
     const currentStock = Number(existing?.quantity ?? 0);
     if (currentStock - quantity < 0) {
@@ -131,6 +142,7 @@ export async function applyPurchaseReceptionToInventory(input: {
   actor: string;
   items: PurchaseInventoryItem[];
 }) {
+  return applyInventoryOnce(`purchase:${input.purchaseId}`, inventorySignature(null, input.items.map(item => [item.productId, Number(item.quantity)])), async () => {
   const now = nowIso();
   const movementIds: string[] = [];
   const allCachedProducts = await getCachedProducts();
@@ -174,6 +186,7 @@ export async function applyPurchaseReceptionToInventory(input: {
     movementIds,
     appliedAt: now,
   };
+  });
 }
 
 export async function applySaleConfirmationToInventory(input: {
@@ -183,8 +196,12 @@ export async function applySaleConfirmationToInventory(input: {
   sellerId?: string | null;
   storeId?: string | null;
   visitId?: string | null;
+  inventorySource?: 'seller' | 'warehouse';
+  operatorId?: string;
   items: SaleInventoryItem[];
 }) {
+  const warehouse = input.inventorySource === 'warehouse';
+  return applyInventoryOnce(`sale:${input.saleId}`, inventorySignature(warehouse ? `warehouse:${input.operatorId}` : input.sellerId, input.items.map(item => [item.productId, Number(item.quantity)])), async () => {
   if (!input.sellerId) {
     throw new Error('No se puede aplicar la venta: falta el vendedor asociado.');
   }
@@ -220,7 +237,15 @@ export async function applySaleConfirmationToInventory(input: {
       saleStockItems.push({ productId: item.productId, quantity: Number(item.quantity), productName: item.productName });
     }
   }
-  await validateSellerStock(String(input.sellerId), saleStockItems);
+  if (warehouse) {
+    if (!input.operatorId || saleStockItems.some(item => findCachedProduct(allCachedProducts, item.productId)?.owner_operator_id !== input.operatorId)) {
+      throw new Error('La venta no pertenece al almacen del operador actual.');
+    }
+    validateWarehouseStock(allCachedProducts, saleStockItems);
+  } else {
+    await validateSellerStock(String(input.sellerId), saleStockItems);
+  }
+  const warehouseBatchId = warehouse ? createLocalId('sale-stock') : '';
 
   for (const item of consolidated.values()) {
     const cachedProduct = allCachedProducts.find(
@@ -236,7 +261,23 @@ export async function applySaleConfirmationToInventory(input: {
       continue;
     }
 
-    const stockResult = await applySellerStockDeltaAndRegisterMovement({
+    const stockResult = warehouse ? await applyStockDeltaAndRegisterMovement({
+      allCachedProducts,
+      now,
+      productId: item.productId,
+      delta: -Number(item.quantity),
+      reason: 'SALIDA_VENTA_DIRECTA',
+      actor: input.actor,
+      referenceNumber: input.saleNumber,
+      referenceId: input.saleId,
+      batchId: warehouseBatchId,
+      referenceLabel: 'venta',
+      productName: item.productName,
+      productSku: item.productSku,
+      unit: item.unit,
+      storeId: input.storeId ?? null,
+      visitId: input.visitId ?? null,
+    }) : await applySellerStockDeltaAndRegisterMovement({
       now,
       productId: item.productId,
       sellerId: String(input.sellerId),
@@ -264,6 +305,37 @@ export async function applySaleConfirmationToInventory(input: {
     movementIds,
     appliedAt: now,
   };
+  });
+}
+
+export async function applyConfirmedSellerChange(input: {
+  changeId: string; actor: string; operatorId: string; sellerId: string; storeId: string; visitId: string;
+  reason: string; received: ChangeInventoryItem[]; delivered: ChangeInventoryItem[];
+}) {
+  const signature = JSON.stringify([input.reason, input.storeId, input.visitId,
+    inventorySignature(input.sellerId, input.received.map(item => [item.productId, item.quantity])),
+    inventorySignature(input.sellerId, input.delivered.map(item => [item.productId, item.quantity]))]);
+  return applyInventoryOnce(`confirmed-change:${input.changeId}`, signature, async () => {
+    const now = nowIso(), movementIds: string[] = [];
+    const products = await getCachedProducts();
+    for (const [direction, items] of [['delivered', input.delivered], ['received', input.reason === 'CAMBIO_SABOR' ? input.received : []]] as const) {
+      for (const item of items) {
+        const product = findCachedProduct(products, item.productId);
+        if (!product || product.deleted_at || product.is_active === false || isRawMaterial(product)
+          || product.owner_operator_id !== input.operatorId || !Number.isSafeInteger(item.quantity) || item.quantity <= 0) {
+          throw new Error('El cambio contiene productos o cantidades fuera del inventario autorizado.');
+        }
+        const result = await applySellerStockDeltaAndRegisterMovement({
+          ...item, now, sellerId: input.sellerId, actor: input.actor, storeId: input.storeId, visitId: input.visitId,
+          delta: direction === 'delivered' ? -item.quantity : item.quantity,
+          reason: direction === 'delivered' ? 'SALIDA_CAMBIO_VENDEDOR' : 'ENTRADA_CAMBIO_VENDEDOR',
+          referenceNumber: input.changeId, referenceId: input.changeId, referenceLabel: 'cambio',
+        });
+        movementIds.push(result.movementId);
+      }
+    }
+    return {movementIds, appliedAt: now};
+  });
 }
 
 export async function applyChangeReceptionToInventory(input: {
@@ -274,6 +346,7 @@ export async function applyChangeReceptionToInventory(input: {
   visitId?: string | null;
   items: ChangeInventoryItem[];
 }) {
+  return applyInventoryOnce(`change:${input.changeId}`, inventorySignature(input.sellerId, input.items.map(item => [item.productId, Number(item.quantity)])), async () => {
   if (!input.sellerId) {
     throw new Error('No se puede aplicar el cambio: falta el vendedor asociado.');
   }
@@ -341,6 +414,7 @@ export async function applyChangeReceptionToInventory(input: {
     movementIds,
     appliedAt: now,
   };
+  });
 }
 
 export async function applyRouteLoadToSellerInventory(input: {
@@ -350,6 +424,7 @@ export async function applyRouteLoadToSellerInventory(input: {
   sellerId: string;
   items: RouteLoadInventoryItem[];
 }) {
+  return applyInventoryOnce(`route-load:${input.routeLoadId}`, inventorySignature(input.sellerId, input.items.map(item => [item.productId, Number(item.quantity)])), async () => {
   const now = nowIso();
   const movementIds: string[] = [];
   const allCachedProducts = await getCachedProducts();
@@ -430,6 +505,7 @@ export async function applyRouteLoadToSellerInventory(input: {
     movementIds,
     appliedAt: now,
   };
+  });
 }
 
 export async function applyProductionCompletionToInventory(input: {
@@ -444,6 +520,10 @@ export async function applyProductionCompletionToInventory(input: {
   };
   ingredients: ProductionInventoryIngredient[];
 }) {
+  if (!Number.isFinite(input.producedQuantity) || input.producedQuantity <= 0) throw new Error('La cantidad producida debe ser mayor a cero.');
+  const quantities: Array<[string, number]> = input.ingredients.map(item => [item.productId, -Number(item.quantityPerUnit) * Number(input.producedQuantity)]);
+  quantities.push([input.finishedProduct.productId, Number(input.producedQuantity)]);
+  return applyInventoryOnce(`production:${input.productionId}:${input.finishedProduct.productId}`, inventorySignature(null, quantities), async () => {
   const now = nowIso();
   const movementIds: string[] = [];
   const allCachedProducts = await getCachedProducts();
@@ -513,6 +593,7 @@ export async function applyProductionCompletionToInventory(input: {
     movementIds,
     appliedAt: now,
   };
+  });
 }
 
 export async function getInventoryMovementsByProduct(productId: string, sellerId?: string | null): Promise<InventoryMovementEntry[]> {
@@ -598,6 +679,7 @@ async function applyStockDeltaAndRegisterMovement(input: {
   actor: string;
   referenceNumber: string;
   referenceId: string;
+  batchId?: string;
   referenceLabel: 'compra' | 'produccion' | 'venta' | 'cambio' | 'carga';
   productName: string;
   productSku: string;
@@ -606,6 +688,7 @@ async function applyStockDeltaAndRegisterMovement(input: {
   visitId?: string | null;
   sellerId?: string | null;
 }) {
+  if (!Number.isFinite(input.delta)) throw new Error('El movimiento de inventario no tiene una cantidad valida.');
   const cachedProduct = input.allCachedProducts.find(
     (product) => String(product.id ?? product.local_id ?? product.remote_id) === input.productId,
   );
@@ -639,15 +722,18 @@ async function applyStockDeltaAndRegisterMovement(input: {
     input.allCachedProducts[index] = mergedProduct;
   }
 
-  await enqueueOfflineOperation({
-    localId: String(mergedProduct.local_id ?? productId),
-    entityName: 'product',
-    tableName: 'products',
-    operation: 'upsert',
-    payload: toRemotePayload(mergedProduct),
-  });
-
   const movementId = createLocalId('movement');
+  const identity = getSyncIdentity();
+  if (!identity.userId || !cachedProduct.owner_operator_id) {
+    throw new Error('Falta confirmar el usuario o el operador del inventario. No se aplico el movimiento.');
+  }
+  const movement = { id: movementId, local_id: movementId, remote_id: null,
+    batch_id: input.batchId ?? input.referenceId, product_id: productId, operator_id: cachedProduct.owner_operator_id,
+    delta: input.delta, actor_user_id: identity.userId, reason: input.reason,
+    created_at: input.now, created_offline_at: input.now, updated_offline_at: input.now, sync_status: 'pending' as const };
+  await offlineDb.warehouseMovements.put(movement);
+  await enqueueOfflineOperation({ localId: movementId, entityName: 'warehouse_movement', tableName: 'warehouse_movements',
+    operation: 'insert', payload: movement });
   const resolvedUnit = String(input.unit ?? cachedProduct.unit ?? '-');
   const movementNotes = [
     `usuario=${input.actor}`,
@@ -661,23 +747,25 @@ async function applyStockDeltaAndRegisterMovement(input: {
     `stock_nuevo=${nextStock}`,
   ].join(' | ');
 
-  await enqueueOfflineOperation({
-    localId: movementId,
-    entityName: 'inventory',
-    tableName: 'movements',
-    operation: 'upsert',
-    payload: {
-      id: movementId,
-      store_id: input.storeId ?? null,
-      visit_id: input.visitId ?? null,
-      seller_id: input.sellerId ?? null,
-      product_id: productId,
-      quantity: input.delta,
-      reason: input.reason,
-      notes: movementNotes,
-      created_at: input.now,
-    },
-  });
+  if (input.storeId) {
+    await enqueueOfflineOperation({
+      localId: movementId,
+      entityName: 'inventory',
+      tableName: 'movements',
+      operation: 'upsert',
+      payload: {
+        id: movementId,
+        store_id: input.storeId,
+        visit_id: input.visitId ?? null,
+        seller_id: input.sellerId ?? null,
+        product_id: productId,
+        quantity: input.delta,
+        reason: input.reason,
+        notes: movementNotes,
+        created_at: input.now,
+      },
+    });
+  }
 
   return {
     movementId,
@@ -700,17 +788,8 @@ async function applySellerStockDeltaAndRegisterMovement(input: {
   storeId?: string | null;
   visitId?: string | null;
 }) {
-  const existing =
-    (await offlineDb.inventory
-      .where('[product_id+seller_id]')
-      .equals([input.productId, input.sellerId])
-      .first()
-      .catch(() => null)) ??
-    (await offlineDb.inventory
-      .where('product_id')
-      .equals(input.productId)
-      .toArray()
-      .then((rows) => rows.find((row) => row.seller_id === input.sellerId) ?? null));
+  if (!Number.isFinite(input.delta)) throw new Error('El movimiento de inventario no tiene una cantidad valida.');
+  const existing = await findSellerInventoryRecord(input.productId, input.sellerId);
 
   const previousStock = Number(existing?.quantity ?? 0);
   const nextStock = previousStock + input.delta;
@@ -744,23 +823,25 @@ async function applySellerStockDeltaAndRegisterMovement(input: {
     `stock_nuevo=${nextStock}`,
   ].join(' | ');
 
-  await enqueueOfflineOperation({
-    localId: movementId,
-    entityName: 'inventory',
-    tableName: 'movements',
-    operation: 'upsert',
-    payload: {
-      id: movementId,
-      store_id: input.storeId ?? null,
-      visit_id: input.visitId ?? null,
-      seller_id: input.sellerId,
-      product_id: input.productId,
-      quantity: input.delta,
-      reason: input.reason,
-      notes: movementNotes,
-      created_at: input.now,
-    },
-  });
+  if (input.storeId) {
+    await enqueueOfflineOperation({
+      localId: movementId,
+      entityName: 'inventory',
+      tableName: 'movements',
+      operation: 'upsert',
+      payload: {
+        id: movementId,
+        store_id: input.storeId,
+        visit_id: input.visitId ?? null,
+        seller_id: input.sellerId,
+        product_id: input.productId,
+        quantity: input.delta,
+        reason: input.reason,
+        notes: movementNotes,
+        created_at: input.now,
+      },
+    });
+  }
 
   return {
     movementId,
@@ -773,17 +854,9 @@ export async function adjustLocalInventory(
   delta: number,
   context: { storeId?: string | null; visitId?: string | null; reason?: string | null; notes?: string | null } = {},
 ) {
-  const existing =
-    (await offlineDb.inventory
-      .where('[product_id+seller_id]')
-      .equals([productId, sellerId])
-      .first()
-      .catch(() => null)) ??
-    (await offlineDb.inventory
-      .where('product_id')
-      .equals(productId)
-      .toArray()
-      .then((rows) => rows.find((row) => row.seller_id === sellerId) ?? null));
+  return offlineDb.transaction('rw', offlineDb.inventory, offlineDb.syncQueue, async () => {
+  if (!Number.isFinite(delta)) throw new Error('El ajuste de inventario no tiene una cantidad valida.');
+  const existing = await findSellerInventoryRecord(productId, sellerId);
 
   const now = nowIso();
   const quantity = Number(existing?.quantity ?? 0) + delta;
@@ -803,45 +876,124 @@ export async function adjustLocalInventory(
 
   await offlineDb.inventory.put(record);
   const movementId = createLocalId('movement');
-  await enqueueOfflineOperation({
-    localId: movementId,
-    entityName: 'inventory',
-    tableName: 'movements',
-    operation: 'upsert',
-    payload: toRemotePayload({
-      id: movementId,
-      store_id: context.storeId ?? null,
-      visit_id: context.visitId ?? null,
-      seller_id: sellerId,
-      product_id: productId,
-      quantity: delta,
-      reason: context.reason ?? null,
-      notes: context.notes ?? null,
-      created_at: now,
-    }),
-  });
+  if (context.storeId) {
+    await enqueueOfflineOperation({
+      localId: movementId,
+      entityName: 'inventory',
+      tableName: 'movements',
+      operation: 'upsert',
+      payload: toRemotePayload({
+        id: movementId,
+        store_id: context.storeId,
+        visit_id: context.visitId ?? null,
+        seller_id: sellerId,
+        product_id: productId,
+        quantity: delta,
+        reason: context.reason ?? null,
+        notes: context.notes ?? null,
+        created_at: now,
+      }),
+    });
+  }
 
   return record;
+  });
 }
 
-export async function getLocalInventoryForSeller(sellerId: string) {
-  return offlineDb.inventory.where('seller_id').equals(sellerId).toArray();
+export async function getLocalInventoryForSeller(sellerId: string, operatorId?: string | null, reconcile = true) {
+  let rawRows = await getSellerInventoryRows(sellerId);
+  if (reconcile && navigator.onLine && rawRows.some(row => Number(row.quantity) < 0)) {
+    try {
+      const { rebuildSellerInventoryFromMovements } = await import('@/lib/offline/initialDataSync');
+      await rebuildSellerInventoryFromMovements();
+      rawRows = await getSellerInventoryRows(sellerId);
+    } catch (error) {
+      console.warn('[sellerInventory] could not reconcile negative balance', error);
+    }
+  }
+  const rows = [...rawRows.reduce((byProduct, row) => {
+    const productId = String(row.product_id ?? '');
+    const current = byProduct.get(productId);
+    if (!current || compareInventoryPriority(row, current) > 0) byProduct.set(productId, row);
+    return byProduct;
+  }, new Map<string, (typeof rawRows)[number]>()).values()];
+  if (!operatorId) return rows;
+
+  const [products, operatorProducts] = await Promise.all([
+    offlineDb.products.toArray().catch(() => []),
+    offlineDb.operatorProducts.where('operator_id').equals(operatorId).toArray().catch(() => []),
+  ]);
+  const productById = new Map<string, Record<string, unknown>>();
+  for (const product of products.filter(row => !row.sync_unavailable_at)) {
+    for (const value of [product.id, product.local_id, product.remote_id]) {
+      if (value) productById.set(String(value), product as Record<string, unknown>);
+    }
+  }
+  const allowedProductIds = new Set(
+    operatorProducts
+      .filter(row => !row.sync_unavailable_at)
+      .filter((item) => item.active !== false)
+      .map((item) => String(item.product_id ?? ''))
+      .filter(Boolean),
+  );
+
+  return rows.filter((row) => {
+    const productId = String(row.product_id ?? '');
+    if (!productId) return false;
+
+    const product = productById.get(productId);
+    const ownerOperatorId = String(product?.owner_operator_id ?? '');
+    if (ownerOperatorId) return ownerOperatorId === operatorId || allowedProductIds.has(productId);
+
+    return allowedProductIds.size > 0 ? allowedProductIds.has(productId) : true;
+  });
+}
+
+export async function getSellerInventoryRows(sellerId: string) {
+  return (await offlineDb.inventory.where('seller_id').equals(sellerId).toArray()).filter(row => !row.sync_unavailable_at);
+}
+
+async function findSellerInventoryRecord(productId: string, sellerId: string) {
+  const rows = await offlineDb.inventory
+    .where('product_id')
+    .equals(productId)
+    .toArray()
+    .catch(() => []);
+  return rows
+    .filter(row => !row.sync_unavailable_at)
+    .filter((row) => String(row.seller_id ?? '') === sellerId)
+    .sort((left, right) => compareInventoryPriority(right, left))[0] ?? null;
+}
+
+function compareInventoryPriority(left: Record<string, unknown>, right: Record<string, unknown>) {
+  const leftReceived = left.received_load_inventory === true ? 1 : 0;
+  const rightReceived = right.received_load_inventory === true ? 1 : 0;
+  if (leftReceived !== rightReceived) return leftReceived - rightReceived;
+  const leftTest = left.is_test_inventory === true || left.test_mode === true ? 1 : 0;
+  const rightTest = right.is_test_inventory === true || right.test_mode === true ? 1 : 0;
+  if (leftTest !== rightTest) return leftTest - rightTest;
+
+  const leftTime = Date.parse(String(left.updated_offline_at ?? left.updated_at ?? left.created_offline_at ?? '')) || 0;
+  const rightTime = Date.parse(String(right.updated_offline_at ?? right.updated_at ?? right.created_offline_at ?? '')) || 0;
+  return leftTime - rightTime;
 }
 
 export async function cacheProducts(products: Record<string, unknown>[]) {
+  await cacheRemoteRows('products', products);
+}
+
+export async function savePendingProduct(product: Record<string, unknown>, operation: 'update' | 'upsert', payload: Record<string, unknown>) {
+  const id = String(product.id);
   const now = nowIso();
-  await offlineDb.products.bulkPut(
-    products.map((product) => ({
-      ...product,
-      local_id: String(product.id),
-      remote_id: String(product.id),
-      sync_status: 'synced' as const,
-      created_offline_at: now,
-      updated_offline_at: now,
-    })),
-  );
+  await offlineDb.transaction('rw', offlineDb.products, offlineDb.syncQueue, async () => {
+    const existing = await offlineDb.products.get(id);
+    await offlineDb.products.put({ ...existing, ...product, local_id: id,
+      remote_id: existing ? existing.remote_id ?? null : operation === 'update' ? id : null, sync_status: 'pending',
+      created_offline_at: existing?.created_offline_at ?? now, updated_offline_at: now });
+    await enqueueOfflineOperation({ localId: id, entityName: 'product', tableName: 'products', operation, payload });
+  });
 }
 
 export async function getCachedProducts() {
-  return offlineDb.products.orderBy('name').toArray();
+  return (await offlineDb.products.orderBy('name').toArray()).filter(row => !row.sync_unavailable_at);
 }

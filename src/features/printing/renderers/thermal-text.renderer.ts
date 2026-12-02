@@ -40,8 +40,6 @@ export function renderThermal58mmText(data: PrintableDocumentData): ThermalTextO
   pushInfo(lines, 'Cliente', data.customer.name, width);
   pushInfo(lines, 'Encargado', data.customer.managerName, width);
   if (defaultPrintConfig.showSeller) pushInfo(lines, 'Vendedor', data.seller.name, width);
-  pushInfo(lines, 'Venta', data.saleId, width);
-  pushInfo(lines, 'Visita', data.visitId, width);
   lines.push(createSeparator(width, defaultPrintConfig.thermal.separatorCharacter));
 
   if (data.products.length > 0) {

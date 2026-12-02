@@ -1,5 +1,7 @@
 import { getTodayDateKey, normalizeRouteStop } from '@/domain/routes/routeExecution';
+import { ROUTE_VISIT_DAYS } from '@/domain/routes/fixedRoutePlanning';
 import { RouteAssignment, RouteExecution, RouteStoreStop } from '@/domain/routes/types';
+import { applyStoreOwnerScope } from '@/domain/stores/storeOwnership';
 import { cacheProducts } from '@/lib/offline/localInventoryRepository';
 import { createRouteLoad } from '@/lib/offline/localRouteLoadRepository';
 import { cacheRouteAssignment, cacheRouteStops } from '@/lib/offline/localRouteRepository';
@@ -11,6 +13,7 @@ type StoreRow = {
   id: string;
   code: string | null;
   name: string;
+  owner_operator_id?: string | null;
 };
 
 type ProductRow = {
@@ -25,6 +28,10 @@ type RouteRow = {
   id: string;
   code: string;
   name: string;
+  visit_day?: string | null;
+  max_stores?: number | null;
+  default_seller_id?: string | null;
+  owner_operator_id?: string | null;
 };
 
 type SellerLoadRow = {
@@ -71,13 +78,19 @@ export async function createDevTestRouteForSeller(sellerId: string): Promise<Dev
 
   await deactivateExistingDevAssignments(sellerId);
 
-  const stores = await getThreeAvailableStores();
-  const route = await createRoute(sellerId);
+  const operatorIds = await getOperatorIdsForUser(sellerId);
+  const ownerOperatorId = operatorIds[0] ?? null;
+  if (!ownerOperatorId) {
+    throw new Error('El vendedor no tiene un operador activo para crear la ruta de prueba.');
+  }
+
+  const stores = await getThreeAvailableStores(operatorIds);
+  const route = await createRoute(sellerId, ownerOperatorId);
   const routeStops = await createRouteStores(route.id, stores);
   const assignment = await createRouteAssignment(route, sellerId);
   const routePlanId = await createRoutePlan(route.id, sellerId);
   const loadPlanId = await createLoadPlan(routePlanId, route.id, sellerId);
-  const sellerLoad = await createLocalSellerLoad(routePlanId, loadPlanId, sellerId);
+  const sellerLoad = await createLocalSellerLoad(routePlanId, loadPlanId, sellerId, ownerOperatorId);
   const sellerLoadId = String(sellerLoad.routeLoad.id);
 
   await cacheRouteAssignment({ ...assignment, seller_load_id: sellerLoadId });
@@ -156,8 +169,8 @@ async function archiveLocalDevRouteState(sellerId: string, routeIds: string[]) {
   });
 }
 
-async function getThreeAvailableStores() {
-  const { data, error } = await supabase.from('stores').select('id, code, name').order('name').limit(3);
+async function getThreeAvailableStores(operatorIds: string[]) {
+  const { data, error } = await applyStoreOwnerScope(supabase.from('stores').select('id, code, name, owner_operator_id'), operatorIds).order('name').limit(3);
   if (error) throw error;
 
   const stores = (data ?? []) as StoreRow[];
@@ -168,7 +181,7 @@ async function getThreeAvailableStores() {
   return stores;
 }
 
-async function createRoute(sellerId: string) {
+async function createRoute(sellerId: string, ownerOperatorId: string) {
   const timestamp = Date.now().toString().slice(-8);
   const code = `${getDevRouteCodePrefix(sellerId)}-${timestamp}`;
   const data = await getRequiredData(
@@ -177,8 +190,12 @@ async function createRoute(sellerId: string) {
       .insert({
         code,
         name: `Ruta de prueba ${timestamp}`,
+        visit_day: getTodayVisitDay(),
+        max_stores: 20,
+        default_seller_id: sellerId,
+        owner_operator_id: ownerOperatorId,
       })
-      .select('id, code, name')
+      .select('id, code, name, visit_day, max_stores, default_seller_id, owner_operator_id')
       .single(),
     'No fue posible crear la ruta de prueba.',
   );
@@ -208,6 +225,7 @@ async function createRouteStores(routeId: string, stores: StoreRow[]) {
           id,
           code,
           name,
+          owner_operator_id,
           store_locations (
             id,
             address,
@@ -227,15 +245,19 @@ async function createRouteStores(routeId: string, stores: StoreRow[]) {
 
 async function createRouteAssignment(route: RouteRow, sellerId: string) {
   const assignedDate = getTodayDateKey();
+  const ownerRouteIds = await getRouteIdsForOwner(route.owner_operator_id ?? null);
 
-  const { error: deactivateSellerError } = await supabase
-    .from('route_assignments')
-    .update({ is_active: false })
-    .eq('user_id', sellerId)
-    .eq('assigned_date', assignedDate)
-    .eq('is_active', true);
+  if (ownerRouteIds.length > 0) {
+    const { error: deactivateSellerError } = await supabase
+      .from('route_assignments')
+      .update({ is_active: false })
+      .eq('user_id', sellerId)
+      .eq('assigned_date', assignedDate)
+      .eq('is_active', true)
+      .in('route_id', ownerRouteIds);
 
-  if (deactivateSellerError) throw deactivateSellerError;
+    if (deactivateSellerError) throw deactivateSellerError;
+  }
 
   const data = await getRequiredData(
     await supabase
@@ -257,8 +279,27 @@ async function createRouteAssignment(route: RouteRow, sellerId: string) {
       id: route.id,
       code: route.code,
       name: route.name,
+      owner_operator_id: route.owner_operator_id ?? null,
     },
   } satisfies RouteAssignment;
+}
+
+async function getRouteIdsForOwner(ownerOperatorId: string | null) {
+  if (!ownerOperatorId) return [];
+
+  const { data, error } = await supabase
+    .from('routes')
+    .select('id')
+    .eq('owner_operator_id', ownerOperatorId);
+
+  if (error) throw error;
+  return (data ?? []).map((route) => String(route.id));
+}
+
+function getTodayVisitDay() {
+  const dayIndex = new Date().getDay();
+  const mondayFirstIndex = dayIndex === 0 ? 6 : dayIndex - 1;
+  return ROUTE_VISIT_DAYS[mondayFirstIndex];
 }
 
 async function createRoutePlan(routeId: string, sellerId: string) {
@@ -325,7 +366,7 @@ async function createLoadPlan(routePlanId: string, routeId: string, sellerId: st
   return String((data as LoadPlanRow).id);
 }
 
-async function createSellerLoad(routePlanId: string, routeId: string, sellerId: string) {
+async function createSellerLoad(routePlanId: string, routeId: string, sellerId: string, ownerOperatorId: string) {
   const existing = await getSellerLoadId(routePlanId, sellerId);
   if (existing) return existing;
 
@@ -337,6 +378,7 @@ async function createSellerLoad(routePlanId: string, routeId: string, sellerId: 
         load_plan_id: loadPlanId,
         route_plan_id: routePlanId,
         seller_id: sellerId,
+        operator_id: ownerOperatorId,
       })
       .select('id')
       .single(),
@@ -346,11 +388,12 @@ async function createSellerLoad(routePlanId: string, routeId: string, sellerId: 
   return String((data as SellerLoadRow).id);
 }
 
-async function createLocalSellerLoad(routePlanId: string, loadPlanId: string, sellerId: string) {
+async function createLocalSellerLoad(routePlanId: string, loadPlanId: string, sellerId: string, ownerOperatorId: string) {
   const items = await getDevLoadItems();
   return createRouteLoad({
     sellerId,
     actor: 'Modo de pruebas',
+    operatorId: ownerOperatorId,
     routePlanId,
     loadPlanId,
     items,
@@ -419,6 +462,7 @@ async function getAssignmentForRoute(route: RouteRow, sellerId: string) {
       id: route.id,
       code: route.code,
       name: route.name,
+      owner_operator_id: route.owner_operator_id ?? null,
     },
   } satisfies RouteAssignment;
 }
@@ -437,6 +481,7 @@ async function getRouteStops(routeId: string) {
         id,
         code,
         name,
+        owner_operator_id,
         store_locations (
           id,
           address,
@@ -454,6 +499,17 @@ async function getRouteStops(routeId: string) {
 
   if (error) throw error;
   return (data ?? []).map(normalizeRouteStop);
+}
+
+async function getOperatorIdsForUser(userId: string) {
+  const { data, error } = await supabase
+    .from('user_operator_memberships')
+    .select('operator_id')
+    .eq('user_id', userId)
+    .eq('active', true);
+
+  if (error) throw error;
+  return (data ?? []).map((membership) => String(membership.operator_id)).filter(Boolean);
 }
 
 async function getSellerLoadId(routePlanId: string, sellerId: string) {

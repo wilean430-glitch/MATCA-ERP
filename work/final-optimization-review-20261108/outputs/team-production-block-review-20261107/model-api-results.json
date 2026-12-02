@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "fixturePeople": 2000,
+  "allGroupsAndFiltersEquivalent": true,
+  "multipleRolesPreserved": true,
+  "unknownAndZeroSalaryDistinct": true,
+  "sourceUnchanged": true,
+  "permissionErrorCodesPreserved": true,
+  "duplicateAndMalformedSnapshotsRejected": true,
+  "lateIdentityRejected": true,
+  "realOperations": 0
+}

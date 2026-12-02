@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "durableContact": true,
+  "reloadWithoutDuplicates": true,
+  "ackDeletesOnlySentEvent": true,
+  "accountAndOperatorIsolation": true,
+  "permissionFailureDoesNotUseCache": true,
+  "financialWrites": false
+}

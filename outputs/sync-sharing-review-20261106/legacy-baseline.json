@@ -1,0 +1,6 @@
+{
+  "baselineSource": "work/lazy-startup-review-20261106",
+  "baselineQueriesPerFullRefresh": 13,
+  "baselineTwoSequentialRefreshes": 26,
+  "scenario": "Fake server: one sale, one closure and reception, one load. Count actual readRemotePages calls; no real server or business writes."
+}

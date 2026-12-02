@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "scenario": "15 consecutive data-refreshed events; actual route effect with controlled event loop",
+  "before": 15,
+  "after": 1,
+  "guards": [
+    "local-first priority",
+    "online and visible remote refresh",
+    "unmount cleanup"
+  ],
+  "businessWrites": 0
+}

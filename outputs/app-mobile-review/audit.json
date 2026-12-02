@@ -1,0 +1,2360 @@
+[
+  {
+    "role": "Produccion",
+    "route": "/produccion",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nProducción\n\nÓrdenes, cantidades y avance de producción.\n\nNueva producción\n\n",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/produccion",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nProducción\n\nÓrdenes, cantidades y avance de producción.\n\nNueva producción\n\n",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/produccion",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nProducción\n\nÓrdenes, cantidades y avance de producción.\n\nNueva producción\n\n",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/produccion",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nProducción\n\nÓrdenes, cantidades y avance de producción.\n",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/produccion/nueva",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nNueva producción\n\nRegistra órdenes de producción sin afectar todavía el inv",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/produccion/nueva",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nNueva producción\n\nRegistra órdenes de producción sin afectar todavía el inv",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/produccion/nueva",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nNueva producción\n\nRegistra órdenes de producción sin afectar todavía el inv",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/produccion/nueva",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nNueva producción\n\nRegistra órdenes de producción sin afe",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/produccion/qa-order",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nPROD-20261023-001\n\nFicha de consulta de la orden de producción, preparada p",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/produccion/qa-order",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nPROD-20261023-001\n\nFicha de consulta de la orden de producción, preparada p",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/produccion/qa-order",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nPROD-20261023-001\n\nFicha de consulta de la orden de producción, preparada p",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/produccion/qa-order",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nPROD-20261023-001\n\nFicha de consulta de la orden de prod",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nRecetas de Producción\n\nDefine la lista de materias primas necesarias para cada producto",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nRecetas de Producción\n\nDefine la lista de materias primas necesarias para cada producto",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nRecetas de Producción\n\nDefine la lista de materias primas necesarias para cada producto",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nRecetas de Producción\n\nDefine la lista de materias primas necesarias",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/nueva",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nNueva Receta\n\nRelaciona un producto terminado con sus materias primas base.\n\nReceta pri",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/nueva",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nNueva Receta\n\nRelaciona un producto terminado con sus materias primas base.\n\nReceta pri",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/nueva",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nNueva Receta\n\nRelaciona un producto terminado con sus materias primas base.\n\nReceta pri",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/nueva",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nNueva Receta\n\nRelaciona un producto terminado con sus materias prima",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/qa-recipe",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nPapa Natural de prueba 50 gramos\n\nSKU QA-PAP-NAT-50 · 1 ingrediente(s)\n\nVolverEditarIna",
+    "offenders": [
+      {
+        "tag": "TABLE",
+        "class": "product-table"
+      },
+      {
+        "tag": "THEAD",
+        "class": ""
+      },
+      {
+        "tag": "TR",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TBODY",
+        "class": ""
+      },
+      {
+        "tag": "TR",
+        "class": ""
+      },
+      {
+        "tag": "TD",
+        "class": ""
+      },
+      {
+        "tag": "TD",
+        "class": ""
+      }
+    ]
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/qa-recipe",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nPapa Natural de prueba 50 gramos\n\nSKU QA-PAP-NAT-50 · 1 ingrediente(s)\n\nVolverEditarIna",
+    "offenders": [
+      {
+        "tag": "TABLE",
+        "class": "product-table"
+      },
+      {
+        "tag": "THEAD",
+        "class": ""
+      },
+      {
+        "tag": "TR",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TBODY",
+        "class": ""
+      },
+      {
+        "tag": "TR",
+        "class": ""
+      },
+      {
+        "tag": "TD",
+        "class": ""
+      },
+      {
+        "tag": "TD",
+        "class": ""
+      },
+      {
+        "tag": "TD",
+        "class": ""
+      }
+    ]
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/qa-recipe",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nPapa Natural de prueba 50 gramos\n\nSKU QA-PAP-NAT-50 · 1 ingrediente(s)\n\nVolverEditarIna",
+    "offenders": [
+      {
+        "tag": "TABLE",
+        "class": "product-table"
+      },
+      {
+        "tag": "THEAD",
+        "class": ""
+      },
+      {
+        "tag": "TR",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TBODY",
+        "class": ""
+      },
+      {
+        "tag": "TR",
+        "class": ""
+      },
+      {
+        "tag": "TD",
+        "class": ""
+      },
+      {
+        "tag": "TD",
+        "class": ""
+      }
+    ]
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/qa-recipe",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nPapa Natural de prueba 50 gramos\n\nSKU QA-PAP-NAT-50 · 1 ingrediente(",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/qa-recipe/editar",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nEditar Receta\n\nActualiza ingredientes, cantidades o estado de la receta.\n\nReceta princi",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/qa-recipe/editar",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nEditar Receta\n\nActualiza ingredientes, cantidades o estado de la receta.\n\nReceta princi",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/qa-recipe/editar",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nEditar Receta\n\nActualiza ingredientes, cantidades o estado de la receta.\n\nReceta princi",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/recetas/qa-recipe/editar",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nEditar Receta\n\nActualiza ingredientes, cantidades o estado de la rec",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nCompras\n\nGestiona compras con una arquitectura lista para que la siguiente ",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nCompras\n\nGestiona compras con una arquitectura lista para que la siguiente ",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nCompras\n\nGestiona compras con una arquitectura lista para que la siguiente ",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nCompras\n\nGestiona compras con una arquitectura lista par",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras/nueva",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nNueva compra\n\nRegistra compras y deja preparada la recepción futura sin mod",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras/nueva",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nNueva compra\n\nRegistra compras y deja preparada la recepción futura sin mod",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras/nueva",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nNueva compra\n\nRegistra compras y deja preparada la recepción futura sin mod",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras/nueva",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nNueva compra\n\nRegistra compras y deja preparada la recep",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras/qa-purchase",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nCOMP-20261023-001\n\nFicha de consulta y control del estado de compra, prepar",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras/qa-purchase",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nCOMP-20261023-001\n\nFicha de consulta y control del estado de compra, prepar",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras/qa-purchase",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nCOMP-20261023-001\n\nFicha de consulta y control del estado de compra, prepar",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/compras/qa-purchase",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nCOMP-20261023-001\n\nFicha de consulta y control del estad",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/planeacion",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nOPERACIÓN\nPlaneación\n\nProducción y abastecimiento de rutas\n\nPiezas por producir\n115\nÓrd",
+    "offenders": [
+      {
+        "tag": "TR",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      }
+    ]
+  },
+  {
+    "role": "Produccion",
+    "route": "/planeacion",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nOPERACIÓN\nPlaneación\n\nProducción y abastecimiento de rutas\n\nPiezas por producir\n115\nÓrd",
+    "offenders": [
+      {
+        "tag": "TR",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      },
+      {
+        "tag": "TH",
+        "class": ""
+      }
+    ]
+  },
+  {
+    "role": "Produccion",
+    "route": "/planeacion",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nOPERACIÓN\nPlaneación\n\nProducción y abastecimiento de rutas\n\nActualizado 23 oct, 12:00 p",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/planeacion",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\nOPERACIÓN\nPlaneación\n\nProducción y abastecimiento de rutas\n\nActualiz",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/inventario",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nInventario\n\nSupervisa existencias, valor de inventario y señales de reposic",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/inventario",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nInventario\n\nSupervisa existencias, valor de inventario y señales de reposic",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/inventario",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nInventario\n\nSupervisa existencias, valor de inventario y señales de reposic",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/inventario",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nInventario\n\nSupervisa existencias, valor de inventario y",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/inventario/qa-product",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nPapa Natural de prueba 50 gramos\n\nConsulta stock, costos y señalización ope",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/inventario/qa-product",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nPapa Natural de prueba 50 gramos\n\nConsulta stock, costos y señalización ope",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/inventario/qa-product",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nPapa Natural de prueba 50 gramos\n\nConsulta stock, costos y señalización ope",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/inventario/qa-product",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nOPERACIÓN\n\nPapa Natural de prueba 50 gramos\n\nConsulta stock, costos",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/sync",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nSINCRONIZACION\n\nEstado local\n\nRevisa que la informacion guardada en este equipo suba c",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/sync",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nSINCRONIZACION\n\nEstado local\n\nRevisa que la informacion guardada en este equipo suba c",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/sync",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nProducir\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nSINCRONIZACION\n\nEstado local\n\nRevisa que la informacion guardada en este equipo suba c",
+    "offenders": []
+  },
+  {
+    "role": "Produccion",
+    "route": "/sync",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nGeidy\nProduccion\nProduccion\nPlaneacion\nRecetas\nInventario\nCompras\nSync\n\nSINCRONIZACION\n\nEstado local\n\nRevisa que la informacion guardada en",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/usuarios",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/usuarios",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/usuarios",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/usuarios",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/reportes",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/reportes",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/reportes",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/reportes",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/configuracion",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/configuracion",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/configuracion",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/configuracion",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/nuevo",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/nuevo",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/nuevo",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/nuevo",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/qa-product",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/qa-product",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/qa-product",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/qa-product",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/qa-product/editar",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/qa-product/editar",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/qa-product/editar",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/productos/qa-product/editar",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/socios",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/socios",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/socios",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/socios",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/tiendas",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/tiendas",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/tiendas",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/tiendas",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/monitoreo",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/monitoreo",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/monitoreo",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/monitoreo",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/vendedores",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/vendedores",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/vendedores",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/vendedores",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/alertas",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/alertas",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/alertas",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/alertas",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/solicitudes-cesion",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/solicitudes-cesion",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/solicitudes-cesion",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/solicitudes-cesion",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/integridad-multioperador",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/integridad-multioperador",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/integridad-multioperador",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/integridad-multioperador",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/rutas",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/rutas",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/rutas",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/rutas",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/asignaciones-ruta",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/asignaciones-ruta",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/asignaciones-ruta",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/asignaciones-ruta",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/prospectistas",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/prospectistas",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/prospectistas",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/prospectistas",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/permisos-edicion-tiendas",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/permisos-edicion-tiendas",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/permisos-edicion-tiendas",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/permisos-edicion-tiendas",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/carga",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/carga",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/carga",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/carga",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/ventas",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/ventas",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/ventas",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/ventas",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/cambios",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/cambios",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/cambios",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/cambios",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/liquidaciones",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/liquidaciones",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/liquidaciones",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/liquidaciones",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/liquidaciones/qa-closure",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/liquidaciones/qa-closure",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/liquidaciones/qa-closure",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/liquidaciones/qa-closure",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/limpieza-local-day1",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/limpieza-local-day1",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/limpieza-local-day1",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/limpieza-local-day1",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nTU JO",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nTU JO",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nTU JO",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nProspector\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. ",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/nuevo",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nNUEVO",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/nuevo",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nNUEVO",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/nuevo",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nNUEVO",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/nuevo",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nProspector\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. ",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/qa-prospect",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/qa-prospect",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/qa-prospect",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/qa-prospect",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nProspector\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. ",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/seguimientos",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\nHoy\n\nN",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/seguimientos",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\nHoy\n\nN",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/seguimientos",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\nHoy\n\nN",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/seguimientos",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nProspector\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. ",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/historial",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nHISTO",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/historial",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nHISTO",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/historial",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nHISTO",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/historial",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nProspector\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. ",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/tienda/qa-store/editar",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nEDICI",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/tienda/qa-store/editar",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nEDICI",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/tienda/qa-store/editar",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nEDICI",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/prospectos/tienda/qa-store/editar",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nProspector\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. ",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/ruta",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nRUTA\n",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/ruta",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nRUTA\n",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/ruta",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nRUTA\n",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/ruta",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nProspector\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. ",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/mapa-comercial",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nMULTI",
+    "offenders": [
+      {
+        "tag": "SECTION",
+        "class": "commercial-map-filters"
+      },
+      {
+        "tag": "BUTTON",
+        "class": "commercial-map-filter",
+        "style": "background: rgb(255, 255, 255); border: 1px solid rgb(37, 99, 235); border-radius: 12px; padding: 16px; text-align: left; cursor: pointer; box-shadow:"
+      },
+      {
+        "tag": "BUTTON",
+        "class": "commercial-map-filter",
+        "style": "background: rgb(255, 255, 255); border: 1px solid rgb(249, 115, 22); border-radius: 12px; padding: 16px; text-align: left; cursor: pointer; box-shadow"
+      },
+      {
+        "tag": "SPAN",
+        "class": "",
+        "style": "display: flex; align-items: center; gap: 8px; color: rgb(249, 115, 22); font-weight: 900;"
+      },
+      {
+        "tag": "STRONG",
+        "class": "commercial-map-filter-count"
+      },
+      {
+        "tag": "BUTTON",
+        "class": "commercial-map-filter",
+        "style": "background: rgb(255, 255, 255); border: 1px solid rgb(100, 116, 139); border-radius: 12px; padding: 16px; text-align: left; cursor: pointer; box-shado"
+      },
+      {
+        "tag": "SPAN",
+        "class": "",
+        "style": "display: flex; align-items: center; gap: 8px; color: rgb(100, 116, 139); font-weight: 900;"
+      },
+      {
+        "tag": "svg",
+        "class": {}
+      },
+      {
+        "tag": "path",
+        "class": {}
+      },
+      {
+        "tag": "circle",
+        "class": {}
+      },
+      {
+        "tag": "STRONG",
+        "class": "commercial-map-filter-count"
+      }
+    ]
+  },
+  {
+    "role": "Prospector",
+    "route": "/mapa-comercial",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nMULTI",
+    "offenders": [
+      {
+        "tag": "BUTTON",
+        "class": "commercial-map-filter",
+        "style": "background: rgb(255, 255, 255); border: 1px solid rgb(100, 116, 139); border-radius: 12px; padding: 16px; text-align: left; cursor: pointer; box-shado"
+      },
+      {
+        "tag": "SPAN",
+        "class": "",
+        "style": "display: flex; align-items: center; gap: 8px; color: rgb(100, 116, 139); font-weight: 900;"
+      },
+      {
+        "tag": "svg",
+        "class": {}
+      },
+      {
+        "tag": "path",
+        "class": {}
+      },
+      {
+        "tag": "circle",
+        "class": {}
+      },
+      {
+        "tag": "STRONG",
+        "class": "commercial-map-filter-count"
+      }
+    ]
+  },
+  {
+    "role": "Prospector",
+    "route": "/mapa-comercial",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nMULTI",
+    "offenders": []
+  },
+  {
+    "role": "Prospector",
+    "route": "/mapa-comercial",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nProspector\nMi dia\nRuta\nMapa comercial\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. ",
+    "offenders": []
+  },
+  {
+    "role": "Vendedor",
+    "route": "/operacion",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nOperacion\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nMI RUTA DE HOY\n\nOperac",
+    "offenders": []
+  },
+  {
+    "role": "Vendedor",
+    "route": "/operacion",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nOperacion\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nMI RUTA DE HOY\n\nOperac",
+    "offenders": []
+  },
+  {
+    "role": "Vendedor",
+    "route": "/operacion",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nOperacion\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqui.\n\nMI RUTA DE HOY\n\nOperac",
+    "offenders": []
+  },
+  {
+    "role": "Vendedor",
+    "route": "/operacion",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nVendedor\nOperacion\nInventario\nSync\nUbicacion desactivada\nVisible para tu supervisor con MATCA abierta. Puedes pausarla aqu",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nSocio\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentid",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/productos",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/productos",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/productos",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/productos",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nSocio\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentid",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/inventario",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/inventario",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/inventario",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/inventario",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nSocio\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentid",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/liquidaciones",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/liquidaciones",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/liquidaciones",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentidad comercial del usuari",
+    "offenders": []
+  },
+  {
+    "role": "Socio",
+    "route": "/socio/liquidaciones",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nSocio\nInicio\nInventario\nTiendas\nMapa comercial\nCesiones\nIntegridad\nSync\n\nSOCIO COMERCIAL\n\nConfiguracion del socio\n\nIdentid",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/login",
+    "width": 320,
+    "overflow": false,
+    "errors": [],
+    "scroll": 320,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/login",
+    "width": 390,
+    "overflow": false,
+    "errors": [],
+    "scroll": 390,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/login",
+    "width": 768,
+    "overflow": false,
+    "errors": [],
+    "scroll": 768,
+    "text": "MATCA\n\nERP Operativo\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCambios\nRecetas\nCompras\nConfig\nSync",
+    "offenders": []
+  },
+  {
+    "role": "Administrador",
+    "route": "/login",
+    "width": 1440,
+    "overflow": false,
+    "errors": [],
+    "scroll": 1440,
+    "text": "MATCA\n\nERP Operativo\nPerfil de prueba\nAdministrador\nInicio\nSocios\nPlaneacion\nMapa comercial\nPermisos de tiendas\nCesiones\nIntegridad\nAsignaciones\nInventario\nCamb",
+    "offenders": []
+  }
+]

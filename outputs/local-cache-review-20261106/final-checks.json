@@ -1,0 +1,25 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "suite": "test-sync-snapshot-projection.cjs",
+      "passed": true,
+      "detail": "ℹ todo 0\nℹ duration_ms 7262.6214"
+    },
+    {
+      "suite": "test-sync-cache-visibility.cjs",
+      "passed": true,
+      "detail": "ℹ todo 0\nℹ duration_ms 1986.235"
+    },
+    {
+      "suite": "test-incremental-pull.cjs",
+      "passed": true,
+      "detail": "PASS: initial/delta/quiet/restart, unchanged timestamps, archived removals, pending edits, schema/completeness rejection, quota/account rollback, account/scope isolation and cross-tab lease."
+    },
+    {
+      "suite": "test-offline-shell.cjs",
+      "passed": true,
+      "detail": "PASS: explicit-only app updates, no reload of other tabs, complete offline assets and offline deep-link fallback."
+    }
+  ]
+}

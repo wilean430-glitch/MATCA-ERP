@@ -12,6 +12,11 @@ export type LocalEntityBase = {
 
 export type SyncQueueRecord = {
   id?: number;
+  revision?: number;
+  actorUserId?: string | null;
+  nextAttemptAt?: string | null;
+  acknowledgedDocumentSignature?: string;
+  acknowledgedServerVersion?: string;
   localId: string;
   entityName: string;
   tableName: string;

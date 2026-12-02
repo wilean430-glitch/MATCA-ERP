@@ -1,0 +1,25 @@
+require('fake-indexeddb/auto');
+const assert=require('node:assert/strict'),{randomUUID}=require('node:crypto'),{fixture}=require('./test-sync-recovery.cjs'),{makeDb}=require('./test-sync-durability.cjs');
+(async()=>{const db=makeDb();await db.delete();await db.open();try{
+ const f=fixture({realDb:db,moduleOverrides:{'@/lib/offline/syncProcessor':{processSyncQueue:async()=>({started:false})}}}),admin=f.control.userId,seller=randomUUID(),op=randomUUID(),route=randomUUID(),closure=randomUUID(),execution=randomUUID(),load=randomUUID(),product=randomUUID(),visit=randomUUID(),sale=randomUUID(),store=randomUUID();
+ const start='2026-11-04T21:55:00Z',end='2026-11-05T04:33:00Z',scope='team:1;planning:1';
+ const close={id:closure,local_id:closure,route_id:route,seller_id:seller,operator_id:op,seller_load_id:load,route_execution_id:execution,started_at:start,closed_at:end,status:'closed',assigned_stores:1,visited_stores:1,pending_stores:0,total_sold:1625};
+ const data={products:[{id:product,name:'Papa',owner_operator_id:op,sale_price:13}],seller_loads:[{id:load,seller_id:seller,operator_id:op,status:'recibida_conforme',received_at:'2026-10-14T12:00:00Z'}],seller_load_items:[{id:randomUUID(),seller_load_id:load,product_id:product,received_quantity:150}],route_closures:[close],route_receptions:[],route_reception_items:[],movements:[{id:randomUUID(),seller_id:seller,product_id:product,quantity:-132,visit_id:randomUUID(),created_at:'2026-11-03T12:00:00Z'},{id:randomUUID(),seller_id:seller,product_id:product,quantity:147,reason:'AJUSTE_SALDO_VENDEDOR',created_at:'2026-11-04T22:22:00Z'},{id:randomUUID(),seller_id:seller,product_id:product,quantity:-125,visit_id:visit,reason:'SALIDA_VENTA_VENDEDOR',created_at:'2026-11-05T02:00:00Z'}]};
+ for(const [source,local]of[['products','products'],['seller_loads','routeLoads'],['seller_load_items','routeLoadItems'],['route_closures','routeClosures']])for(const row of data[source])await db[local].put({...row,local_id:row.id,remote_id:row.id,sync_status:'synced'});
+ await db.routeClosureItems.put({id:randomUUID(),local_id:randomUUID(),route_closure_id:closure,product_id:product,quantity:40,expected_quantity:40,sync_status:'synced'});
+ await db.routeExecutions.put({id:execution,local_id:execution,route_id:route,seller_id:seller,operator_id:op,status:'completed',started_at:start,completed_at:end,seller_load_id:load});
+ await db.visits.put({id:visit,local_id:visit,store_id:store,route_id:route,seller_id:seller,operator_id:op,status:'cerrada',arrival_at:'2026-11-05T01:59:00Z',departure_at:'2026-11-05T02:03:00Z'});
+ await db.sales.put({id:sale,local_id:sale,visit_id:visit,store_id:store,seller_id:seller,seller_operator_id:op,status:'capturada',sale_type:'contado',total:1625,sold_at:'2026-11-05T02:00:00Z'});
+ await db.saleItems.put({id:randomUUID(),local_id:randomUUID(),sale_id:sale,product_id:product,quantity:125,unit_price:13,subtotal:1625});
+ await db.payments.put({id:randomUUID(),local_id:randomUUID(),visit_id:visit,store_id:store,seller_id:seller,amount:1625,status:'registrado',paid_at:'2026-11-05T02:01:00Z'});
+ await db.inventory.put({local_id:randomUUID(),seller_id:seller,product_id:product,quantity:220,sync_status:'synced'});
+ await db.syncPullState.put({key:'latest',userId:admin,scope,protocol:1,lastSuccessAt:'2026-11-17T12:00:00Z'});
+ for(const [table,rows]of Object.entries(data))for(const row of rows)await db.syncSourceRows.put({key:JSON.stringify([admin,scope,table,row.id]),userId:admin,scope,table,recordId:row.id,available:true,hash:'fixture',row});
+ const service=f.load('@/domain/routes/routeClosure'),candidate=(await service.getDailyClosureCandidatesForSupervisor(closure,true))[0];
+ assert.equal(candidate.merchandise.stockBasis,'audited-seller-ledger-v1');assert.equal(candidate.merchandise.loadDelivered[0].quantity,165);assert.equal(candidate.merchandise.expectedFinalStock[0].quantity,40);
+ const receipt={route_closure_id:closure,supervisor_id:admin,supervisor_roles:['Administrador'],cash_expected:1625,cash_received:1625,notes:'QA',items:[{product_id:product,expected_quantity:40,received_quantity:40}]};
+ const result=await service.closeDailyClosure({closureId:closure,supervisorId:admin,supervisorName:'QA',receivedCash:1625},receipt);
+ assert.equal(result.status,'closed');assert.equal(await db.routeReceptions.count(),1);assert.equal((await db.routeReceptionItems.toArray())[0].received_quantity,40);assert.equal((await db.inventory.toArray())[0].quantity,220);
+ await service.closeDailyClosure({closureId:closure,supervisorId:admin,supervisorName:'QA',receivedCash:1625},receipt);assert.equal(await db.routeReceptions.count(),1);
+ console.log('PASS: real IndexedDB wizard/close uses audited 165/40 stock, keeps $1625 and later 220 inventory, immutable replay creates one receipt.');
+}finally{await db.delete();}})().catch(e=>{console.error(e);process.exitCode=1});

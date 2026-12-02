@@ -1,0 +1,27 @@
+{
+  "environment": "Node isolated 100-worker synthetic fixture, not phone rendering",
+  "workers": 100,
+  "rows": 2102,
+  "inputScansBefore": 100,
+  "inputScansAfter": 1,
+  "baselineTime": {
+    "medianMs": 73.43740000000003,
+    "samplesMs": [
+      79.70699999999988,
+      73.2663,
+      73.43740000000003
+    ]
+  },
+  "sharedTime": {
+    "medianMs": 50.13260000000014,
+    "samplesMs": [
+      48.947799999999916,
+      50.56790000000001,
+      50.13260000000014
+    ]
+  },
+  "outputsIdentical": true,
+  "inputUnchanged": true,
+  "selectedOnly": true,
+  "newSnapshotIsolation": true
+}

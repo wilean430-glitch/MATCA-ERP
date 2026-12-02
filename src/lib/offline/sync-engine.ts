@@ -1,21 +1,26 @@
 import { offlineDb } from '@/lib/offline/db';
 import { nowIso, SyncOperation, SyncQueueRecord } from '@/lib/offline/offlineTypes';
 import type { Table } from 'dexie';
+import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
 
-const entityLocalTables: Record<string, string> = {
+export const entityLocalTables: Record<string, string> = {
   product: 'products',
+  warehouse_order: 'warehouseOrders',
+  warehouse_movement: 'warehouseMovements',
   prospect: 'prospects',
   prospect_followup: 'prospectFollowups',
   visit: 'visits',
   sale: 'sales',
   sale_item: 'saleItems',
   payment: 'payments',
+  commission_payment: 'commissionPayments',
   change: 'changes',
   change_item: 'changeItems',
   inventory: 'inventory',
   route_load: 'routeLoads',
   route_load_item: 'routeLoadItems',
   route_execution: 'routeExecutions',
+  seller_journey: 'sellerJourneys',
   route_closure: 'routeClosures',
   route_closure_item: 'routeClosureItems',
   route_reception: 'routeReceptions',
@@ -63,6 +68,14 @@ const childEntityDependencies: Record<string, Array<{ entityName: string; field:
 };
 
 const postgresErrorLabels: Record<string, string> = {
+  SYNC_RECOVERY_REVIEW: 'Recuperacion pendiente de revision',
+  PT409: 'Cambio en otro equipo',
+  '55P03': 'Servidor ocupado',
+  SYNC_CONFLICT: 'Cambio en otro equipo',
+  SYNC_SESSION_CHANGED: 'Sesion cambiada',
+  SYNC_OWNER_UNKNOWN: 'Autor pendiente de identificar',
+  PGRST205: 'Falta configurar una tabla',
+  '42501': 'Permiso insuficiente',
   '23505': 'Duplicado',
   '23503': 'Dependencia faltante',
   '23514': 'Violacion de regla de negocio',
@@ -70,7 +83,7 @@ const postgresErrorLabels: Record<string, string> = {
   '22P02': 'Formato invalido',
 };
 
-const permanentErrorCodes = new Set(['23505', '23503', '23514', '23502', '22P02']);
+const permanentErrorCodes = new Set(['SYNC_RECOVERY_REVIEW', 'PT409', '23505', '23503', '23514', '23502', '22P02']);
 
 export async function enqueueOfflineOperation(item: {
   localId: string;
@@ -78,16 +91,44 @@ export async function enqueueOfflineOperation(item: {
   tableName: string;
   operation: SyncOperation;
   payload: Record<string, unknown>;
+  actorUserId?: string | null;
 }) {
+  const identity = getSyncIdentity();
   const now = nowIso();
-  const payload = await getCurrentLocalPayload(item.entityName, item.localId, item.payload);
+  const productPatch = item.entityName === 'product' && item.operation === 'update';
+  const currentPayload = productPatch || item.payload.document_evidence_only
+    ? item.payload
+    : await getCurrentLocalPayload(item.entityName, item.localId, item.payload);
+  return offlineDb.transaction('rw', offlineDb.syncQueue, async () => {
+  assertSyncIdentity(identity);
   const existing = (await offlineDb.syncQueue.where('localId').equals(item.localId).toArray()).find(
     (record) => record.entityName === item.entityName && record.status !== 'synced',
   );
+  assertSyncIdentity(identity);
+  const requestedActor = 'actorUserId' in item ? item.actorUserId : identity.userId;
+  if (existing?.actorUserId && requestedActor && existing.actorUserId !== requestedActor) {
+    throw Object.assign(new Error('Este registro tiene cambios pendientes de otra cuenta en este equipo. Sincroniza con esa cuenta antes de editarlo.'), { code: 'SYNC_CONFLICT' });
+  }
+  // Product patches must not upload unrelated cached stock, prices or ownership.
+  if (item.entityName === 'product' && item.operation === 'update' && existing) {
+    item = {
+      ...item,
+      operation: existing.operation === 'insert' || existing.operation === 'upsert' ? existing.operation : 'update',
+      payload: { ...existing.payload, ...item.payload },
+    };
+  }
+  const payload = productPatch || item.payload.document_evidence_only
+    ? item.payload
+    : currentPayload;
+  const revision = (existing?.revision ?? 0) + 1;
+  const actorUserId = existing?.actorUserId ?? requestedActor;
 
   if (existing?.id && (existing.status === 'syncing' || existing.status === 'waiting_for_dependency')) {
     await offlineDb.syncQueue.update(existing.id, {
       payload,
+      revision,
+      actorUserId,
+      nextAttemptAt: null,
       updatedAt: now,
     });
     return existing.id;
@@ -97,6 +138,9 @@ export async function enqueueOfflineOperation(item: {
     await offlineDb.syncQueue.update(existing.id, {
       ...item,
       payload,
+      revision,
+      actorUserId,
+      nextAttemptAt: null,
       status: 'pending',
       errorMessage: null,
       updatedAt: now,
@@ -108,11 +152,14 @@ export async function enqueueOfflineOperation(item: {
   return offlineDb.syncQueue.add({
     ...item,
     payload,
+    revision,
+    actorUserId,
     status: 'pending',
     retryCount: 0,
     errorMessage: null,
     createdAt: now,
     updatedAt: now,
+  });
   });
 }
 
@@ -125,8 +172,12 @@ export async function getSyncQueueSnapshot() {
 }
 
 export async function getSyncQueueStats() {
-  const records = await getSyncQueueSnapshot();
+  const allRecords = await getSyncQueueSnapshot();
+  const userId = getSyncIdentity().userId;
+  const ownership = await Promise.all(allRecords.map(async record => ({ record, owner: await getSyncRecordOwner(record) })));
+  const records = ownership.filter(({ owner }) => userId && (!owner || owner === userId)).map(({ record }) => record);
   return {
+    otherAccounts: allRecords.filter(record => record.status !== 'synced' && !records.includes(record)).length,
     pending: records.filter((record) => record.status === 'pending' || record.status === 'syncing' || record.status === 'waiting_for_dependency').length,
     synced: records.filter((record) => record.status === 'synced').length,
     errors: records.filter((record) => record.status === 'error').length,
@@ -137,6 +188,31 @@ export async function getSyncQueueStats() {
       .at(-1) ?? null,
     records,
   };
+}
+
+export async function getSyncRecordOwner(record: SyncQueueRecord, seen = new Set<string>()): Promise<string | null> {
+  const direct = record.actorUserId ?? record.payload.sync_actor_user_id ?? record.payload.actor_user_id ??
+    (record.entityName === 'commission_payment' ? record.payload.created_by : null) ??
+    record.payload.seller_id ?? record.payload.prospectist_user_id ?? record.payload.supervisor_id ?? record.payload.assigned_user_id;
+  if (direct) return String(direct);
+  const key = `${record.entityName}:${record.localId}`;
+  if (seen.has(key)) return null;
+  seen.add(key);
+  for (const [parentEntity, children] of Object.entries(childEntityDependencies)) {
+    for (const dependency of children.filter(child => child.entityName === record.entityName)) {
+      const parentId = String(record.payload[dependency.field] ?? '');
+      const tableName = entityLocalTables[parentEntity];
+      if (!parentId || !tableName) continue;
+      const table = offlineDb.table(tableName);
+      const parent = await table.get(parentId) ?? await table.where('remote_id').equals(parentId).first();
+      if (!parent) continue;
+      const parentLocalId = String(parent.local_id ?? parentId);
+      const queuedParent = (await offlineDb.syncQueue.where('localId').equals(parentLocalId).toArray()).find(row => row.entityName === parentEntity);
+      const owner = await getSyncRecordOwner({ ...record, actorUserId: queuedParent?.actorUserId, entityName: parentEntity, localId: parentLocalId, payload: parent }, seen);
+      if (owner) return owner;
+    }
+  }
+  return null;
 }
 
 export function getLocalTableByEntity(entityName: string) {
@@ -169,12 +245,11 @@ export function classifySyncError(error: unknown) {
 
 export async function retrySyncRecord(record: SyncQueueRecord) {
   if (!record.id) return;
-
-  const payload = await getCurrentLocalPayload(record.entityName, record.localId, record.payload);
+  // Retry the durable intent, never expand a sparse patch with stale cache data.
   await offlineDb.syncQueue.update(record.id, {
-    payload,
     status: 'pending',
     errorMessage: null,
+    nextAttemptAt: null,
     updatedAt: nowIso(),
   });
 }
@@ -227,12 +302,16 @@ export async function markSyncRecordWaitingForDependency(record: SyncQueueRecord
   });
 }
 
-export async function markSyncRecordPending(record: SyncQueueRecord) {
+export async function markSyncRecordPending(record: SyncQueueRecord, error?: unknown) {
   if (!record.id) return;
 
   await offlineDb.syncQueue.update(record.id, {
     status: 'pending',
-    errorMessage: null,
+    errorMessage: error ? formatSyncError(error) : null,
+    ...(error ? {
+      retryCount: record.retryCount + 1,
+      nextAttemptAt: new Date(Date.now() + Math.min(300000, 5000 * 2 ** Math.min(record.retryCount, 6))).toISOString(),
+    } : { nextAttemptAt: null }),
     updatedAt: nowIso(),
   });
 }
@@ -252,6 +331,7 @@ export async function markSyncRecordSynced(record: SyncQueueRecord) {
   await offlineDb.syncQueue.update(record.id, {
     status: 'synced',
     errorMessage: null,
+    nextAttemptAt: null,
     updatedAt: nowIso(),
   });
 }
@@ -403,8 +483,10 @@ function getRecordIdentities(record: SyncQueueRecord) {
 
 function normalizeErrorSource(error: unknown): Record<string, unknown> & { raw: string } {
   if (typeof error === 'object' && error !== null) {
+    const source = error as Record<string, unknown>;
     return {
-      ...(error as Record<string, unknown>),
+      ...source,
+      message: typeof source.message === 'string' ? source.message : undefined,
       raw: JSON.stringify(error),
     };
   }
@@ -430,7 +512,12 @@ function isRetryableSyncError(error: { code?: string | null; message?: string | 
 
   const message = (error.message ?? '').toLowerCase();
   return (
+    error.code === 'SYNC_SESSION_CHANGED' ||
+    error.code === 'PGRST301' || error.code === 'PGRST303' || error.code === '57014' ||
+    error.code === '55P03' ||
+    error.code === '40001' || error.code === '40P01' ||
     message.includes('timeout') ||
+    message.includes('timed out') || message.includes('abort') || message.includes('jwt expired') ||
     message.includes('fetch failed') ||
     message.includes('network') ||
     message.includes('internet') ||
@@ -440,7 +527,10 @@ function isRetryableSyncError(error: { code?: string | null; message?: string | 
 }
 
 function formatSyncError(error: unknown) {
-  if (error instanceof Error) return error.message;
+  if (error instanceof Error) {
+    const code = (error as Error & { code?: string }).code;
+    return error.message + (code ? ` | code=${code}` : '');
+  }
 
   if (typeof error === 'object' && error !== null) {
     const source = error as Record<string, unknown>;

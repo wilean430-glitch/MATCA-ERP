@@ -84,5 +84,5 @@ export function PartnerProductsPage() {
   );
 }
 
-const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12 } satisfies React.CSSProperties;
+const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12 } satisfies React.CSSProperties;
 const cardStyle = { background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: 16, display: 'grid', gap: 6 } satisfies React.CSSProperties;

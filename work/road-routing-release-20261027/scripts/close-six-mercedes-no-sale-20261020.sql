@@ -1,0 +1,28 @@
+-- User authorized closing only this visit: exchanges performed, no sale.
+begin;
+set local lock_timeout='3s';
+set local statement_timeout='12s';
+set local role authenticated;
+select set_config('request.jwt.claims','{"sub":"d098f850-9555-4012-8c57-be46a7ee9f6e","role":"authenticated"}',true);
+do $$
+declare v public.visits%rowtype; protected_before jsonb; affected integer;
+begin
+ select * into v from public.visits where id='d3210e2d-2ef4-48c3-8a13-3f0314ce5a2a' for update;
+ if not found or v.seller_id<>'b414788b-c1a5-456a-8e85-ed1cff616d9c'::uuid or v.store_id<>'34c0406d-7343-4e57-8d61-de38227586b4'::uuid then raise exception 'Visit identity mismatch'; end if;
+ if v.domain_state='FINALIZADA' and v.final_outcome='SIN_VENTA' then return; end if;
+ if v.status<>'en_curso' or v.final_outcome is not null or v.deleted_at is not null then raise exception 'Visit changed; review before closing'; end if;
+ protected_before:=jsonb_build_object('sales',(select coalesce(jsonb_agg(to_jsonb(t) order by id),'[]') from public.sales t where visit_id='d3210e2d-2ef4-48c3-8a13-3f0314ce5a2a'),'payments',(select coalesce(jsonb_agg(to_jsonb(t) order by id),'[]') from public.payments t where visit_id='d3210e2d-2ef4-48c3-8a13-3f0314ce5a2a'),'movements',(select coalesce(jsonb_agg(to_jsonb(t) order by id),'[]') from public.movements t where visit_id='d3210e2d-2ef4-48c3-8a13-3f0314ce5a2a'),'changes',(select coalesce(jsonb_agg(to_jsonb(h)||jsonb_build_object('items',(select coalesce(jsonb_agg(to_jsonb(i) order by id),'[]') from public.change_items i where change_id=h.id)) order by id),'[]') from public.change_headers h where visit_id='d3210e2d-2ef4-48c3-8a13-3f0314ce5a2a'));
+ if protected_before is distinct from '{"sales":[],"changes":[{"id":"65be300f-34eb-4024-b4d1-a7ce3c2ee8f6","items":[{"id":"002ec85e-74ad-529b-a59b-9203ab4b9dc0","quantity":3,"change_id":"65be300f-34eb-4024-b4d1-a7ce3c2ee8f6","direction":"received","created_at":"2026-10-20T22:50:01.994241+00:00","product_id":"de4ca29b-9e60-43b4-8f62-d0eaceca2234"},{"id":"572b8a14-f7b9-52b9-b026-4d2e61b4abd8","quantity":2,"change_id":"65be300f-34eb-4024-b4d1-a7ce3c2ee8f6","direction":"received","created_at":"2026-10-20T22:50:01.256518+00:00","product_id":"9a301975-de6a-46b6-9484-41ba20885d35"},{"id":"682209b1-533d-54a2-be48-b736cdc8169c","quantity":2,"change_id":"65be300f-34eb-4024-b4d1-a7ce3c2ee8f6","direction":"delivered","created_at":"2026-10-20T22:50:04.24393+00:00","product_id":"9a301975-de6a-46b6-9484-41ba20885d35"},{"id":"8340b107-2a66-53f9-b800-a862311a0ff9","quantity":1,"change_id":"65be300f-34eb-4024-b4d1-a7ce3c2ee8f6","direction":"received","created_at":"2026-10-20T22:50:03.06912+00:00","product_id":"c2b5563c-0ee7-4d58-98cb-2fc3d6e4aa21"},{"id":"992f1248-66e1-5f26-96ba-88671ba4e91f","quantity":1,"change_id":"65be300f-34eb-4024-b4d1-a7ce3c2ee8f6","direction":"received","created_at":"2026-10-20T22:49:59.996267+00:00","product_id":"89f12f3c-2b18-4297-9b0a-9b8351409a1a"},{"id":"b4b3ad25-e5f0-5cfc-aee5-e04b7be6060b","quantity":1,"change_id":"65be300f-34eb-4024-b4d1-a7ce3c2ee8f6","direction":"delivered","created_at":"2026-10-20T22:50:05.953014+00:00","product_id":"89f12f3c-2b18-4297-9b0a-9b8351409a1a"},{"id":"f5e11eaa-dd3f-559b-bf51-ceadfd031b8e","quantity":3,"change_id":"65be300f-34eb-4024-b4d1-a7ce3c2ee8f6","direction":"delivered","created_at":"2026-10-20T22:50:03.70052+00:00","product_id":"de4ca29b-9e60-43b4-8f62-d0eaceca2234"},{"id":"fdde0a45-911b-54e8-869f-e37effdd06fb","quantity":1,"change_id":"65be300f-34eb-4024-b4d1-a7ce3c2ee8f6","direction":"delivered","created_at":"2026-10-20T22:50:05.293158+00:00","product_id":"c2b5563c-0ee7-4d58-98cb-2fc3d6e4aa21"}],"store_id":"34c0406d-7343-4e57-8d61-de38227586b4","visit_id":"d3210e2d-2ef4-48c3-8a13-3f0314ce5a2a","seller_id":"b414788b-c1a5-456a-8e85-ed1cff616d9c","created_at":"2026-10-20T22:49:55.087+00:00","change_type":"PRODUCTO_VENCIDO"}],"payments":[],"movements":[]}'::jsonb then raise exception 'Visit commercial records changed; review before closing'; end if;
+ if jsonb_array_length(protected_before->'sales')<>0 or jsonb_array_length(protected_before->'payments')<>0 then raise exception 'Cannot mark as no sale with sale/payment records'; end if;
+ update public.visits set status='cerrada',domain_state='FINALIZADA',final_outcome='SIN_VENTA',
+ no_sale_reason='Solo cambios de producto; no hubo venta. Cierre solicitado por administrador en chat 2026-10-20.',
+ departure_at=statement_timestamp()
+ where id=v.id and updated_at=v.updated_at;
+ get diagnostics affected=row_count;
+ if affected<>1 then raise exception 'Visit closure not acknowledged'; end if;
+ update public.route_executions set current_store_id=null
+ where id='4c52ad56-c253-49ea-a2ec-606f6d588378' and seller_id=v.seller_id and route_id=v.route_id
+ and status='active' and deleted_at is null and current_store_id=v.store_id;
+ if jsonb_build_object('sales',(select coalesce(jsonb_agg(to_jsonb(t) order by id),'[]') from public.sales t where visit_id='d3210e2d-2ef4-48c3-8a13-3f0314ce5a2a'),'payments',(select coalesce(jsonb_agg(to_jsonb(t) order by id),'[]') from public.payments t where visit_id='d3210e2d-2ef4-48c3-8a13-3f0314ce5a2a'),'movements',(select coalesce(jsonb_agg(to_jsonb(t) order by id),'[]') from public.movements t where visit_id='d3210e2d-2ef4-48c3-8a13-3f0314ce5a2a'),'changes',(select coalesce(jsonb_agg(to_jsonb(h)||jsonb_build_object('items',(select coalesce(jsonb_agg(to_jsonb(i) order by id),'[]') from public.change_items i where change_id=h.id)) order by id),'[]') from public.change_headers h where visit_id='d3210e2d-2ef4-48c3-8a13-3f0314ce5a2a')) is distinct from protected_before then raise exception 'Commercial records changed unexpectedly'; end if;
+end $$;
+commit;

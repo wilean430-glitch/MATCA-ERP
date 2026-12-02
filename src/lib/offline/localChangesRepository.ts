@@ -18,6 +18,7 @@ function toRemotePayload(payload: Record<string, unknown>) {
 }
 
 export async function saveLocalChange(payload: Record<string, unknown>) {
+  return offlineDb.transaction('rw', offlineDb.changes, offlineDb.syncQueue, async () => {
   const localId = String(payload.id ?? payload.local_id ?? createLocalId('change'));
   const now = nowIso();
   const existing = await offlineDb.changes.get(localId);
@@ -43,9 +44,11 @@ export async function saveLocalChange(payload: Record<string, unknown>) {
   });
 
   return record;
+  });
 }
 
 export async function saveLocalChangeItem(payload: Record<string, unknown>) {
+  return offlineDb.transaction('rw', offlineDb.changeItems, offlineDb.syncQueue, async () => {
   const localId = String(payload.id ?? payload.local_id ?? createLocalId('change_item'));
   const now = nowIso();
   const existing = await offlineDb.changeItems.get(localId);
@@ -71,17 +74,28 @@ export async function saveLocalChangeItem(payload: Record<string, unknown>) {
   });
 
   return record;
+  });
 }
 
 export async function getCachedChanges(storeId: string) {
-  return offlineDb.changes.where('store_id').equals(storeId).toArray();
+  return (await offlineDb.changes.where('store_id').equals(storeId).toArray()).filter(row => !row.sync_unavailable_at);
 }
 
 export async function getCachedChangeItems() {
-  return offlineDb.changeItems.toArray();
+  return (await offlineDb.changeItems.toArray()).filter(row => !row.sync_unavailable_at);
+}
+
+export async function saveLocalChangeWithItems(input: { change: Record<string, unknown>; items: Record<string, unknown>[] }) {
+  return offlineDb.transaction('rw', offlineDb.changes, offlineDb.changeItems, offlineDb.syncQueue, async () => {
+    const change = await saveLocalChange(input.change);
+    const items = [];
+    for (const item of input.items) items.push(await saveLocalChangeItem({ ...item, change_id: change.id }));
+    return { change, items };
+  });
 }
 
 export async function applyChangeToInventoryIfNeeded(changeId: string, actor: string) {
+  return offlineDb.transaction('rw', [offlineDb.changes, offlineDb.changeItems, offlineDb.products, offlineDb.inventory, offlineDb.inventoryApplications, offlineDb.warehouseMovements, offlineDb.syncQueue], async () => {
   const change = await offlineDb.changes.get(changeId);
   if (!change) {
     throw new Error('No existe el cambio local para aplicar inventario.');
@@ -160,4 +174,5 @@ export async function applyChangeToInventoryIfNeeded(changeId: string, actor: st
     applied: true,
     movementIds: inventoryResult.movementIds,
   };
+  });
 }

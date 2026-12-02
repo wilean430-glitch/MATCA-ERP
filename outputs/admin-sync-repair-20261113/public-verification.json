@@ -1,0 +1,11 @@
+{
+  "origin": "https://matca-erp.vercel.app",
+  "release": "2026.11.13-admin.sync.stock.1",
+  "cache": "matca-erp-v2026-11-13-admin-sync-stock-1",
+  "entry": "/assets/index-C6VFAuoM.js",
+  "bytes": 862145,
+  "sha256": "f2da77b9b83ca981f7f17692a72bf1a5a4b7fdba98e186758cc253630c4a8543",
+  "swSha256": "a62a06bc523927c4c895632a72bc6f92be8e49e60e37cddf4bb15e73be02ba22",
+  "offlineAssetsVerified": 160,
+  "verifiedAt": "2026-11-13T16:23:48.292Z"
+}

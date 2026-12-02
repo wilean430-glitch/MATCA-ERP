@@ -4,10 +4,18 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import ProductionTable from '@/features/production/ProductionTable';
 import { listProductionOrders, type ProductionOrder, type ProductionOrderStatus } from '@/features/production/productionRepository';
 import { productionStatusOptions } from '@/features/production/productionStatus';
+import { useAuth } from '@/app/providers/AuthProvider';
+import { StaffWorkspace } from '@/features/production/StaffWorkspace';
+import { StaffAdmin } from '@/features/production/StaffAdmin';
 
 type ToastState = { type: 'success' | 'error'; message: string };
 
 export function ProductionPage() {
+  const { roles } = useAuth();
+  return roles.includes('Produccion') && !roles.includes('Administrador') && !roles.includes('Supervisor') ? <StaffWorkspace /> : <StaffAdmin mode="orders" />;
+}
+
+export function ProductionLegacyPage() {
   const navigate = useNavigate();
   const location = useLocation();
   const [orders, setOrders] = useState<ProductionOrder[]>([]);
@@ -18,14 +26,19 @@ export function ProductionPage() {
   const [toast, setToast] = useState<ToastState | null>(null);
 
   useEffect(() => {
-    setOrders(listProductionOrders());
+    let cancelled = false;
+    const refresh = () => { void listProductionOrders().then(rows => { if (!cancelled) setOrders(rows); })
+      .catch(error => { if (!cancelled) setToast({ type: 'error', message: error.message }); }); };
+    refresh();
+    window.addEventListener('offline-data-refreshed', refresh);
+    return () => { cancelled = true; window.removeEventListener('offline-data-refreshed', refresh); };
   }, []);
 
   useEffect(() => {
     const state = location.state as { toast?: ToastState } | null;
     if (state?.toast) {
       setToast(state.toast);
-      setOrders(listProductionOrders());
+      void listProductionOrders().then(setOrders).catch(error => setToast({ type: 'error', message: error.message }));
       navigate(location.pathname, { replace: true, state: null });
     }
   }, [location.pathname, location.state, navigate]);
@@ -86,7 +99,7 @@ export function ProductionPage() {
         <div>
           <p className="section-kicker">OPERACIÓN</p>
           <h1>Producción</h1>
-          <p className="page-description">Gestiona órdenes de producción con una arquitectura limpia, preparada para integrarse después con inventario y movimientos automáticos.</p>
+          <p className="page-description">Órdenes, cantidades y avance de producción.</p>
         </div>
 
         <div className="hero-actions">

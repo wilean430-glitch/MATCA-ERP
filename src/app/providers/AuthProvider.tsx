@@ -3,9 +3,9 @@ import { createContext, PropsWithChildren, useCallback, useContext, useEffect, u
 import { env } from '@/config/env';
 import { AppRole } from '@/config/roles';
 import type { AuthenticatedOperatorContext, Operator, UserOperatorMembership } from '@/domain/operators/types';
-import { syncInitialOfflineData } from '@/lib/offline/initialDataSync';
 import { getCachedAuthProfile, saveCachedAuthProfile } from '@/lib/offline/localAuthRepository';
 import { supabase } from '@/lib/supabase/client';
+import { getSyncIdentity, setSyncIdentity } from '@/lib/offline/syncIdentity';
 
 type UserProfile = {
   id: string;
@@ -34,6 +34,10 @@ type AuthState = {
 
 const AuthContext = createContext<AuthState | null>(null);
 const AUTH_TIMEOUT_MS = 10000;
+const PROFILE_REFRESH_INTERVAL_MS = 60000;
+// Stable references keep same-account refreshes from restarting page effects.
+const preserveEqual = <T,>(previous: T, next: T): T =>
+  JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
 
 type UserRoleRecord = {
   role_id: string;
@@ -162,54 +166,67 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [authError, setAuthError] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
   const profileLoadIdRef = useRef(0);
+  const resolvedUserRef = useRef<string|null>(null);
+  const profileRequestRef = useRef(0);
+  const profileStartedAtRef = useRef(0);
+  const profilePendingRef = useRef<{key:string;promise:Promise<void>}|null>(null);
+  const applyProfile = useCallback((next:UserProfile|null)=>setProfile(previous=>preserveEqual(previous,next)),[]);
+  const applyRoles = useCallback((next:AppRole[])=>setRoles(previous=>preserveEqual(previous,next)),[]);
+  const applyOperatorContext = useCallback((next:AuthenticatedOperatorContext)=>setOperatorContext(previous=>preserveEqual(previous,next)),[]);
+  const acceptSession = useCallback((next:Session|null)=>setSession(previous=>{
+    if(!next || !previous || previous.user.id!==next.user.id)return next;
+    return preserveEqual(previous,{...next,user:preserveEqual(previous.user,next.user)});
+  }),[]);
 
-  const applyCachedProfile = useCallback(async (currentSession: Session) => {
+  const applyCachedProfile = useCallback(async (currentSession: Session, isCurrent:()=>boolean) => {
     const cachedAuth = await getCachedAuthProfile<UserProfile>(currentSession.user.id);
+    if (!isCurrent()) return false;
 
     if (!cachedAuth) {
-      setProfile(null);
-      setRoles([]);
-      setOperatorContext(emptyOperatorContext);
+      applyProfile(null);
+      applyRoles([]);
+      applyOperatorContext(emptyOperatorContext);
       setAuthError('Sin conexión: no hay un perfil autenticado disponible en este dispositivo.');
       return false;
     }
 
     if (cachedAuth.profile.is_active === false) {
-      setProfile(null);
-      setRoles([]);
-      setOperatorContext(emptyOperatorContext);
+      applyProfile(null);
+      applyRoles([]);
+      applyOperatorContext(emptyOperatorContext);
       setAuthError('Tu cuenta está inactiva. Contacta al administrador.');
       void supabase.auth.signOut();
       return true;
     }
 
-    setProfile(cachedAuth.profile);
-    setRoles(cachedAuth.roles);
-    setOperatorContext(cachedAuth.operatorContext ?? resolveOperatorContext(cachedAuth.roles, []));
+    applyProfile(cachedAuth.profile);
+    applyRoles(cachedAuth.roles);
+    applyOperatorContext(cachedAuth.operatorContext ?? resolveOperatorContext(cachedAuth.roles, []));
     setAuthError(null);
     return true;
   }, []);
 
-  const loadProfile = useCallback(async (currentSession: Session | null) => {
+  const fetchProfile = useCallback(async (currentSession: Session | null, isCurrent:()=>boolean) => {
     try {
+      if (!isCurrent()) return;
       if (!currentSession?.user) {
-        setProfile(null);
-        setRoles([]);
-        setOperatorContext(emptyOperatorContext);
+        applyProfile(null);
+        applyRoles([]);
+        applyOperatorContext(emptyOperatorContext);
         setAuthError(null);
         return;
       }
 
       if (!env.isSupabaseConfigured) {
-        setProfile(null);
-        setRoles([]);
-        setOperatorContext(emptyOperatorContext);
+        applyProfile(null);
+        applyRoles([]);
+        applyOperatorContext(emptyOperatorContext);
         setAuthError('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para continuar.');
         return;
       }
 
       if (!navigator.onLine) {
-        await applyCachedProfile(currentSession);
+        await applyCachedProfile(currentSession,isCurrent);
         return;
       }
 
@@ -220,20 +237,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
       );
 
       const profileData = profileRows[0] ?? null;
+      if (!isCurrent()) return;
 
       if (!profileData) {
-        setProfile(null);
-        setRoles([]);
-        setOperatorContext(emptyOperatorContext);
+        applyProfile(null);
+        applyRoles([]);
+        applyOperatorContext(emptyOperatorContext);
         setAuthError('No se encontró el perfil de usuario asociado a esta sesión.');
         return;
       }
 
       if (profileData.is_active === false) {
-        setProfile(null);
-        setRoles([]);
+        applyProfile(null);
+        applyRoles([]);
         setAuthError('Tu cuenta está inactiva. Contacta al administrador.');
-        setOperatorContext(emptyOperatorContext);
+        applyOperatorContext(emptyOperatorContext);
         void supabase.auth.signOut();
         return;
       }
@@ -245,53 +263,68 @@ export function AuthProvider({ children }: PropsWithChildren) {
       );
 
       const roleIds = [...new Set((userRoleRows ?? []).map((row) => row.role_id).filter(Boolean))];
+      if (!isCurrent()) return;
 
       if (roleIds.length === 0) {
-        setRoles([]);
-        setOperatorContext(resolveOperatorContext([], []));
-        void syncInitialOfflineData(currentSession.user.id).catch((error) => {
-          console.error('[AuthProvider] initial offline data sync failed', error);
-        });
+        applyRoles([]);
+        applyOperatorContext(resolveOperatorContext([], []));
       } else {
         const rolesFilter = roleIds.map((roleId) => `"${roleId}"`).join(',');
-        const roleRows = await fetchRestWithTimeout<RoleRecord[]>(
+        const [roleRows,memberships] = await Promise.all([fetchRestWithTimeout<RoleRecord[]>(
           `roles?id=in.(${rolesFilter})&deleted_at=is.null&select=id,name`,
           currentSession.access_token,
           'roles query',
-        );
+        ), fetchOperatorMemberships(currentSession.user.id, currentSession.access_token)]);
         const loadedRoles = (roleRows ?? []).map((role) => role.name).filter(Boolean) as AppRole[];
-        const memberships = await fetchOperatorMemberships(currentSession.user.id, currentSession.access_token);
+        if (!isCurrent()) return;
         const resolvedOperatorContext = resolveOperatorContext(loadedRoles, memberships ?? []);
-        setRoles(loadedRoles);
-        setOperatorContext(resolvedOperatorContext);
+        applyRoles(loadedRoles);
+        applyOperatorContext(resolvedOperatorContext);
         await saveCachedAuthProfile(currentSession.user.id, profileData, loadedRoles, resolvedOperatorContext);
-        void syncInitialOfflineData(currentSession.user.id).catch((error) => {
-          console.error('[AuthProvider] initial offline data sync failed', error);
-        });
       }
 
-      setProfile(profileData);
+      if (!isCurrent()) return;
+      applyProfile(profileData);
       setAuthError(null);
       if (roleIds.length === 0) {
-        setOperatorContext(resolveOperatorContext([], []));
+        applyOperatorContext(resolveOperatorContext([], []));
         await saveCachedAuthProfile(currentSession.user.id, profileData, [], resolveOperatorContext([], []));
       }
     } catch (error) {
+      if (!isCurrent()) return;
       console.error('[AuthProvider] loadProfile() unexpected error', error);
       if (currentSession?.user) {
-        const restored = await applyCachedProfile(currentSession);
+        const restored = await applyCachedProfile(currentSession,isCurrent);
         if (restored) return;
       }
+      if (!isCurrent()) return;
 
-      setProfile(null);
-      setRoles([]);
-      setOperatorContext(emptyOperatorContext);
+      applyProfile(null);
+      applyRoles([]);
+      applyOperatorContext(emptyOperatorContext);
       setAuthError('No fue posible cargar tu sesión. Intenta de nuevo.');
     }
   }, [applyCachedProfile]);
 
+  const loadProfile = useCallback((currentSession: Session | null) => {
+    const identity = getSyncIdentity();
+    const key = JSON.stringify([identity.generation, currentSession?.user.id ?? null, currentSession?.access_token ?? null]);
+    if (profilePendingRef.current?.key === key) return profilePendingRef.current.promise;
+    const request = ++profileRequestRef.current;
+    profileStartedAtRef.current = Date.now();
+    const isCurrent = () => profileRequestRef.current === request
+      && getSyncIdentity().generation === identity.generation
+      && getSyncIdentity().userId === (currentSession?.user.id ?? null);
+    const promise = fetchProfile(currentSession, isCurrent).finally(() => {
+      if (profilePendingRef.current?.promise === promise) profilePendingRef.current = null;
+    });
+    profilePendingRef.current = { key, promise };
+    return promise;
+  }, [fetchProfile]);
+
   useEffect(() => {
     let mounted = true;
+    let receivedAuthEvent = false;
     const timeoutId = window.setTimeout(() => {
       if (!mounted) return;
 
@@ -314,18 +347,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
     supabase.auth
       .getSession()
       .then(async ({ data }) => {
-        if (!mounted) return;
+        if (!mounted || receivedAuthEvent) return;
 
-        setSession(data.session);
+        setSyncIdentity(data.session?.user.id ?? null);
+        acceptSession(data.session);
         setAuthError(null);
       })
       .catch((error) => {
+        if (!mounted || receivedAuthEvent) return;
         console.error('[AuthProvider] getSession() ERROR', error);
+        setSyncIdentity(null);
         setSession(null);
         setAuthError('No fue posible validar la sesión. Intenta de nuevo.');
       })
       .finally(() => {
-        if (!mounted) return;
+        if (!mounted || receivedAuthEvent) return;
 
         window.clearTimeout(timeoutId);
         setAuthReady(true);
@@ -333,10 +369,21 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     const { data: listener } = supabase.auth.onAuthStateChange(
       (_event, nextSession) => {
+        receivedAuthEvent = true;
+        const previousUser = getSyncIdentity().userId;
+        const nextUser = nextSession?.user.id ?? null;
+        setSyncIdentity(nextUser);
+        const identity=getSyncIdentity();
         window.setTimeout(() => {
-          if (!mounted) return;
-          setSession(nextSession);
+          if (!mounted || getSyncIdentity().generation!==identity.generation) return;
+          window.clearTimeout(timeoutId);
+          if (previousUser !== nextUser) {
+            resolvedUserRef.current=null;
+            applyProfile(null); applyRoles([]); applyOperatorContext(emptyOperatorContext); setIsLoading(Boolean(nextUser));
+          }
+          acceptSession(nextSession);
           setAuthReady(true);
+          if (_event==='USER_UPDATED') void loadProfile(nextSession);
         }, 0);
       },
     );
@@ -355,7 +402,8 @@ export function AuthProvider({ children }: PropsWithChildren) {
     const loadId = profileLoadIdRef.current + 1;
     profileLoadIdRef.current = loadId;
 
-    setIsLoading(true);
+    // Token renewal is background work. Only a different account needs the global gate.
+    if (resolvedUserRef.current !== (session?.user.id ?? null)) setIsLoading(true);
 
     const timeoutId = window.setTimeout(() => {
       if (!active || profileLoadIdRef.current !== loadId) return;
@@ -372,6 +420,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         if (!active || profileLoadIdRef.current !== loadId) return;
 
         window.clearTimeout(timeoutId);
+        resolvedUserRef.current=session?.user.id??null;
         setIsLoading(false);
       });
 
@@ -384,14 +433,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!authReady || !session) return undefined;
 
-    const refreshWhenOnline = () => {
-      void loadProfile(session);
+    const refreshWhenOnline = () => { void loadProfile(session); };
+    const refreshWhenVisible = () => {
+      if(document.visibilityState!=='hidden' && navigator.onLine && Date.now()-profileStartedAtRef.current>=PROFILE_REFRESH_INTERVAL_MS) void loadProfile(session);
     };
-
     window.addEventListener('online', refreshWhenOnline);
-
+    window.addEventListener('focus', refreshWhenVisible);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
       window.removeEventListener('online', refreshWhenOnline);
+      window.removeEventListener('focus', refreshWhenVisible);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
   }, [authReady, loadProfile, session]);
 

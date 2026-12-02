@@ -1,0 +1,46 @@
+﻿MATCA · Carga para 36 tiendas · Los Angelitos excluida
+Papa Natural 50g: base 122; llevar con margen 150
+Papa Picante 50g: base 60; llevar con margen 75
+Papa Jalapeño 50g: base 35; llevar con margen 45
+Papa Queso 50g: base 47; llevar con margen 60
+Platanitos Natural 65g: base 177; llevar con margen 215
+Platanitos Chilito-Limón 65g: base 106; llevar con margen 130
+TOTAL: base 547; llevar 675
+Margen del 20%, redondeado hacia arriba a multiplos de 5 por producto.
+30 tiendas con historial reciente; 6 con cantidades provisionales. No incluye piezas para cambios.
+1. El Divino Redentor | MATCA00003
+2. Tendejon Los 3 Hermanos | PR-943001D2
+3. Tienda La reina | PR-1FE20C7B
+4. Abarrotes leo 2 | PR-44E6BD4F
+5. Tienda Oasis | PR-EB3295D2
+6. Tienda Rosalía junior | PR-E86A11DE
+7. Tienda La Familia | PR-0C162322
+8. El Dragon II | MATCA00036
+9. Tienda el parque | MATCA00082
+10. Tienda El pino | MATCA00051
+11. six El pescador | MATCA00059
+12. Six Mercedes Barrera | MATCA00043
+13. Six Maria Jose | MATCA00032
+14. Tienda Raciel | PR-ECC23679
+15. Modelorama la molesta | MATCA00098
+16. Tienda divina Providencia | MATCA00097
+17. Fruteria mi supercito sambula | MATCA00099
+18. Tienda los abuelos | MATCA00083
+19. 15 de septiembre | MATCA00100
+20. La Temaxeña | MATCA00087
+21. Tienda Omar | MATCA00065
+22. Abarrotes y panificadora mirtita | MATCA00066
+23. Tienda el paraiso | MATCA00064
+24. Tienda arleth | MATCA00063
+25. Tendejon mariana | MATCA00086
+26. Tienda los 3 hermanos | MATCA00107
+27. Abarrotes chemis | MATCA00073
+28. Six Dylan | MATCA00072
+29. OFIR | MATCA00019
+30. Mayoreo Karina | MATCA00023
+31. Heaven cream | PR-D450900D
+32. Six aurora 2 | PR-2346896B
+33. Los Querubines | MATCA00007
+34. La Estrella del Sur | MATCA00008
+35. La Esquinita | PR-BD6892A7
+36. La Lupita | MATCA00002

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Printer, X } from 'lucide-react';
 import { PrintOptionCard } from './PrintOptionCard';
 import { PrintStatusMessage } from './PrintStatusMessage';
 import type { PrintCenterActionId, PrintCenterOption, PrintCenterStatusMessage } from '../types/print-center.types';
@@ -10,35 +11,51 @@ const overlayStyle = {
   display: 'grid',
   placeItems: 'center',
   padding: '18px',
-  background: 'rgba(15, 23, 42, 0.48)',
+  background: 'rgba(15, 23, 42, 0.56)',
+  backdropFilter: 'blur(5px)',
 } satisfies CSSProperties;
 
 const dialogStyle = {
-  width: 'min(720px, 100%)',
+  width: 'min(820px, 100%)',
   maxHeight: 'min(720px, calc(100vh - 36px))',
   overflow: 'auto',
   display: 'grid',
-  gap: '14px',
-  padding: '18px',
-  borderRadius: '12px',
+  gap: '16px',
+  padding: '20px',
+  borderRadius: '20px',
   background: '#fff',
-  border: '1px solid #d6dee8',
+  border: '1px solid #dbeafe',
+  boxShadow: '0 28px 80px rgba(15, 23, 42, 0.28)',
 } satisfies CSSProperties;
 
 const optionsGridStyle = {
   display: 'grid',
-  gridTemplateColumns: 'repeat(auto-fit, minmax(230px, 1fr))',
+  gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 230px), 1fr))',
   gap: '12px',
 } satisfies CSSProperties;
 
 const closeButtonStyle = {
-  padding: '10px 12px',
+  width: '44px',
+  height: '44px',
+  padding: 0,
   border: '1px solid #cbd5e1',
-  borderRadius: '8px',
+  borderRadius: '14px',
   background: '#fff',
   color: '#17202a',
-  fontWeight: 800,
   cursor: 'pointer',
+  display: 'grid',
+  placeItems: 'center',
+} satisfies CSSProperties;
+
+const printHeaderIconStyle = {
+  width: '56px',
+  height: '56px',
+  borderRadius: '18px',
+  display: 'grid',
+  placeItems: 'center',
+  color: '#fff',
+  background: 'linear-gradient(135deg, #2563eb, #0f766e)',
+  boxShadow: '0 16px 34px rgba(37, 99, 235, 0.24)',
 } satisfies CSSProperties;
 
 export function PrintCenterDialog({
@@ -46,6 +63,7 @@ export function PrintCenterDialog({
   rawBtAvailable,
   canPrint,
   statusMessage,
+  documentLabel = 'Remisión',
   onClose,
   onAction,
 }: {
@@ -53,11 +71,12 @@ export function PrintCenterDialog({
   rawBtAvailable: boolean;
   canPrint: boolean;
   statusMessage: PrintCenterStatusMessage | null;
+  documentLabel?: string;
   onClose: () => void;
   onAction: (actionId: PrintCenterActionId) => void | Promise<void>;
 }) {
   const [activeAction, setActiveAction] = useState<PrintCenterActionId | null>(null);
-  const options = useMemo(() => buildPrintOptions(rawBtAvailable), [rawBtAvailable]);
+  const options = useMemo(() => buildPrintOptions(rawBtAvailable, documentLabel), [documentLabel, rawBtAvailable]);
 
   useEffect(() => {
     if (!open) setActiveAction(null);
@@ -93,14 +112,25 @@ export function PrintCenterDialog({
         style={dialogStyle}
         onMouseDown={(event) => event.stopPropagation()}
       >
-        <header style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'flex-start' }}>
-          <div>
-            <p className="section-kicker">Impresión</p>
-            <h2 id="print-center-title" style={{ margin: 0 }}>Centro de impresión</h2>
-            <p style={{ margin: '6px 0 0', color: '#64748b' }}>Selecciona el formato que deseas generar.</p>
+        <header style={{ display: 'flex', justifyContent: 'space-between', gap: '14px', alignItems: 'flex-start' }}>
+          <div style={{ display: 'flex', gap: '14px', alignItems: 'center', minWidth: 0 }}>
+            <div style={printHeaderIconStyle}>
+              <Printer size={28} />
+            </div>
+            <div style={{ minWidth: 0 }}>
+              <p className="section-kicker" style={{ margin: 0 }}>
+                Impresion
+              </p>
+              <h2 id="print-center-title" style={{ margin: '4px 0 0', fontSize: '30px', lineHeight: 1.05 }}>
+                Centro de impresion
+              </h2>
+              <p style={{ margin: '8px 0 0', color: '#64748b' }}>
+                Elige como quieres entregar o guardar este documento.
+              </p>
+            </div>
           </div>
-          <button type="button" onClick={onClose} style={closeButtonStyle}>
-            Cerrar
+          <button type="button" onClick={onClose} style={closeButtonStyle} aria-label="Cerrar centro de impresion">
+            <X size={22} />
           </button>
         </header>
 
@@ -122,12 +152,12 @@ export function PrintCenterDialog({
   );
 }
 
-function buildPrintOptions(rawBtAvailable: boolean): PrintCenterOption[] {
+function buildPrintOptions(rawBtAvailable: boolean, documentLabel: string): PrintCenterOption[] {
   return [
     {
       id: 'browser-ticket',
       title: 'Ticket térmico 58 mm',
-      description: 'Imprime la Remisión en formato compacto desde el navegador.',
+      description: `Imprime ${documentLabel} en formato compacto desde el navegador.`,
       actionLabel: 'Imprimir ticket',
       available: true,
     },
@@ -141,14 +171,14 @@ function buildPrintOptions(rawBtAvailable: boolean): PrintCenterOption[] {
     {
       id: 'pdf-preview',
       title: 'Vista previa PDF',
-      description: 'Abre la Remisión profesional tamaño carta en una pestaña nueva.',
+      description: `Abre ${documentLabel} profesional tamaño carta en una pestaña nueva.`,
       actionLabel: 'Abrir vista previa',
       available: true,
     },
     {
       id: 'pdf-download',
       title: 'PDF tamaño carta',
-      description: 'Descarga la Remisión como archivo PDF.',
+      description: `Descarga ${documentLabel} como archivo PDF.`,
       actionLabel: 'Descargar PDF',
       available: true,
     },

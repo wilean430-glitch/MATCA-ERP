@@ -1,0 +1,11 @@
+{
+  "origin": "https://matca-erp.vercel.app",
+  "release": "2026.11.07-dependencies.patch.1",
+  "cache": "matca-erp-v2026-11-07-dependencies-patch-1",
+  "entry": "/assets/index-BKvOmke1.js",
+  "bytes": 825157,
+  "sha256": "cade8efe88d065347fcc87e43f827988a42c5032db19a6ee19dd6851ef8b0994",
+  "swSha256": "c4f14e33424b483a832ddffeba4cdb6d8d122f169a7b06374998bdc10cdbdb8a",
+  "offlineAssetsVerified": 160,
+  "verifiedAt": "2026-11-08T05:26:25.695Z"
+}

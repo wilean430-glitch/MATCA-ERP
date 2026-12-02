@@ -85,7 +85,7 @@ export default function ProductEditorScreen({ mode }: Props) {
         throw new Error('No se encontró el identificador del producto.');
       }
 
-      await updateProduct(id, payload);
+      await updateProduct(id, payload, (product as (Product & {updated_at?:string}) | null)?.updated_at);
       navigate(backToListPath, {
         state: {
           toast: {

@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "candidate": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\audit-stages-6-7-20261128",
+  "tests": [
+    "correct source accepted",
+    "other release rejected",
+    "old stage rejected",
+    "live network rejected",
+    "linter rejects invalid code",
+    "TypeScript server covers all endpoints",
+    "server checker rejects injected type error"
+  ]
+}

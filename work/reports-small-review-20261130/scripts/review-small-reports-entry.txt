@@ -1,0 +1,34 @@
+import React from 'react';
+import { createRoot } from 'react-dom/client';
+import { BrowserRouter } from 'react-router-dom';
+import { ReportsPage } from '@/pages/ReportsPage';
+import { AdminNavigation } from '@/components/layout/AdminNavigation';
+import { AppHeader } from '@/components/layout/AppHeader';
+import { setSyncIdentity } from '@/lib/offline/syncIdentity';
+import { businessDateKey } from '@/domain/seller-operation/journeyPeriod';
+import '@/styles/globals.css';
+window.qaRole=new URLSearchParams(location.search).get('role')||'Administrador';
+setSyncIdentity('admin');
+const fixture={sales:[],items:[],payments:[],stores:[{id:'esquina',name:'La Esquinita'},{id:'lupita',name:'Tienda La Lupita'},{id:'six',name:'Six Sombrerito'}],products:[{id:'natural',name:'Papa Natural 50 g'},{id:'platano',name:'Platanito Natural'}],profiles:[{user_id:'admin',display_name:'MATCA'},{user_id:'cicero',display_name:'Cicero'}],fetchedAt:''};
+function sale(id,date,quantity,seller='admin',store='esquina',product='natural',cancelled=false){
+ const total=quantity*14;
+ fixture.sales.push({id,visit_id:'visit-'+id,store_id:store,seller_id:seller,sale_number:fixture.sales.length+1,sold_at:date,created_at:date,subtotal:total,discount_total:0,total,status:cancelled?'cancelada':'capturada'});
+ fixture.items.push({id:'item-'+id,sale_id:id,product_id:product,quantity,unit_price:14,discount_amount:0,subtotal:total});
+ if(!cancelled)fixture.payments.push({id:'payment-'+id,visit_id:'visit-'+id,seller_id:seller,amount:total,status:'registrado',paid_at:date,seller_payment_method:'EFECTIVO'});
+}
+for(let n=0;n<49;n++){const date=new Date('2026-10-15T18:00:00Z');date.setUTCDate(date.getUTCDate()+n);sale('sale-'+n,date.toISOString(),n%4+1,n%2?'cicero':'admin',n%3?'esquina':'six');}
+sale('extra-1','2026-11-30T19:00:00Z',5,'cicero','lupita','platano');
+sale('extra-2','2026-11-30T21:00:00Z',2,'admin','esquina');
+sale('cancelled','2026-11-30T22:00:00Z',2,'cicero','lupita','natural',true);
+window.qaFixture=fixture;window.qaCalls=[];window.qaFail=false;window.qaHoldFrom='';
+window.readReportExample=async(dates,signal)=>{
+ window.qaCalls.push(structuredClone(dates));
+ if(window.qaHoldFrom&&dates.from===window.qaHoldFrom)await new Promise(resolve=>{window.qaRelease=resolve});
+ if(window.qaFail)throw Error('Sin conexión de ejemplo');
+ const result=structuredClone(fixture);result.sales=result.sales.filter(s=>{const day=businessDateKey(s.sold_at);return(!dates.from||day>=dates.from)&&(!dates.to||day<=dates.to)});
+ const ids=new Set(result.sales.map(s=>s.id)),visits=new Set(result.sales.map(s=>s.visit_id));
+ result.items=result.items.filter(i=>ids.has(i.sale_id));result.payments=result.payments.filter(p=>visits.has(p.visit_id));result.fetchedAt=new Date().toISOString();return result;
+};
+createRoot(document.getElementById('root')).render(<BrowserRouter><div className="app-shell"><AppHeader/>
+<div style={{padding:'7px 16px',background:'#edf6f2',color:'#355c51',fontSize:12}}>Revisión local · Datos de ejemplo · No publicada</div>
+<div className={'app-frame '+(window.qaRole==='Administrador'?'admin-frame':'')}>{window.qaRole==='Administrador'?<AdminNavigation/>:null}<section className="app-content"><ReportsPage/></section></div></div></BrowserRouter>);

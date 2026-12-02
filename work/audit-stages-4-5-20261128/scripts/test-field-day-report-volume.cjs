@@ -1,0 +1,12 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+const source=path.resolve('work/large-lists-review-20261107'),{fixture}=require(path.resolve('work/field-day-tests-20261107/scripts/test-sync-recovery.cjs'));
+async function measure(size){
+ const tables={sales:[],sale_items:[],payments:[],stores:[{id:'store',name:'Tienda QA'}],user_profiles:[{id:'profile',user_id:'seller',display_name:'Persona QA'}],products:[{id:'product',name:'Papa QA'}]},queries=[];
+ for(let i=0;i<size;i++){const id=String(i).padStart(6,'0');tables.sales.push({id:'s'+id,visit_id:'v'+id,seller_id:'seller',store_id:'store',total:39,subtotal:39,discount_total:0,status:'cobrada',sold_at:'2026-11-07T18:00:00Z'});tables.sale_items.push({id:'i'+id,sale_id:'s'+id,product_id:'product',quantity:3,unit_price:13,subtotal:39});tables.payments.push({id:'p'+id,visit_id:'v'+id,seller_id:'seller',amount:39,status:'registrado'});}
+ class Query{constructor(table){this.table=table;}select(){return this}order(){return this}range(from,to){this.from=from;this.to=to;return this}returns(){return this}in(key,ids){this.filter={key,ids};return this}then(resolve,reject){queries.push(this.table);const rows=tables[this.table].filter(row=>!this.filter||this.filter.ids.includes(row[this.filter.key])).slice(this.from,this.to+1);return Promise.resolve({data:rows,error:null}).then(resolve,reject)}}
+ const f=fixture({moduleOverrides:{'@/lib/supabase/client':{supabase:{from:table=>new Query(table)}}}});
+ const archive=await f.load('@/features/reports/salesReportApi').readSalesArchive(),model=f.load('@/features/reports/salesReportModel');
+ assert.equal(archive.sales.length,size);assert.equal(archive.items.length,size);assert.equal(model.salesTotal(model.buildSalesReport(archive)),size*39);
+ return {sales:size,requests:queries.length,breakdown:Object.fromEntries([...new Set(queries)].map(name=>[name,queries.filter(q=>q===name).length])),total:size*39};
+}
+(async()=>{const results=await Promise.all([measure(100),measure(1000),measure(5000)]);const output={testedSource:source,simulated:true,realNetworkRequests:0,results,finding:'Opening Reports still loads the entire authorized sales archive before applying a selected date period. More history means more requests; this is a remaining performance issue, not a failed money calculation.'};fs.writeFileSync('outputs/field-day-review-20261107/report-volume.json',JSON.stringify(output,null,2));console.log(JSON.stringify(output,null,2));})().catch(e=>{console.error(e);process.exitCode=1});

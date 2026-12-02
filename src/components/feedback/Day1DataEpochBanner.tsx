@@ -6,7 +6,6 @@ import { DATA_EPOCH_CHANGED_EVENT, deviceRequiresDay1LocalReset, getStoredDataEp
 
 export function Day1DataEpochBanner() {
   const navigate = useNavigate();
-  const { primaryRole } = useAuth();
   const [requiresReset, setRequiresReset] = useState(() => deviceRequiresDay1LocalReset());
   const [storedEpoch, setStoredEpoch] = useState(() => getStoredDataEpoch());
 
@@ -27,26 +26,20 @@ export function Day1DataEpochBanner() {
 
   if (!requiresReset) return null;
 
-  const isAdmin = primaryRole === 'Administrador';
-
   return (
     <div style={bannerStyle}>
       <div>
-        <strong>Restablecimiento local requerido</strong>
+        <strong>Datos locales pendientes de revision</strong>
         <p style={messageStyle}>
-          Este dispositivo contiene datos locales de una version anterior. Antes de sincronizar debes restablecer los datos locales.
+          Este dispositivo conserva datos de una version anterior. No borres los datos; descarga un respaldo desde Sync para revisarlos.
         </p>
         <p style={metaStyle}>
           Epoch local: {storedEpoch ?? 'sin confirmar'} | Epoch requerido: {MATCA_DATA_EPOCH}
         </p>
       </div>
-      {isAdmin ? (
-        <button type="button" style={buttonStyle} onClick={() => navigate('/limpieza-local-day1')}>
-          Ir a limpieza Day 1
-        </button>
-      ) : (
-        <span style={roleNoticeStyle}>Contacta a un Administrador. La sincronizacion esta bloqueada.</span>
-      )}
+      <button type="button" style={buttonStyle} onClick={() => navigate('/limpieza-local-day1')}>
+        Revisar datos protegidos
+      </button>
     </div>
   );
 }
@@ -84,8 +77,4 @@ const buttonStyle = {
   color: '#fff',
   fontWeight: 900,
   cursor: 'pointer',
-} satisfies CSSProperties;
-
-const roleNoticeStyle = {
-  fontWeight: 900,
 } satisfies CSSProperties;

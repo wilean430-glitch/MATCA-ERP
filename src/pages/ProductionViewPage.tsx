@@ -34,7 +34,8 @@ export function ProductionViewPage() {
         return;
       }
 
-      const currentOrder = getProductionOrderById(id);
+      try {
+      const currentOrder = await getProductionOrderById(id);
       if (!cancelled) {
         setOrder(currentOrder);
       }
@@ -44,11 +45,12 @@ export function ProductionViewPage() {
         return;
       }
 
-      try {
         const loadedProduct = await getProductById(currentOrder.productId);
         if (!cancelled) {
           setProduct(loadedProduct);
         }
+      } catch (error: unknown) {
+        if (!cancelled) setToast({ type: 'error', message: error instanceof Error ? error.message : 'No fue posible consultar la produccion.' });
       } finally {
         if (!cancelled) {
           setLoading(false);
@@ -241,7 +243,7 @@ export function ProductionViewPage() {
             </div>
 
             <div className="product-table-wrapper">
-              <table className="product-table production-events-table">
+              <table className="product-table mobile-records-table production-events-table">
                 <thead>
                   <tr>
                     <th>Fecha</th>
@@ -255,10 +257,10 @@ export function ProductionViewPage() {
                     const date = new Date(event.createdAt);
                     return (
                       <tr key={event.id} className="product-table-row">
-                        <td>{date.toLocaleDateString('es-AR')}</td>
-                        <td>{date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</td>
-                        <td>{event.user}</td>
-                        <td>{event.action}</td>
+                        <td data-label="Fecha">{date.toLocaleDateString('es-AR')}</td>
+                        <td data-label="Hora">{date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</td>
+                        <td data-label="Usuario">{event.user}</td>
+                        <td data-label="Accion">{event.action}</td>
                       </tr>
                     );
                   })}

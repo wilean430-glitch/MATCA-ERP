@@ -1,6 +1,9 @@
 import { createLocalId, nowIso } from '@/lib/offline/offlineTypes';
 import { getActiveRecipeByProductId } from '@/features/recipes/recipesRepository';
 import { applyProductionCompletionToInventory } from '@/lib/offline/localInventoryRepository';
+import { withLocalOrderLock } from '@/lib/offline/localOrderLock';
+import { getWarehouseScope, listWarehouseOrders, saveWarehouseOrder } from '@/lib/offline/localWarehouseRepository';
+import { offlineDb } from '@/lib/offline/db';
 
 const STORAGE_KEY = 'matca-production-orders';
 
@@ -41,16 +44,18 @@ export type CreateProductionOrderInput = {
   observations: string;
 };
 
-export function listProductionOrders() {
-  return readOrders().sort((left, right) => {
+export async function listProductionOrders() {
+  const shared = await listWarehouseOrders<ProductionOrder>('production');
+  const merged = new Map([...readOrders(), ...shared].map(order => [order.id, order]));
+  return [...merged.values()].sort((left, right) => {
     const dateDiff = right.date.localeCompare(left.date);
     if (dateDiff !== 0) return dateDiff;
     return right.createdAt.localeCompare(left.createdAt);
   });
 }
 
-export function getProductionOrderById(id: string) {
-  return readOrders().find((order) => order.id === id) ?? null;
+export async function getProductionOrderById(id: string) {
+  return (await listProductionOrders()).find((order) => order.id === id) ?? null;
 }
 
 export function getNextProductionNumber(baseDate = new Date()) {
@@ -59,13 +64,17 @@ export function getNextProductionNumber(baseDate = new Date()) {
   return `PROD-${dateToken}-${String(existingCount + 1).padStart(3, '0')}`;
 }
 
-export function createProductionOrder(input: CreateProductionOrderInput) {
+export async function createProductionOrder(input: CreateProductionOrderInput) {
+  if (!input.productId || !Number.isFinite(Number(input.quantity)) || Number(input.quantity)<=0) {
+    throw new Error('Selecciona un producto y una cantidad de produccion valida.');
+  }
+  const scope = await getWarehouseScope();
   const now = nowIso();
-  const orders = readOrders();
   const responsible = input.responsible.trim();
+  const orderId = createLocalId('production');
   const order: ProductionOrder = {
-    id: createLocalId('production'),
-    orderNumber: getNextProductionNumber(new Date(`${input.date}T12:00:00`)),
+    id: orderId,
+    orderNumber: `${getNextProductionNumber(new Date(`${input.date}T12:00:00`))}-${orderId.slice(0,8).toUpperCase()}`,
     date: input.date,
     productId: input.productId,
     productName: input.productName,
@@ -86,13 +95,20 @@ export function createProductionOrder(input: CreateProductionOrderInput) {
     ],
   };
 
-  writeOrders([order, ...orders]);
+  await saveWarehouseOrder('production', order, scope);
   return order;
 }
 
 export async function updateProductionOrderStatus(id: string, nextStatus: ProductionOrderStatus, actor: string) {
-  const orders = readOrders();
-  const currentOrder = orders.find((order) => order.id === id);
+  return withLocalOrderLock(`production:${id}`, () => updateProductionStatus(id, nextStatus, actor));
+}
+
+async function updateProductionStatus(id: string, nextStatus: ProductionOrderStatus, actor: string) {
+  const scope = await getWarehouseScope();
+  return offlineDb.transaction('rw', [offlineDb.warehouseOrders, offlineDb.warehouseMovements,
+    offlineDb.products, offlineDb.inventory, offlineDb.inventoryApplications, offlineDb.syncQueue], async () => {
+  const stored = await offlineDb.warehouseOrders.get(id);
+  const currentOrder = (stored?.document as ProductionOrder | undefined) ?? readOrders().find(order => order.id === id);
 
   if (!currentOrder) {
     throw new Error('No existe la orden de producción solicitada.');
@@ -151,8 +167,9 @@ export async function updateProductionOrderStatus(id: string, nextStatus: Produc
     ],
   };
 
-  writeOrders(orders.map((order) => (order.id === id ? updatedOrder : order)));
+  await saveWarehouseOrder('production', updatedOrder, scope);
   return updatedOrder;
+  });
 }
 
 export function canTransition(currentStatus: ProductionOrderStatus, nextStatus: ProductionOrderStatus) {
@@ -183,19 +200,13 @@ function getActionLabel(status: ProductionOrderStatus) {
 function readOrders(): ProductionOrder[] {
   if (typeof window === 'undefined') return [];
 
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as Array<Partial<ProductionOrder>>;
-    return Array.isArray(parsed) ? parsed.map(normalizeOrder) : [];
-  } catch {
-    return [];
+  const raw = window.localStorage.getItem(STORAGE_KEY);
+  if (!raw) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed) || parsed.some(order => !order || typeof order !== 'object' || !order.id)) {
+    throw new Error('No se pueden leer las ordenes locales. Conserva los datos para su recuperacion.');
   }
-}
-
-function writeOrders(orders: ProductionOrder[]) {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+  return parsed.map(normalizeOrder);
 }
 
 function normalizeOrder(order: Partial<ProductionOrder>): ProductionOrder {
@@ -204,7 +215,7 @@ function normalizeOrder(order: Partial<ProductionOrder>): ProductionOrder {
 
   return {
     id: String(order.id ?? createLocalId('production')),
-    orderNumber: String(order.orderNumber ?? getNextProductionNumber()),
+    orderNumber: String(order.orderNumber ?? `PROD-${order.id}`),
     date: String(order.date ?? new Date().toISOString().slice(0, 10)),
     productId: String(order.productId ?? ''),
     productName: String(order.productName ?? ''),

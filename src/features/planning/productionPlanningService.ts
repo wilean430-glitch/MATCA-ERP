@@ -107,10 +107,10 @@ export type OfficialLoadGenerationResult = {
 };
 
 export async function listSmartProductionOrders(): Promise<SmartProductionOrder[]> {
-  const orders = await offlineDb.smartProductionOrders.toArray();
-  const items = await offlineDb.smartProductionOrderItems.toArray();
-  const proposals = await offlineDb.routeLoadProposals.toArray();
-  const proposalItems = await offlineDb.routeLoadProposalItems.toArray();
+  const orders = (await offlineDb.smartProductionOrders.toArray()).filter(row => !row.sync_unavailable_at);
+  const items = (await offlineDb.smartProductionOrderItems.toArray()).filter(row => !row.sync_unavailable_at);
+  const proposals = (await offlineDb.routeLoadProposals.toArray()).filter(row => !row.sync_unavailable_at);
+  const proposalItems = (await offlineDb.routeLoadProposalItems.toArray()).filter(row => !row.sync_unavailable_at);
 
   return orders
     .map((order) => mapOrder(order, items, proposals, proposalItems))
@@ -134,7 +134,7 @@ export async function createSmartProductionOrderFromPlanning(input: {
     throw new Error('No existen productos con produccion necesaria en la planeacion actual.');
   }
 
-  await offlineDb.transaction('rw', [offlineDb.smartProductionOrders, offlineDb.smartProductionOrderItems], async () => {
+  await offlineDb.transaction('rw', [offlineDb.smartProductionOrders, offlineDb.smartProductionOrderItems, offlineDb.syncQueue], async () => {
     await offlineDb.smartProductionOrders.put({
       local_id: orderId,
       id: orderId,
@@ -174,9 +174,9 @@ export async function createSmartProductionOrderFromPlanning(input: {
       created_offline_at: now,
       updated_offline_at: now,
     })));
+    await enqueueProductionOrderCascade(orderId);
   });
 
-  await enqueueProductionOrderCascade(orderId);
   return getSmartProductionOrderById(orderId);
 }
 
@@ -190,12 +190,15 @@ export async function updateSmartProductionItemQuantity(input: {
   itemId: string;
   producedQuantity: number;
 }) {
+  return offlineDb.transaction('rw', [offlineDb.smartProductionOrders, offlineDb.smartProductionOrderItems, offlineDb.syncQueue], async () => {
   const order = await getRawOrder(input.orderId);
   if (!order) throw new Error('No existe la orden de produccion.');
   if (order.status !== 'pending') throw new Error('Solo se pueden editar cantidades antes de iniciar produccion.');
   if (!Number.isFinite(input.producedQuantity) || input.producedQuantity < 0) {
     throw new Error('La cantidad producida debe ser mayor o igual a cero.');
   }
+  const item = await offlineDb.smartProductionOrderItems.get(input.itemId);
+  if (!item || item.sync_unavailable_at || String(item.production_order_id) !== input.orderId) throw new Error('El producto no pertenece a esta orden de produccion.');
 
   await offlineDb.smartProductionOrderItems.update(input.itemId, {
     produced_quantity: Math.round(input.producedQuantity),
@@ -205,11 +208,14 @@ export async function updateSmartProductionItemQuantity(input: {
   await touchOrder(input.orderId);
   await enqueuePlanningRecord('smart_production_order_item', 'smart_production_order_items', 'smartProductionOrderItems', input.itemId);
   await enqueuePlanningRecord('smart_production_order', 'smart_production_orders', 'smartProductionOrders', input.orderId);
+  });
 }
 
 export async function startSmartProductionOrder(orderId: string, actor: string) {
+  return offlineDb.transaction('rw', [offlineDb.smartProductionOrders, offlineDb.syncQueue], async () => {
   const order = await getRawOrder(orderId);
   if (!order) throw new Error('No existe la orden de produccion.');
+  if (order.status === 'in_progress') return;
   if (order.status !== 'pending') throw new Error('Solo las ordenes pendientes pueden iniciar produccion.');
 
   const now = nowIso();
@@ -222,11 +228,15 @@ export async function startSmartProductionOrder(orderId: string, actor: string) 
     updated_offline_at: now,
   });
   await enqueuePlanningRecord('smart_production_order', 'smart_production_orders', 'smartProductionOrders', orderId);
+  });
 }
 
 export async function finishSmartProductionOrder(orderId: string, actor: string) {
+  return offlineDb.transaction('rw', [offlineDb.smartProductionOrders, offlineDb.smartProductionOrderItems,
+    offlineDb.products, offlineDb.inventory, offlineDb.inventoryApplications, offlineDb.warehouseMovements, offlineDb.syncQueue], async () => {
   const order = await getRawOrder(orderId);
   if (!order) throw new Error('No existe la orden de produccion.');
+  if (order.status === 'completed') return;
   if (order.status !== 'in_progress') throw new Error('Solo las ordenes en produccion pueden finalizarse.');
 
   const orderItems = await offlineDb.smartProductionOrderItems.where('production_order_id').equals(orderId).toArray();
@@ -269,11 +279,14 @@ export async function finishSmartProductionOrder(orderId: string, actor: string)
     updated_offline_at: now,
   });
   await enqueuePlanningRecord('smart_production_order', 'smart_production_orders', 'smartProductionOrders', orderId);
+  });
 }
 
 export async function cancelSmartProductionOrder(orderId: string, actor: string) {
+  return offlineDb.transaction('rw', [offlineDb.smartProductionOrders, offlineDb.syncQueue], async () => {
   const order = await getRawOrder(orderId);
   if (!order) throw new Error('No existe la orden de produccion.');
+  if (order.status === 'cancelled') return;
   if (order.status === 'completed') throw new Error('No se puede cancelar una orden terminada.');
 
   const now = nowIso();
@@ -286,15 +299,21 @@ export async function cancelSmartProductionOrder(orderId: string, actor: string)
     updated_offline_at: now,
   });
   await enqueuePlanningRecord('smart_production_order', 'smart_production_orders', 'smartProductionOrders', orderId);
+  });
 }
 
 export async function prepareRouteLoadProposals(input: {
   orderId: string;
   planning: PlanningDashboardData;
 }) : Promise<LoadPreparationResult> {
+  return offlineDb.transaction('rw', [offlineDb.smartProductionOrders, offlineDb.smartProductionOrderItems,
+    offlineDb.routeLoadProposals, offlineDb.routeLoadProposalItems, offlineDb.products, offlineDb.syncQueue], async () => {
   const order = await getSmartProductionOrderById(input.orderId);
   if (!order) throw new Error('No existe la orden de produccion.');
   if (order.status !== 'completed') throw new Error('Solo se puede preparar carga despues de terminar produccion.');
+  if (order.loadProposals.length > 0) return {
+    allowed: true, message: 'La carga sugerida ya esta preparada.', missingItems: [], proposals: order.loadProposals,
+  };
 
   const currentStockByProduct = await getCurrentStockByProduct();
   const requiredByProduct = new Map<string, { productName: string; quantity: number }>();
@@ -332,13 +351,6 @@ export async function prepareRouteLoadProposals(input: {
 
   const now = nowIso();
   const suggestionsByRoute = groupBy(input.planning.routeLoadSuggestions.filter((item) => item.suggestedLoad > 0), (item) => item.routeId);
-
-  await offlineDb.transaction('rw', [offlineDb.routeLoadProposals, offlineDb.routeLoadProposalItems], async () => {
-    const existing = await offlineDb.routeLoadProposals.where('production_order_id').equals(input.orderId).toArray();
-    const existingIds = existing.map((proposal) => String(proposal.id ?? proposal.local_id));
-
-    await offlineDb.routeLoadProposalItems.where('proposal_id').anyOf(existingIds.length ? existingIds : ['__none__']).delete();
-    await offlineDb.routeLoadProposals.where('production_order_id').equals(input.orderId).delete();
 
     for (const [routeId, routeSuggestions] of suggestionsByRoute.entries()) {
       const proposalId = createLocalId('route_load_proposal');
@@ -378,8 +390,6 @@ export async function prepareRouteLoadProposals(input: {
         };
       }));
     }
-  });
-
   await enqueueRouteLoadProposalCascade(input.orderId);
   const updatedOrder = await getSmartProductionOrderById(input.orderId);
   return {
@@ -388,12 +398,17 @@ export async function prepareRouteLoadProposals(input: {
     missingItems: [],
     proposals: updatedOrder?.loadProposals ?? [],
   };
+  });
 }
 
 export async function updateRouteLoadProposalPriority(input: {
   proposalId: string;
   priority: RoutePriority;
 }) {
+  return offlineDb.transaction('rw', [offlineDb.routeLoadProposals, offlineDb.syncQueue], async () => {
+  const proposal = await offlineDb.routeLoadProposals.get(input.proposalId);
+  if (!proposal) throw new Error('No existe la propuesta de carga.');
+  if (proposal.official_load_id) throw new Error('La prioridad no se puede cambiar despues de generar la carga oficial.');
   await offlineDb.routeLoadProposals.update(input.proposalId, {
     priority: input.priority,
     sync_status: 'pending',
@@ -401,6 +416,7 @@ export async function updateRouteLoadProposalPriority(input: {
     updated_offline_at: nowIso(),
   });
   await enqueuePlanningRecord('route_load_proposal', 'route_load_proposals', 'routeLoadProposals', input.proposalId);
+  });
 }
 
 export async function generateOfficialRouteLoadsFromProposals(input: {
@@ -408,6 +424,9 @@ export async function generateOfficialRouteLoadsFromProposals(input: {
   planning: PlanningDashboardData;
   actor: string;
 }): Promise<OfficialLoadGenerationResult> {
+  return offlineDb.transaction('rw', [offlineDb.smartProductionOrders, offlineDb.smartProductionOrderItems,
+    offlineDb.routeLoadProposals, offlineDb.routeLoadProposalItems, offlineDb.products,
+    offlineDb.routeLoads, offlineDb.routeLoadItems, offlineDb.routeAssignments, offlineDb.syncQueue], async () => {
   const order = await getSmartProductionOrderById(input.orderId);
   if (!order) throw new Error('No existe la orden de produccion.');
   if (order.status !== 'completed') throw new Error('Solo se pueden generar cargas oficiales desde una orden terminada.');
@@ -426,12 +445,13 @@ export async function generateOfficialRouteLoadsFromProposals(input: {
       proposal,
       item,
       requested: item.suggestedQuantity,
-      assigned: 0,
-      pending: item.suggestedQuantity,
+      assigned: proposal.officialLoadId ? item.assignedQuantity : 0,
+      pending: proposal.officialLoadId ? item.pendingQuantity : item.suggestedQuantity,
       score: item.productPriorityScore || calculateProductPriorityScore(planningByRouteProduct.get(`${proposal.routeId}:${item.productId}`)),
     })),
   );
-  const byProduct = groupBy(allocationLines, (line) => line.item.productId);
+  const newLines = allocationLines.filter(line => !line.proposal.officialLoadId && assignmentsByRoute.has(line.proposal.routeId));
+  const byProduct = groupBy(newLines, (line) => line.item.productId);
 
   for (const [productId, lines] of byProduct.entries()) {
     let remaining = Number(availableByProduct.get(productId) ?? 0);
@@ -454,7 +474,8 @@ export async function generateOfficialRouteLoadsFromProposals(input: {
 
   for (const proposal of order.loadProposals) {
     const proposalLines = linesByProposal.get(proposal.id) ?? [];
-    const sellerId = assignmentsByRoute.get(proposal.routeId) ?? null;
+    const assignment = assignmentsByRoute.get(proposal.routeId) ?? null;
+    const sellerId = assignment?.sellerId ?? null;
     const assignedItems = proposalLines
       .filter((line) => line.assigned > 0)
       .map((line) => ({
@@ -467,12 +488,19 @@ export async function generateOfficialRouteLoadsFromProposals(input: {
     let officialLoadId: string | null = proposal.officialLoadId ?? null;
     let status: OfficialLoadGenerationResult['routeSummary'][number]['status'] = pending > 0 ? 'partial' : 'complete';
 
+    // A retry reuses the committed allocation; current stock must not rewrite it.
+    if (officialLoadId) {
+      routeSummary.push({ routeId: proposal.routeId, routeName: proposal.routeName, priority: proposal.priority,
+        requested, assigned, pending, status, officialLoadId });
+      continue;
+    }
     if (!sellerId) {
       status = 'without_seller';
     } else if (!officialLoadId && assignedItems.length > 0) {
       const result = await createRouteLoad({
         sellerId,
         actor: input.actor,
+        operatorId: assignment?.operatorId ?? null,
         routePlanId: proposal.routeId,
         loadPlanId: proposal.id,
         items: assignedItems,
@@ -538,9 +566,10 @@ export async function generateOfficialRouteLoadsFromProposals(input: {
   return {
     generatedAt,
     generatedBy: input.actor,
-    inventorySummary: buildInventorySummary(allocationLines, stockByProduct, reservedByProduct),
+    inventorySummary: buildInventorySummary(newLines, stockByProduct, reservedByProduct),
     routeSummary,
   };
+  });
 }
 
 function mapPlanningProductToOrderItem(orderId: string, item: ProductPlanningRow): SmartProductionOrderItem {
@@ -639,7 +668,8 @@ function mapProposal(proposal: Record<string, unknown>, allItems: Record<string,
 }
 
 async function getRawOrder(orderId: string) {
-  return offlineDb.smartProductionOrders.get(orderId);
+  const order = await offlineDb.smartProductionOrders.get(orderId);
+  return order?.sync_unavailable_at ? undefined : order;
 }
 
 async function touchOrder(orderId: string) {
@@ -673,14 +703,14 @@ async function enqueueRouteLoadProposalCascade(orderId: string) {
 
 async function enqueuePlanningRecord(entityName: string, tableName: string, localTableName: string, recordId: string) {
   const table = offlineDb.table(localTableName);
-  const record = await table.get(recordId).catch(() => null) as Record<string, unknown> | null;
-  if (!record) return;
+  const record = await table.get(recordId) as Record<string, unknown> | undefined;
+  if (!record) throw new Error('No se encontro el registro de planeacion que se debe sincronizar.');
 
   const localId = String(record.local_id ?? record.id ?? recordId);
   await table.update(localId, {
     sync_status: 'pending',
     updated_offline_at: String(record.updated_offline_at ?? nowIso()),
-  }).catch(() => undefined);
+  });
 
   await enqueueOfflineOperation({
     localId,
@@ -725,13 +755,18 @@ async function getReservedStockByProduct() {
 
 async function getAssignedSellerByRoute() {
   const assignments = await offlineDb.routeAssignments.toArray();
-  const map = new Map<string, string>();
+  const map = new Map<string, { sellerId: string; operatorId: string | null }>();
 
   for (const assignment of assignments) {
     if (assignment.is_active === false) continue;
     const routeId = String(assignment.route_id ?? '');
     const sellerId = String(assignment.user_id ?? '');
-    if (routeId && sellerId && !map.has(routeId)) map.set(routeId, sellerId);
+    const route = assignment.routes;
+    const normalizedRoute = Array.isArray(route) ? route[0] : route;
+    const operatorId = normalizedRoute && typeof normalizedRoute === 'object'
+      ? String((normalizedRoute as Record<string, unknown>).owner_operator_id ?? '') || null
+      : null;
+    if (routeId && sellerId && !map.has(routeId)) map.set(routeId, { sellerId, operatorId });
   }
 
   return map;

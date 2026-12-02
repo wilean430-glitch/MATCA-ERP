@@ -1,0 +1,9 @@
+.env
+.env.local
+backups/
+.npm-cache/
+scripts/dev-cicero-readonly-qa.mjs
+/scripts/
+/supabase/
+/work/
+/outputs/

@@ -1,0 +1,569 @@
+--- published/src/config/navigation.ts
++++ preview/src/config/navigation.ts
+@@ -16,6 +16,7 @@
+   Wifi,
+   Wallet,
+   History,
++  ShoppingCart,
+ } from 'lucide-react';
+ import { AppRole } from '@/config/roles';
+ 
+@@ -24,7 +25,55 @@
+   mobileLabel?: string;
+   path: string;
+   icon: typeof Home;
++  activePaths?: string[];
+ };
++
++export const adminHome: NavigationItem = { label: 'Inicio', path: '/', icon: Home };
++export const adminSync: NavigationItem = { label: 'Sincronización', path: '/sync', icon: Wifi };
++export const adminNavigationGroups: Array<{ id: string; label: string; icon: typeof Home; items: NavigationItem[] }> = [
++  { id: 'commercial', label: 'Operación comercial', icon: Route, items: [
++    { label: 'Monitoreo', path: '/monitoreo', icon: Map },
++    { label: 'Tiendas', path: '/tiendas', icon: Store },
++    { label: 'Rutas', path: '/rutas', icon: Route, activePaths: ['/asignaciones-ruta'] },
++    { label: 'Cargas', path: '/carga', icon: Truck },
++    { label: 'Liquidaciones', path: '/liquidaciones', icon: ClipboardCheck },
++    { label: 'Ventas', path: '/ventas', icon: ShoppingCart },
++    { label: 'Cambios', path: '/cambios', icon: ClipboardList },
++    { label: 'Mapa comercial', path: '/mapa-comercial', icon: Map },
++  ] },
++  { id: 'supply', label: 'Producción y almacén', icon: Factory, items: [
++    { label: 'Planeación', path: '/planeacion', icon: Lightbulb },
++    { label: 'Órdenes de producción', path: '/produccion', icon: Factory },
++    { label: 'Inventario', path: '/inventario', icon: Boxes },
++    { label: 'Compras', path: '/compras', icon: Truck },
++    { label: 'Recetas', path: '/recetas', icon: ClipboardList },
++    { label: 'Productos', path: '/productos', icon: Boxes },
++  ] },
++  { id: 'people', label: 'Equipo', icon: Users, items: [
++    { label: 'Personal', path: '/equipo', icon: Users },
++    { label: 'Áreas de trabajo', path: '/equipo/produccion?tab=team', icon: Factory },
++    { label: 'Sueldos y adelantos', path: '/equipo/produccion?tab=payments', icon: Wallet },
++    { label: 'Comisiones', path: '/prospectistas', icon: Wallet },
++    { label: 'Usuarios', path: '/usuarios', icon: Users },
++  ] },
++  { id: 'management', label: 'Administración', icon: Settings, items: [
++    { label: 'Reportes', path: '/reportes', icon: BarChart3 },
++    { label: 'Socios', path: '/socios', icon: Users },
++    { label: 'Permisos de tiendas', path: '/permisos-edicion-tiendas', icon: ClipboardCheck },
++    { label: 'Cesiones', path: '/solicitudes-cesion', icon: ClipboardCheck },
++    { label: 'Integridad', path: '/integridad-multioperador', icon: ShieldCheck },
++    { label: 'Configuración', path: '/configuracion', icon: Settings },
++  ] },
++];
++
++export function adminItemMatches(item: NavigationItem, pathname: string, search = '') {
++  const target = new URL(item.path, 'https://matca.local');
++  const paths = [target.pathname, ...(item.activePaths ?? [])];
++  const matches = paths.some(path => pathname === path || !['/', '/equipo'].includes(path) && pathname.startsWith(path + '/'));
++  if (!matches) return false;
++  const current = new URLSearchParams(search);
++  return [...target.searchParams].every(([key,value]) => (current.get(key) ?? (key === 'tab' ? 'team' : '')) === value);
++}
+ 
+ export const navigationByRole: Record<AppRole, NavigationItem[]> = {
+   Vendedor: [
+@@ -42,24 +91,7 @@
+     { label: 'Reportes', path: '/reportes', icon: BarChart3 },
+     { label: 'Sync', path: '/sync', icon: Wifi },
+   ],
+-  Administrador: [
+-    { label: 'Produccion', path: '/produccion', icon: Factory },
+-    { label: 'Equipo', path: '/equipo', icon: Users },
+-    { label: 'Inicio', path: '/', icon: Home },
+-    { label: 'Socios', path: '/socios', icon: Users },
+-    { label: 'Planeacion', path: '/planeacion', icon: Lightbulb },
+-    { label: 'Mapa comercial', path: '/mapa-comercial', icon: Map },
+-    { label: 'Permisos de tiendas', path: '/permisos-edicion-tiendas', icon: ClipboardCheck },
+-    { label: 'Cesiones', path: '/solicitudes-cesion', icon: ClipboardCheck },
+-    { label: 'Integridad', path: '/integridad-multioperador', icon: ShieldCheck },
+-    { label: 'Asignaciones', path: '/asignaciones-ruta', icon: Users },
+-    { label: 'Inventario', path: '/inventario', icon: Boxes },
+-    { label: 'Cambios', path: '/cambios', icon: ClipboardList },
+-    { label: 'Recetas', path: '/recetas', icon: ClipboardList },
+-    { label: 'Compras', path: '/compras', icon: Truck },
+-    { label: 'Config', path: '/configuracion', icon: Settings },
+-    { label: 'Sync', path: '/sync', icon: Wifi },
+-  ],
++  Administrador: [adminHome, ...adminNavigationGroups.flatMap(group => group.items), adminSync],
+   Prospector: [
+     { label: 'Mi dia', path: '/prospectos', icon: Store },
+     { label: 'Ruta', path: '/ruta', icon: Route },
+--- published/src/components/layout/RoleNavigation.tsx
++++ preview/src/components/layout/RoleNavigation.tsx
+@@ -1,3 +1,4 @@
++import { AdminNavigation } from './AdminNavigation';
+ import { NavLink } from 'react-router-dom';
+ import { useAuth } from '@/app/providers/AuthProvider';
+ import { navigationByRole } from '@/config/navigation';
+@@ -5,6 +6,8 @@
+ export function RoleNavigation() {
+   const { primaryRole } = useAuth();
+   const items = primaryRole ? navigationByRole[primaryRole] : [];
++
++  if (primaryRole === 'Administrador') return <AdminNavigation />;
+ 
+   return (
+     <nav className={`role-nav ${items.length<=7?'role-nav-compact':''}`} style={{ '--nav-count': items.length } as React.CSSProperties} aria-label="Navegacion principal">
+--- published/src/components/layout/AppShell.tsx
++++ preview/src/components/layout/AppShell.tsx
+@@ -12,7 +12,7 @@
+ import { CommissionSettlementNotice } from '@/features/commissions/CommissionSettlementNotice';
+ 
+ export function AppShell() {
+-  const { user, roles, isLoading } = useAuth();
++  const { user, roles, primaryRole, isLoading } = useAuth();
+   const includeTeam = roles.includes('Administrador') || roles.includes('Supervisor');
+   const includePlanning = roles.includes('Administrador') || roles.includes('Produccion');
+   useEffect(() => {
+@@ -33,7 +33,7 @@
+   return (
+     <div className="app-shell">
+       <AppHeader />
+-      <div className="app-frame">
++      <div className={`app-frame ${primaryRole === 'Administrador' ? 'admin-frame' : ''}`}>
+         <RoleNavigation />
+         <section className="app-content">
+           <Day1DataEpochBanner />
+--- published/src/components/layout/AdminNavigation.tsx
++++ preview/src/components/layout/AdminNavigation.tsx
+@@ -0,0 +1,60 @@
++import { useEffect, useRef, useState } from 'react';
++import { Link, useLocation } from 'react-router-dom';
++import { ChevronDown, Menu, X } from 'lucide-react';
++import { adminHome, adminSync, adminNavigationGroups, adminItemMatches, type NavigationItem } from '@/config/navigation';
++import './admin-navigation.css';
++
++export function AdminNavigation() {
++  const { pathname, search } = useLocation();
++  const activeGroup = adminNavigationGroups.find(group => group.items.some(item => adminItemMatches(item, pathname, search)))?.id ?? null;
++  const [expanded, setExpanded] = useState<string | null>(activeGroup);
++  const [open, setOpen] = useState(false);
++  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 820px)').matches);
++  const panel = useRef<HTMLElement>(null);
++  const trigger = useRef<HTMLButtonElement>(null);
++  const current = [adminHome, ...adminNavigationGroups.flatMap(group => group.items), adminSync].find(item => adminItemMatches(item, pathname, search));
++  useEffect(() => { setExpanded(activeGroup); setOpen(false); }, [pathname, search, activeGroup]);
++  useEffect(() => {
++    const query = window.matchMedia('(max-width: 820px)');
++    const update = () => { setMobile(query.matches); setOpen(false); };
++    query.addEventListener('change', update);
++    return () => query.removeEventListener('change', update);
++  }, []);
++  useEffect(() => {
++    if (!mobile || !open) return;
++    const previous = document.body.style.overflow;
++    document.body.style.overflow = 'hidden';
++    const frame = requestAnimationFrame(() => panel.current?.querySelector<HTMLButtonElement>('button')?.focus());
++    const keyboard = (event: KeyboardEvent) => {
++      if (event.key === 'Escape') { event.preventDefault(); setOpen(false); }
++      if (event.key !== 'Tab') return;
++      const items = [...(panel.current?.querySelectorAll<HTMLElement>('a[href], button') ?? [])].filter(el => el.getClientRects().length);
++      const first = items[0], last = items[items.length - 1];
++      if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
++      else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first?.focus(); }
++    };
++    document.addEventListener('keydown', keyboard);
++    return () => { cancelAnimationFrame(frame); document.body.style.overflow = previous; document.removeEventListener('keydown', keyboard); trigger.current?.focus(); };
++  }, [mobile, open]);
++  function destination(item: NavigationItem) {
++    const Icon = item.icon;
++    const active = adminItemMatches(item, pathname, search);
++    return <Link key={item.path} to={item.path} className={`admin-destination${active ? ' selected' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={18} /><span>{item.label}</span></Link>;
++  }
++  return <>
++    <div className="admin-mobile-bar"><button ref={trigger} aria-expanded={open} aria-controls="admin-menu" onClick={() => setOpen(true)}><Menu size={20} /> Menú</button><span>{current?.label ?? 'Administración'}</span></div>
++    {mobile && open && <div className="admin-backdrop" onClick={() => setOpen(false)} aria-hidden="true" />}
++    <aside ref={panel} id="admin-menu" className={`role-nav admin-nav${open ? ' is-open' : ''}`} role={mobile && open ? 'dialog' : undefined} aria-modal={mobile && open ? true : undefined} aria-label="Menú de administración">
++      <div className="admin-nav-heading"><div><small>MATCA</small><strong>Administración</strong></div><button className="admin-drawer-close" onClick={() => setOpen(false)} aria-label="Cerrar menú"><X size={20} /></button></div>
++      <nav aria-label="Navegación principal" className="admin-nav-scroll">
++        {destination(adminHome)}
++        <p className="admin-nav-caption">ESPACIOS DE TRABAJO</p>
++        {adminNavigationGroups.map(group => { const Icon = group.icon; return <div className="admin-nav-group" key={group.id}>
++          <button className={`admin-group-toggle${activeGroup === group.id ? ' current-group' : ''}`} aria-expanded={expanded === group.id} aria-controls={`nav-${group.id}`} onClick={() => setExpanded(expanded === group.id ? null : group.id)}><Icon size={19} /><span>{group.label}</span><ChevronDown size={15} className={expanded === group.id ? 'rotated' : ''} /></button>
++          <div id={`nav-${group.id}`} hidden={expanded !== group.id} className="admin-group-links">{group.items.map(destination)}</div>
++        </div>; })}
++      </nav>
++      <div className="admin-nav-footer">{destination(adminSync)}<small>Estado y pendientes del dispositivo</small></div>
++    </aside>
++  </>;
++}
+--- published/src/components/layout/admin-navigation.css
++++ preview/src/components/layout/admin-navigation.css
+@@ -0,0 +1,6 @@
++.app-frame.admin-frame{grid-template-columns:264px minmax(0,1fr)}
++.role-nav.admin-nav{position:sticky;top:72px;height:calc(100dvh - 72px);padding:0;display:flex;flex-direction:column;gap:0;background:#fff;border-right:1px solid #e2e8ed;min-width:0;align-self:start}
++.admin-nav-heading{padding:25px 22px 20px;display:flex;align-items:center;justify-content:space-between}.admin-nav-heading small{display:block;color:#0d9488;font-size:11px;letter-spacing:1.8px;font-weight:800;margin-bottom:5px}.admin-nav-heading strong{font-size:17px;color:#172f3b}
++.admin-nav-scroll{overflow-y:auto;flex:1;padding:0 12px 16px}.admin-nav-caption{font-size:10px;letter-spacing:1.15px;color:#7c8b96;padding:23px 12px 8px;margin:0;font-weight:700}
++.admin-destination,.admin-group-toggle{display:flex;align-items:center;gap:11px;width:100%;min-height:44px;border:0;border-radius:9px;padding:11px 12px;text-decoration:none;color:#526472;background:transparent;font-size:13px;line-height:1.35;text-align:left;box-sizing:border-box;font-weight:500}.admin-destination svg,.admin-group-toggle svg{flex-shrink:0}.admin-destination:hover,.admin-group-toggle:hover{background:#f3f7f8;color:#174b47}.admin-destination.selected{background:#e8f5f1;color:#087f73;font-weight:700}.admin-group-toggle{margin-top:5px;color:#243e4c;font-weight:600}.admin-group-toggle span{flex:1}.admin-group-toggle.current-group{color:#087f73}.admin-group-toggle .rotated{transform:rotate(180deg)}.admin-group-links{margin:4px 0 9px 20px;padding-left:8px;border-left:1px solid #e1e9ec}.admin-group-links[hidden]{display:none}.admin-group-links .admin-destination{font-size:12.5px;min-height:39px;padding:10px;gap:9px}.admin-group-links svg{width:16px;height:16px}.admin-nav-footer{padding:12px;border-top:1px solid #e7edf0}.admin-nav-footer small{display:block;font-size:10px;color:#7c8b96;padding:5px 12px}.admin-mobile-bar,.admin-drawer-close{display:none}.admin-destination:focus-visible,.admin-group-toggle:focus-visible,.admin-mobile-bar button:focus-visible,.admin-drawer-close:focus-visible{outline:3px solid #0d9488;outline-offset:2px}
++@media(max-width:820px){.app-frame.admin-frame{display:block;padding-bottom:0}.admin-frame .app-content{padding:18px 16px}.admin-mobile-bar{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;background:white;border-bottom:1px solid #e2e8ed;gap:12px}.admin-mobile-bar button,.admin-drawer-close{display:flex;align-items:center;gap:8px;background:white;border:1px solid #dce5e9;border-radius:8px;padding:9px;color:#24434a}.admin-mobile-bar span{font-size:12px;color:#607480;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.role-nav.admin-nav{position:fixed;z-index:51;top:0;bottom:0;left:0;right:auto;width:min(320px,90vw);height:100dvh;visibility:hidden;transform:translateX(-100%);padding:0;display:flex;overflow:visible}.role-nav.admin-nav.is-open{visibility:visible;transform:translateX(0)}.admin-backdrop{position:fixed;inset:0;background:#102b3b80;z-index:50}.admin-nav-heading{padding-top:24px}.admin-nav-footer{padding-bottom:calc(12px + env(safe-area-inset-bottom))}}
+--- published/src/features/production/StaffAdmin.tsx
++++ preview/src/features/production/StaffAdmin.tsx
+@@ -9,8 +9,9 @@
+   const workspace = useStaffWorkspace();
+   const { data, busy, run } = workspace;
+   const { currentOperator } = useAuth();
+-  const [params] = useSearchParams();
+-  const [tab, setTab] = useState<'tasks' | 'team' | 'payments'>(mode === 'team' ? 'team' : 'tasks');
++  const [params, setParams] = useSearchParams();
++  const tab = mode === 'orders' ? 'tasks' : params.get('tab') === 'payments' ? 'payments' : 'team';
++  function setTab(value: 'team' | 'payments') { const next = new URLSearchParams(params); next.set('tab', value); setParams(next); }
+   const [workerId, setWorkerId] = useState(params.get('worker') ?? '');
+   const [area, setArea] = useState<ProductionArea>('pack');
+   const [salary, setSalary] = useState('');
+--- published/src/pages/RoutesPage.tsx
++++ preview/src/pages/RoutesPage.tsx
+@@ -1,3 +1,4 @@
++import { Link } from 'react-router-dom';
+ import { FormEvent, lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+ import { ArrowRight, CalendarDays, Check, ChevronDown, LocateFixed, MapPin, MoreHorizontal, Pencil, Plus, RotateCcw, Route as RouteIcon, Save, Store as StoreIcon, Trash2, UserRound, X } from 'lucide-react';
+ import { routeMapStops } from '@/features/routes/routeMapModel';
+@@ -750,6 +751,7 @@
+     <div className="page routes-page">
+       <p className="section-kicker">MODULO</p>
+       <h2>Rutas</h2>
++      {primaryRole === 'Administrador' && <Link className="button-secondary" to="/asignaciones-ruta">Asignar responsables</Link>}
+ 
+       <section style={cardStyle}>
+         <h3 style={{ marginTop: 0 }}>Rutas fijas inteligentes</h3>
+--- published/src/pages/RoleHomePage.tsx
++++ preview/src/pages/RoleHomePage.tsx
+@@ -1,6 +1,6 @@
+-import { useEffect, useMemo, useState } from 'react';
++import { AdminOverview } from './AdminOverview';
++import { useEffect, useState } from 'react';
+ import { Link, Navigate } from 'react-router-dom';
+-import { AlertTriangle, Brain, CheckCircle2, ClipboardCheck, Factory, Map as MapIcon, Package, Route, ShoppingCart, Store, Truck, Users } from 'lucide-react';
+ import { useAuth } from '@/app/providers/AuthProvider';
+ import { offlineDb } from '@/lib/offline/db';
+ import { canonicalCommercialRows } from '@/domain/seller-operation/journeyPeriod';
+@@ -17,8 +17,8 @@
+     body: 'Seguimiento de vendedores, rutas activas, alertas y cierres.',
+   },
+   Administrador: {
+-    title: 'Administracion MATCA',
+-    body: 'Control de catalogos, rutas, carga, inventario, usuarios y configuracion.',
++    title: 'Tu operación, en orden',
++    body: 'Revisa los pendientes y continúa con el trabajo de hoy.',
+   },
+   Prospector: {
+     title: 'Prospeccion',
+@@ -33,21 +33,6 @@
+     body: 'Consulta inventario propio, entradas, ventas y liquidaciones sin usar el proceso productivo MATCA.',
+   },
+ } as const;
+-
+-const adminFlow = [
+-  { title: 'Monitoreo', text: 'Rutas, vendedores y alertas del dia.', to: '/monitoreo', icon: MapIcon },
+-  { title: 'Rutas', text: 'Planea, revisa y ordena la operacion.', to: '/rutas', icon: Route },
+-  { title: 'Carga', text: 'Entrega producto al vendedor.', to: '/carga', icon: Truck },
+-  { title: 'Liquidaciones', text: 'Recibe y cierra jornadas.', to: '/liquidaciones', icon: ClipboardCheck },
+-];
+-
+-const adminSupport = [
+-  { title: 'Productos', to: '/productos', icon: Package },
+-  { title: 'Tiendas', to: '/tiendas', icon: Store },
+-  { title: 'Ventas', to: '/ventas', icon: ShoppingCart },
+-  { title: 'Produccion', to: '/produccion', icon: Factory },
+-  { title: 'Equipo', to: '/equipo', icon: Users },
+-];
+ 
+ type OperationalSignals = {
+   pendingLiquidations: number;
+@@ -61,18 +46,6 @@
+   storeRecommendation: string;
+ };
+ 
+-type InsightGroup = 'Siguiente accion' | 'Alertas' | 'Oportunidades' | 'Soporte operativo';
+-type InsightPriority = 'Alta' | 'Media' | 'Baja';
+-type OperationalInsight = {
+-  title: string;
+-  text: string;
+-  reason: string;
+-  to: string;
+-  tone: 'ok' | 'warning' | 'info';
+-  group: InsightGroup;
+-  priority: InsightPriority;
+-};
+-
+ const EMPTY_SIGNALS: OperationalSignals = {
+   pendingLiquidations: 0,
+   pendingLoads: 0,
+@@ -87,10 +60,11 @@
+ 
+ export function RoleHomePage() {
+   const { primaryRole } = useAuth();
++  const [signalsReady, setSignalsReady] = useState(false);
++  const [signalsError, setSignalsError] = useState(false);
+   const [signals, setSignals] = useState<OperationalSignals>(EMPTY_SIGNALS);
+   const content = primaryRole ? homeCopy[primaryRole] : null;
+   const isAdmin = primaryRole === 'Administrador';
+-  const insights = useMemo(() => buildOperationalInsights(signals), [signals]);
+ 
+   useEffect(() => {
+     if (!isAdmin) return;
+@@ -129,7 +103,7 @@
+       setSignals({
+         pendingLiquidations: pendingClosures.length,
+         pendingLoads: pendingLoads.length,
+-        syncIssues: syncQueue.filter((record) => String(record.status ?? '').toLowerCase() === 'failed').length,
++        syncIssues: syncQueue.filter((record) => ['error', 'failed'].includes(String(record.status ?? '').toLowerCase())).length,
+         inventoryRisks: inventory.filter((item) => Number(item.quantity ?? 0) <= 0).length,
+         salesToday: sales.filter((sale) => String(sale.created_at ?? sale.createdAt ?? '').startsWith(today)).length,
+         routeRecommendation: buildRouteRecommendation(pendingClosures, visits, routeStops),
+@@ -139,7 +113,7 @@
+       });
+     }
+ 
+-    void loadSignals();
++    void loadSignals().then(() => { if (!cancelled) setSignalsReady(true); }).catch(() => { if (!cancelled) setSignalsError(true); });
+ 
+     return () => {
+       cancelled = true;
+@@ -170,210 +144,9 @@
+         </div>
+       </header>
+ 
+-      {isAdmin ? (
+-        <>
+-          <section className="role-home-panel">
+-            <div className="role-home-panel-header">
+-              <div>
+-                <p className="section-kicker">Flujo operativo</p>
+-                <h3>Trabajo del dia</h3>
+-              </div>
+-              <span>Orden recomendado</span>
+-            </div>
+-            <div className="role-home-flow">
+-              {adminFlow.map((item, index) => {
+-                const Icon = item.icon;
+-                return (
+-                  <Link key={item.to} to={item.to} className="role-home-flow-card">
+-                    <div className="role-home-step">{index + 1}</div>
+-                    <div className="role-home-card-icon">
+-                      <Icon size={22} />
+-                    </div>
+-                    <strong>{item.title}</strong>
+-                    <p>{item.text}</p>
+-                  </Link>
+-                );
+-              })}
+-            </div>
+-          </section>
+-
+-          <section className="role-home-panel">
+-            <div className="role-home-panel-header">
+-              <div>
+-                <p className="section-kicker">Inteligencia operativa</p>
+-                <h3>Prioridades sugeridas</h3>
+-              </div>
+-              <span>{insights.summary}</span>
+-            </div>
+-            <div className="role-home-insight-groups">
+-              {insights.groups.map((group) => (
+-                <section key={group.title} className="role-home-insight-group">
+-                  <div className="role-home-insight-group-header">
+-                    <strong>{group.title}</strong>
+-                    <span>{group.items.length}</span>
+-                  </div>
+-                  <div className="role-home-insights">
+-                    {group.items.map((item) => {
+-                      const Icon = item.tone === 'ok' ? CheckCircle2 : item.tone === 'warning' ? AlertTriangle : Brain;
+-                      return (
+-                        <Link key={`${group.title}-${item.title}`} to={item.to} className={`role-home-insight ${item.tone}`}>
+-                          <Icon size={22} />
+-                          <div>
+-                            <div className="role-home-insight-topline">
+-                              <strong>{item.title}</strong>
+-                              <span className={`role-home-priority ${item.priority.toLowerCase()}`}>{item.priority}</span>
+-                            </div>
+-                            <p>{item.text}</p>
+-                            <small>Porque: {item.reason}</small>
+-                          </div>
+-                        </Link>
+-                      );
+-                    })}
+-                  </div>
+-                </section>
+-              ))}
+-            </div>
+-          </section>
+-
+-          <section className="role-home-panel">
+-            <div className="role-home-panel-header">
+-              <div>
+-                <p className="section-kicker">Gestion</p>
+-                <h3>Accesos de soporte</h3>
+-              </div>
+-            </div>
+-            <div className="role-home-support">
+-              {adminSupport.map((item) => {
+-                const Icon = item.icon;
+-                return (
+-                  <Link key={item.to} to={item.to} className="role-home-support-link">
+-                    <Icon size={20} />
+-                    <span>{item.title}</span>
+-                  </Link>
+-                );
+-              })}
+-            </div>
+-          </section>
+-        </>
+-      ) : null}
++      {isAdmin && <AdminOverview signals={signals} signalsReady={signalsReady} signalsError={signalsError} />}
+     </div>
+   );
+-}
+-
+-function buildOperationalInsights(signals: OperationalSignals) {
+-  const items: OperationalInsight[] = [];
+-
+-  if (signals.pendingLiquidations > 0) {
+-    items.push({
+-      title: 'Liquidaciones pendientes',
+-      text: `${signals.pendingLiquidations} ruta(s) requieren cierre o revision del supervisor.`,
+-      reason: 'hay rutas finalizadas que aun no quedan cerradas administrativamente.',
+-      to: '/liquidaciones',
+-      tone: 'warning',
+-      group: 'Siguiente accion',
+-      priority: 'Alta',
+-    });
+-  }
+-
+-  if (signals.pendingLoads > 0) {
+-    items.push({
+-      title: 'Carga por recibir',
+-      text: `${signals.pendingLoads} carga(s) todavia no impactan inventario del vendedor.`,
+-      reason: 'mientras no se reciban, el stock del vendedor puede verse incompleto.',
+-      to: '/carga',
+-      tone: 'warning',
+-      group: 'Siguiente accion',
+-      priority: 'Alta',
+-    });
+-  }
+-
+-  if (signals.inventoryRisks > 0) {
+-    items.push({
+-      title: 'Inventario con riesgo',
+-      text: `${signals.inventoryRisks} registro(s) estan sin stock o con existencia negativa.`,
+-      reason: 'un producto sin stock puede impedir ventas o provocar diferencias.',
+-      to: '/inventario',
+-      tone: 'warning',
+-      group: 'Alertas',
+-      priority: 'Alta',
+-    });
+-  }
+-
+-  if (signals.syncIssues > 0) {
+-    items.push({
+-      title: 'Sincronizacion tecnica',
+-      text: `${signals.syncIssues} error(es) tecnicos guardados. No bloquean la operacion, pero conviene revisarlos.`,
+-      reason: 'la informacion local esta guardada, pero falta revisar por que no subio al servidor.',
+-      to: '/sync',
+-      tone: 'info',
+-      group: 'Soporte operativo',
+-      priority: 'Baja',
+-    });
+-  }
+-
+-  items.push({
+-    title: 'Ruta sugerida',
+-    text: signals.routeRecommendation,
+-    reason: signals.pendingLiquidations > 0 ? 'cerrar rutas libera la jornada y evita acumulacion de pendientes.' : 'ayuda a mantener visible el orden de trabajo del dia.',
+-    to: '/monitoreo',
+-    tone: signals.pendingLiquidations > 0 ? 'warning' : 'info',
+-    group: signals.pendingLiquidations > 0 ? 'Siguiente accion' : 'Soporte operativo',
+-    priority: signals.pendingLiquidations > 0 ? 'Alta' : 'Baja',
+-  });
+-
+-  items.push({
+-    title: 'Carga recomendada',
+-    text: signals.loadRecommendation,
+-    reason: signals.pendingLoads > 0 || signals.inventoryRisks > 0 ? 'hay stock pendiente o productos que pueden quedarse cortos.' : 'no hay señales locales fuertes de reposicion urgente.',
+-    to: '/carga',
+-    tone: signals.inventoryRisks > 0 || signals.pendingLoads > 0 ? 'warning' : 'info',
+-    group: signals.inventoryRisks > 0 || signals.pendingLoads > 0 ? 'Siguiente accion' : 'Oportunidades',
+-    priority: signals.inventoryRisks > 0 || signals.pendingLoads > 0 ? 'Alta' : 'Media',
+-  });
+-
+-  items.push({
+-    title: 'Vendedor a revisar',
+-    text: signals.sellerRecommendation,
+-    reason: signals.sellerRecommendation.includes('conviene') || signals.sellerRecommendation.includes('pendiente') ? 'sus datos locales muestran algo que puede requerir apoyo.' : 'no hay diferencia fuerte entre visitas, ventas y cierres.',
+-    to: '/monitoreo',
+-    tone: signals.pendingLiquidations > 0 ? 'warning' : 'info',
+-    group: 'Alertas',
+-    priority: signals.pendingLiquidations > 0 ? 'Media' : 'Baja',
+-  });
+-
+-  items.push({
+-    title: 'Tienda prioritaria',
+-    text: signals.storeRecommendation,
+-    reason: signals.storeRecommendation.includes('vendio') ? 'tiene historial de venta y puede ser buena oportunidad.' : 'aparece como pendiente dentro de la ruta local.',
+-    to: '/rutas',
+-    tone: signals.storeRecommendation.includes('pendiente') ? 'warning' : 'info',
+-    group: signals.storeRecommendation.includes('vendio') ? 'Oportunidades' : 'Siguiente accion',
+-    priority: signals.storeRecommendation.includes('vendio') ? 'Media' : 'Alta',
+-  });
+-
+-  if (items.length === 0) {
+-    items.push({
+-      title: 'Operacion sin bloqueos locales',
+-      text: signals.salesToday > 0 ? `${signals.salesToday} venta(s) registradas hoy sin alertas criticas.` : 'No hay pendientes criticos detectados en la copia local.',
+-      reason: 'no se detectaron pendientes fuertes en la informacion guardada en este dispositivo.',
+-      to: '/monitoreo',
+-      tone: 'ok',
+-      group: 'Siguiente accion',
+-      priority: 'Baja',
+-    });
+-  }
+-
+-  const groupOrder: InsightGroup[] = ['Siguiente accion', 'Alertas', 'Oportunidades', 'Soporte operativo'];
+-  const priorityOrder: Record<InsightPriority, number> = { Alta: 0, Media: 1, Baja: 2 };
+-  const sortedItems = items.sort((left, right) => priorityOrder[left.priority] - priorityOrder[right.priority]);
+-  const groups = groupOrder
+-    .map((title) => ({ title, items: sortedItems.filter((item) => item.group === title).slice(0, 3) }))
+-    .filter((group) => group.items.length > 0);
+-
+-  return {
+-    summary: items.some((item) => item.priority === 'Alta') ? 'Atencion recomendada' : 'Sin bloqueos criticos',
+-    groups,
+-  };
+ }
+ 
+ function buildRouteRecommendation(closures: Array<Record<string, unknown>>, visits: Array<Record<string, unknown>>, routeStops: Array<Record<string, unknown>>) {
+--- published/src/pages/AdminOverview.tsx
++++ preview/src/pages/AdminOverview.tsx
+@@ -0,0 +1,27 @@
++import { Link } from 'react-router-dom';
++import { AlertTriangle, CheckCircle2, Map as MapIcon, Route, Truck, ClipboardCheck } from 'lucide-react';
++import './admin-home.css';
++type Counts = {salesToday:number;pendingLoads:number;pendingLiquidations:number;syncIssues:number;inventoryRisks:number};
++const adminFlow = [
++ { title: 'Monitoreo', text: 'Rutas, equipo y avance del día.', to: '/monitoreo', icon: MapIcon },
++ { title: 'Rutas', text: 'Organiza el recorrido y sus responsables.', to: '/rutas', icon: Route },
++ { title: 'Cargas', text: 'Prepara y revisa las entregas de producto.', to: '/carga', icon: Truck },
++ { title: 'Liquidaciones', text: 'Revisa y cierra las jornadas.', to: '/liquidaciones', icon: ClipboardCheck },
++];
++export function AdminOverview({signals,signalsReady,signalsError=false}:{signals:Counts;signalsReady:boolean;signalsError?:boolean}) {
++ return (<div className="admin-overview">
++        <div className="admin-overview-metrics" aria-label="Resumen operativo">
++          {[["Ventas registradas hoy", signals.salesToday, '/ventas'], ["Cargas pendientes", signals.pendingLoads, '/carga'], ["Liquidaciones pendientes", signals.pendingLiquidations, '/liquidaciones'], ["Errores de sincronización", signals.syncIssues, '/sync']].map(([label, count, path]) => <Link to={String(path)} key={String(path)}><span>{label}</span><strong>{signalsReady ? count : '—'}</strong><small>Ver detalle →</small></Link>)}
++        </div>
++        <section className="admin-overview-panel"><div className="admin-overview-title"><div><p className="section-kicker">SEGUIMIENTO</p><h3>Por atender</h3></div><span>Según los datos de este dispositivo</span></div>
++          {!signalsReady ? <p role="status">{signalsError ? 'No se pudo actualizar el resumen. Puedes abrir cada apartado desde el menú.' : 'Consultando el resumen…'}</p> : <div className="admin-overview-alerts">{[
++            {count: signals.pendingLiquidations, title: 'Liquidaciones pendientes', text: 'Revisa las jornadas que requieren cierre.', path: '/liquidaciones'},
++            {count: signals.pendingLoads, title: 'Cargas por recibir', text: 'Consulta las entregas pendientes de confirmar.', path: '/carga'},
++            {count: signals.syncIssues, title: 'Sincronización por revisar', text: 'Hay registros con error en este dispositivo.', path: '/sync'},
++            {count: signals.inventoryRisks, title: 'Existencias por revisar', text: 'Hay registros sin stock o con saldo negativo.', path: '/inventario'},
++          ].filter(item => item.count > 0).map(item => <Link key={item.path} to={item.path}><AlertTriangle size={19}/><div><strong>{item.title} <span>{item.count}</span></strong><p>{item.text}</p></div><span aria-hidden="true">→</span></Link>)}
++          {!signals.pendingLiquidations && !signals.pendingLoads && !signals.syncIssues && !signals.inventoryRisks && <p className="admin-overview-calm"><CheckCircle2 size={20}/> Sin pendientes detectados en los datos disponibles.</p>}</div>}
++        </section>
++        <section className="admin-overview-panel"><div className="admin-overview-title"><div><p className="section-kicker">OPERACIÓN</p><h3>Accesos del día</h3></div></div><div className="admin-overview-shortcuts">{adminFlow.map(item => { const Icon = item.icon; return <Link to={item.to} key={item.to}><Icon size={22}/><strong>{item.title === 'Carga' ? 'Cargas' : item.title}</strong><span>{item.text}</span></Link>; })}</div></section>
++      </div>);
++}
+--- published/src/pages/admin-home.css
++++ preview/src/pages/admin-home.css
+@@ -0,0 +1 @@
++.admin-overview{display:grid;gap:22px}.admin-overview-metrics{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}.admin-overview-metrics>a{background:#fff;border:1px solid #e0e8ed;padding:22px;border-radius:14px;display:flex;flex-direction:column;text-decoration:none;color:#172f3b;gap:12px}.admin-overview-metrics span{font-size:13px;color:#637986}.admin-overview-metrics strong{font-size:30px;line-height:1;font-weight:650}.admin-overview-metrics small{font-size:11px;color:#087f73}.admin-overview-panel{padding:25px;background:#fff;border:1px solid #e0e8ed;border-radius:14px}.admin-overview-title{display:flex;justify-content:space-between;gap:14px;align-items:center;margin-bottom:20px}.admin-overview-title h3{margin:5px 0 0;font-size:19px}.admin-overview-title>span{font-size:11px;color:#7a8a96}.admin-overview-alerts{display:grid;gap:10px}.admin-overview-alerts>a{display:flex;align-items:center;gap:14px;border:1px solid #eee7d3;background:#fffdf7;border-radius:10px;padding:16px;text-decoration:none;color:#6d5527}.admin-overview-alerts>a>div{flex:1}.admin-overview-alerts strong{font-size:14px}.admin-overview-alerts strong span{margin-left:8px;font-size:12px;border-radius:20px;background:#f4ecd5;padding:3px 8px}.admin-overview-alerts p{font-size:12px;margin:6px 0 0;color:#7a7465}.admin-overview-calm{display:flex;gap:10px;align-items:center;padding:14px;color:#087f73!important;background:#eef8f4;border-radius:9px}.admin-overview-shortcuts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}.admin-overview-shortcuts a{display:flex;flex-direction:column;gap:12px;padding:18px;border:1px solid #e5edef;border-radius:10px;text-decoration:none;color:#263f4a}.admin-overview-shortcuts svg{color:#087f73}.admin-overview-shortcuts strong{font-size:14px}.admin-overview-shortcuts span{font-size:12px;color:#72858f;line-height:1.5}.admin-overview a:hover{border-color:#70b4a8}.admin-overview a:focus-visible{outline:3px solid #0d9488;outline-offset:2px}@media(max-width:1100px){.admin-overview-metrics,.admin-overview-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:520px){.admin-overview{gap:16px}.admin-overview-metrics{gap:10px}.admin-overview-metrics>a{padding:16px;gap:10px}.admin-overview-metrics span{font-size:12px}.admin-overview-panel{padding:18px}.admin-overview-title{align-items:start;flex-direction:column;gap:8px}.admin-overview-shortcuts{gap:10px}.admin-overview-shortcuts a{padding:14px}.admin-overview-alerts>a{padding:12px;gap:10px}}

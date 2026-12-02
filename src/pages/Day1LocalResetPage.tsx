@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthProvider';
 import {
   getDay1LocalResetPlan,
@@ -72,6 +73,13 @@ export function Day1LocalResetPage() {
     }
   }
 
+  if (!import.meta.env.DEV) return (
+    <main className="page">
+      <h1>Datos locales protegidos</h1>
+      <p>La limpieza antigua esta deshabilitada. Tus movimientos y capturas permanecen en este dispositivo.</p>
+      <Link to="/sync">Ir a Sync</Link>
+    </main>
+  );
   return (
     <div className="page">
       <p className="section-kicker">DAY-1 RESET</p>
@@ -90,7 +98,7 @@ export function Day1LocalResetPage() {
 
       <section style={panelStyle}>
         <h3>Datos que se conservan</h3>
-        <p>Perfil/autenticacion local para no cerrar la sesion del administrador.</p>
+        <p>Perfil/autenticacion local para no cerrar la sesion actual.</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
           {plan.preservedTables.map((table) => (
             <span key={table} style={pillStyle('ok')}>{table}</span>
@@ -141,7 +149,7 @@ export function Day1LocalResetPage() {
       {result ? (
         <section style={panelStyle}>
           <h3>Resultado</h3>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: '10px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 160px), 1fr))', gap: '10px' }}>
             <Metric label="IndexedDB" value={result.databaseName} />
             <Metric label="Version Dexie" value={result.dexieVersion} />
             <Metric label="Productos descargados" value={result.bootstrap.products} />
@@ -150,6 +158,12 @@ export function Day1LocalResetPage() {
             <Metric label="SyncQueue final" value={getTableResult(result, 'syncQueue')} />
             <Metric label="Epoch confirmado" value={result.confirmedDataEpoch} />
           </div>
+
+          {result.bootstrap.stores === 0 ? (
+            <p style={{ marginTop: '12px', padding: '12px', border: '1px solid #f0b429', borderRadius: '8px', background: '#fff8e6', color: '#704800', fontWeight: 700 }}>
+              El dispositivo ya quedo restablecido. Este perfil no recibio tiendas generales durante la limpieza; entra a Ruta o Sync para descargar las tiendas que tenga asignadas.
+            </p>
+          ) : null}
 
           <h4>LocalStorage operativo eliminado</h4>
           <p>{result.removedLocalStorageKeys.length ? result.removedLocalStorageKeys.join(', ') : 'No habia llaves operativas en localStorage.'}</p>

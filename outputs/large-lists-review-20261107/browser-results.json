@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "checks": [
+    "Stores: 1301 fetched, 25 rendered, later-page search and draft preserved",
+    "Stores: account scope resets old rows and editor",
+    "Stores: late prior-account response ignored",
+    "Reports: full 55-sale totals and detail retained; paging/search do not repeat chart or ranking calculations",
+    "Monitor: 51 workers retained, 25 cards per page, search covers whole team"
+  ],
+  "realOperations": 0
+}

@@ -1,0 +1,61 @@
+{
+  "environment": "isolated PGlite PostgreSQL; synthetic stores, not phone timing",
+  "stores": 120,
+  "routeCopies": 2,
+  "samples": 3,
+  "before": {
+    "full": {
+      "medianMs": 128.396,
+      "samplesMs": [
+        116.917,
+        128.396,
+        167.671
+      ]
+    },
+    "quiet": {
+      "medianMs": 143.448,
+      "samplesMs": [
+        150.237,
+        143.448,
+        114.67
+      ]
+    }
+  },
+  "after": {
+    "full": {
+      "medianMs": 124.676,
+      "samplesMs": [
+        98.884,
+        131.884,
+        124.676
+      ]
+    },
+    "quiet": {
+      "medianMs": 118.862,
+      "samplesMs": [
+        121.095,
+        106.388,
+        118.862
+      ]
+    }
+  },
+  "rollbackControl": {
+    "full": {
+      "medianMs": 113.985,
+      "samplesMs": [
+        147.37,
+        113.249,
+        113.985
+      ]
+    },
+    "quiet": {
+      "medianMs": 150.067,
+      "samplesMs": [
+        133.831,
+        160.188,
+        150.067
+      ]
+    }
+  },
+  "exactPackets": true
+}

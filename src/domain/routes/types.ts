@@ -2,6 +2,8 @@ export type RouteSummary = {
   id: string;
   code: string;
   name: string;
+  owner_operator_id?: string | null;
+  visit_day?: string | null;
 };
 
 export type StoreLocation = {
@@ -14,6 +16,12 @@ export type StoreLocation = {
 };
 
 export type RouteStoreStop = {
+  recovery_id?: string;
+  recovery_source_date?: string;
+  visit_cycle_start_date?: string | null;
+  stop_kind?: 'route' | 'prospect';
+  prospect_id?: string;
+  daily_order_date?: string;
   id: string;
   route_id: string;
   store_id: string;
@@ -23,6 +31,10 @@ export type RouteStoreStop = {
     id: string;
     code: string | null;
     name: string;
+    visit_day?: string | null;
+    visit_frequency?: string | null;
+    operative_status?: string | null;
+    owner_operator_id?: string | null;
     store_locations?: StoreLocation[];
   } | null;
 };
@@ -39,9 +51,11 @@ export type RouteAssignment = {
 
 export type RouteVisit = {
   id: string;
+  deleted_at?: string | null;
   store_id: string;
   route_id: string | null;
   seller_id: string;
+  operator_id?: string | null;
   status: string;
   arrival_at: string | null;
   departure_at: string | null;
@@ -54,10 +68,12 @@ export type RouteExecution = {
   route_assignment_id: string | null;
   route_id: string;
   seller_id: string;
+  operator_id?: string | null;
   seller_load_id?: string | null;
   started_at: string | null;
   completed_at: string | null;
   current_store_id: string | null;
+  route_visit_day?: string | null;
   status: 'pending' | 'active' | 'completed';
 };
 

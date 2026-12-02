@@ -1,0 +1,32 @@
+{
+  "scope": [
+    "src/app/router.tsx",
+    "src/config/navigation.ts",
+    "src/features/reports/ChangesReports.tsx",
+    "src/features/reports/changes-reports.css",
+    "src/features/reports/changesReportApi.ts",
+    "src/features/reports/changesReportModel.ts",
+    "src/pages/ReportsPage.tsx"
+  ],
+  "base": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\commercial-map-release-20261130",
+  "stage": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\changes-history-review-20261130",
+  "preview": "http://127.0.0.1:4462/reportes?view=cambios",
+  "published": false,
+  "requiresMigration": false,
+  "visitsUnchanged": true,
+  "liquidationsUnchanged": true,
+  "inventoryUnchanged": true,
+  "monitoringUnchanged": true,
+  "commercialMapUnchanged": true,
+  "sourceHashes": {
+    "src/app/router.tsx": "fbfe3e7aa4c69273c591485571d8a91fad55245aa02845fa531d9f0b2ab8015b",
+    "src/config/navigation.ts": "8294e63d4b5aa1fb2a8563df1dc3ef20826e40a17527bbd0e09170ea7cde10e1",
+    "src/features/reports/ChangesReports.tsx": "7250a71eb3001b16f0b68fd2227ea001f6f66fe6c3d49d2d97b30616933233be",
+    "src/features/reports/changes-reports.css": "4be26ce9512e34dad5f24925814685d5a2f28c7bc081fc636c5cb66952d46026",
+    "src/features/reports/changesReportApi.ts": "e5a6c64339b7fd68b682d2f6512f0e0afea47c7945daae6826aa6ccfedf00e23",
+    "src/features/reports/changesReportModel.ts": "9a15219a944cc3545dab8a03d65dbfeb119719be4f7cbd4868b0713579298bf0",
+    "src/pages/ReportsPage.tsx": "ea394e98a3b82a0c339c95d24295ab31bd6cd91e7938d36508e10d711b85dba2"
+  },
+  "manualReviewPending": true,
+  "previewData": "Example records only, server reads stubbed, no real writes"
+}

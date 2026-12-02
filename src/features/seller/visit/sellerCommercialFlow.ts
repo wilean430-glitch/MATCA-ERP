@@ -117,6 +117,7 @@ export function mapPersistedSaleItemsToDraft(input: {
   products: Record<string, unknown>[];
 }): SaleDraftItem[] {
   return input.saleItems
+    .filter(item => !item.deleted_at && !item.superseded_by)
     .map((item) => {
       const productId = String(item.product_id ?? '');
       const product = input.products.find((entry) => String(entry.id ?? entry.local_id ?? entry.remote_id) === productId);

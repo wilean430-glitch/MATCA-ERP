@@ -1,0 +1,30 @@
+{
+  "target": "https://matca-p5hzt1xdk-matca-erp.vercel.app",
+  "results": [
+    {
+      "file": "/index.html",
+      "sha256": "0b585ec10ff5937decf7ea5d3a58e9cfab656213c92289be104a4a280049206d",
+      "matchesLocal": true
+    },
+    {
+      "file": "/sw.js",
+      "sha256": "676ee6926b121f4016d8eaf9446ae6c3bb4ee5a805825d8e7a70fb5794e3cec6",
+      "matchesLocal": true
+    },
+    {
+      "file": "/assets/index-CGbFDDI6.css",
+      "sha256": "59c82856ea7051b060b7d76bea92b1a9450b913d3226537b386b83e2be09e508",
+      "matchesLocal": true
+    },
+    {
+      "file": "/assets/index-C_qt038z.js",
+      "sha256": "da088fbdb539e7041c1a210c391b106e731698fdb63d2194027ecf69f7f9055e",
+      "matchesLocal": true
+    },
+    {
+      "file": "/assets/RoutePreviewMap-B163xoRF.js",
+      "sha256": "db48f10ff3d1457be849dcf15acbd433f8b1286c0d369847411517f24bcb4142",
+      "matchesLocal": true
+    }
+  ]
+}

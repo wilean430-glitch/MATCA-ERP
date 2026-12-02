@@ -1,0 +1,31 @@
+{
+  "hash": "20481eef",
+  "configHash": "e9150be7",
+  "lockfileHash": "0dcdb94f",
+  "browserHash": "29d5c4de",
+  "optimized": {
+    "react": {
+      "src": "../../../../../work/final-optimization-review-20261108/node_modules/react/index.js",
+      "file": "react.js",
+      "fileHash": "04b665ef",
+      "needsInterop": true
+    },
+    "react-dom/client": {
+      "src": "../../../../../work/final-optimization-review-20261108/node_modules/react-dom/client.js",
+      "file": "react-dom_client.js",
+      "fileHash": "4634f44c",
+      "needsInterop": true
+    },
+    "react/jsx-runtime": {
+      "src": "../../../../../work/final-optimization-review-20261108/node_modules/react/jsx-runtime.js",
+      "file": "react_jsx-runtime.js",
+      "fileHash": "27b49841",
+      "needsInterop": true
+    }
+  },
+  "chunks": {
+    "chunk-6ONT6JAI": {
+      "file": "chunk-6ONT6JAI.js"
+    }
+  }
+}

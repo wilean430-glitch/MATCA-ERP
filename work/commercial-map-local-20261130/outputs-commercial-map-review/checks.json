@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "markers": 130,
+  "checks": [
+    "permission",
+    "blue point",
+    "stable marker nodes on GPS",
+    "manual browse",
+    "hidden/resume",
+    "late GPS callback",
+    "single popup",
+    "no data reload",
+    "timeout/retry",
+    "denied",
+    "unmount cleanup",
+    "mobile widths 320/390/1280"
+  ],
+  "pageErrors": []
+}

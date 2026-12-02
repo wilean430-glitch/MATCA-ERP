@@ -1,0 +1,43 @@
+{
+  "stage": 3,
+  "implementation": "published",
+  "verification": "passed",
+  "productionPublished": true,
+  "supabaseChangesForStage3": false,
+  "baseline": "2026.11.26-audit.permissions.1",
+  "regressionSuites": 86,
+  "backupChecks": 22,
+  "durabilityChecks": 35,
+  "realBackupValidated": true,
+  "uiCheckedWidths": [
+    390,
+    1280
+  ],
+  "changedFiles": [
+    "src/features/denue/api.ts",
+    "src/features/denue/DenueSyncBridge.tsx",
+    "src/features/denue/productionWorkspace.ts",
+    "src/lib/offline/deviceTelemetry.ts",
+    "src/lib/offline/localRecovery.ts",
+    "src/lib/offline/syncCoordinator.ts",
+    "src/pages/SyncPage.tsx",
+    "src/lib/offline/denueRecoverySnapshot.ts",
+    "src/lib/offline/supplementalSync.ts",
+    "src/lib/offline/unifiedSyncStats.ts"
+  ],
+  "preview": "http://127.0.0.1:60517",
+  "prerequisites": {
+    "stages1and2Published": true,
+    "supabasePermissionsApplied": true,
+    "migration": "20261126215800"
+  },
+  "remainingStages": [
+    4,
+    5,
+    6,
+    7
+  ],
+  "production": "https://matca-erp.vercel.app",
+  "publishedAt": "2026-11-28T19:10:44.989Z",
+  "release": "2026.11.28-audit.recovery.1"
+}

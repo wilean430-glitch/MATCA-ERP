@@ -1,0 +1,50 @@
+{
+  "name": "matca-erp",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "npm run typecheck && node scripts/build-candidate.mjs",
+    "preview": "vite preview",
+    "lint": "eslint src api server",
+    "test:sync": "node scripts/run-sync-tests.cjs",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit --incremental false && tsc -p tsconfig.server.json",
+    "test:tooling": "node scripts/test-verification-tooling.cjs",
+    "test:security": "node --require ./scripts/test-source-guard.cjs scripts/test-route-permissions.cjs",
+    "verify": "node scripts/verify-candidate.cjs"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "5.9.2",
+    "@supabase/supabase-js": "2.106.2",
+    "@tanstack/react-query": "5.100.14",
+    "@vitejs/plugin-react": "4.7.0",
+    "dexie": "4.4.3",
+    "leaflet": "1.9.4",
+    "lucide-react": "0.468.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-hook-form": "7.77.0",
+    "react-leaflet": "4.2.1",
+    "react-router-dom": "7.18.5",
+    "typescript": "5.9.3",
+    "vite": "6.4.5",
+    "zod": "4.6.7",
+    "zustand": "4.5.7"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.5.8",
+    "@types/leaflet": "1.9.22",
+    "@types/node": "22.19.19",
+    "@types/react": "18.3.30",
+    "@types/react-dom": "18.3.7",
+    "eslint": "9.39.4",
+    "fake-indexeddb": "6.2.4",
+    "typescript-eslint": "8.72.1"
+  },
+  "overrides": {
+    "@typescript-eslint/typescript-estree": {
+      "minimatch": "11.0.5"
+    }
+  }
+}

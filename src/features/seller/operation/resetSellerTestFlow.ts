@@ -46,7 +46,7 @@ export async function resetSellerTestFlow(sellerId: string): Promise<SellerTestF
     throw new Error('Reiniciar flujo de pruebas solo esta disponible en modo desarrollo.');
   }
 
-  return offlineDb.transaction(
+  const result = await offlineDb.transaction(
     'rw',
     [
       offlineDb.routeExecutions,
@@ -161,13 +161,32 @@ export async function resetSellerTestFlow(sellerId: string): Promise<SellerTestF
       };
     },
   );
+
+  clearSellerTestFlowSnapshots(sellerId);
+  return result;
 }
 
-export async function createFallbackTestLoadForSeller(sellerId: string) {
+function clearSellerTestFlowSnapshots(sellerId: string) {
+  if (typeof window === 'undefined') return;
+
+  const visitPrefix = `matca:visit-flow:${sellerId}:`;
+  const inventoryPrefix = 'matca:paid-visit-inventory:';
+  for (const storage of [window.localStorage, window.sessionStorage]) {
+    const keys = Array.from({ length: storage.length }, (_, index) => storage.key(index)).filter(
+      (key): key is string => Boolean(key),
+    );
+    for (const key of keys) {
+      if (key.startsWith(visitPrefix) || key.startsWith(inventoryPrefix)) storage.removeItem(key);
+    }
+  }
+}
+
+export async function createFallbackTestLoadForSeller(sellerId: string, operatorId?: string | null) {
   if (!import.meta.env.DEV) return false;
 
-  const assignment = await getRouteAssignmentOfflineFirst(sellerId).catch(() => null);
+  const assignment = await getRouteAssignmentOfflineFirst(sellerId, operatorId ?? null).catch(() => null);
   if (!assignment) return false;
+  const routeOperatorId = assignment.routes?.owner_operator_id ?? operatorId ?? null;
 
   const { data, error } = await supabase.from('products').select('*').order('name').limit(50);
   if (error) return false;
@@ -179,6 +198,7 @@ export async function createFallbackTestLoadForSeller(sellerId: string) {
   await createRouteLoad({
     sellerId,
     actor: 'Modo de pruebas',
+    operatorId: routeOperatorId,
     routePlanId: assignment.route_id,
     loadPlanId: null,
     items: products.slice(0, 3).map((product) => ({
@@ -190,11 +210,12 @@ export async function createFallbackTestLoadForSeller(sellerId: string) {
   return true;
 }
 
-export async function createFictitiousTestLoadForSeller(sellerId: string) {
+export async function createFictitiousTestLoadForSeller(sellerId: string, operatorId?: string | null) {
   if (!import.meta.env.DEV) return false;
 
-  const assignment = await getRouteAssignmentOfflineFirst(sellerId).catch(() => null);
+  const assignment = await getRouteAssignmentOfflineFirst(sellerId, operatorId ?? null).catch(() => null);
   if (!assignment) return false;
+  const routeOperatorId = assignment.routes?.owner_operator_id ?? operatorId ?? null;
 
   const { data, error } = await supabase.from('products').select('*').order('name').limit(50);
   if (error) return false;
@@ -221,6 +242,7 @@ export async function createFictitiousTestLoadForSeller(sellerId: string) {
       local_id: fakeLoadId,
       remote_id: null,
       seller_id: sellerId,
+      operator_id: routeOperatorId,
       route_plan_id: assignment.route_id,
       load_plan_id: null,
       load_number: 'Carga de prueba',
@@ -244,6 +266,8 @@ export async function createFictitiousTestLoadForSeller(sellerId: string) {
         remote_id: null,
         seller_load_id: fakeLoadId,
         product_id: String(product.id),
+        owner_operator_id: String(product.owner_operator_id ?? routeOperatorId ?? '') || null,
+        custodian_operator_id: routeOperatorId,
         product_name: String(product.name ?? 'Producto de prueba'),
         quantity,
         planned_quantity: quantity,

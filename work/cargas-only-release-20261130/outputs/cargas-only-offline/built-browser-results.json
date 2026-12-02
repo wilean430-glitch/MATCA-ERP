@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "stage": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\cargas-only-release-20261130",
+  "release": "2026.11.30-loads.confirmation.1",
+  "assets": 180,
+  "checks": [
+    "320: real compiled login, all JS/CSS cached, nine unopened pages imported offline, offline reload, no overflow or runtime errors",
+    "390: real compiled login, all JS/CSS cached, nine unopened pages imported offline, offline reload, no overflow or runtime errors",
+    "1440: real compiled login, all JS/CSS cached, nine unopened pages imported offline, offline reload, no overflow or runtime errors"
+  ],
+  "externalRequestsAllowed": false,
+  "realOperations": 0
+}

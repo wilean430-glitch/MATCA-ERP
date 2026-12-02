@@ -11,8 +11,8 @@ import type {
 } from '@/domain/seller-operation/states';
 
 export function mapLegacyLoadStatus(status: unknown): SellerLoadState {
-  if (status === 'received' || status === 'RECIBIDA') return 'RECIBIDA';
-  if (status === 'cancelled' || status === 'canceled' || status === 'CANCELADA') return 'CANCELADA';
+  if (['received', 'RECIBIDA', 'recibida', 'recibida_conforme', 'recibida_con_diferencias', 'iniciada', 'cerrada'].includes(String(status))) return 'RECIBIDA';
+  if (['cancelled', 'canceled', 'CANCELADA', 'cancelada'].includes(String(status))) return 'CANCELADA';
   return 'PENDIENTE';
 }
 

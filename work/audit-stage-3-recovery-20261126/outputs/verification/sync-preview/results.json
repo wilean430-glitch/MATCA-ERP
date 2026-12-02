@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "widths": [
+    390,
+    1280
+  ],
+  "scenarios": [
+    "contact",
+    "sale",
+    "error",
+    "ready"
+  ],
+  "realSyncPage": true,
+  "backendRequestsAllowed": false,
+  "realOperations": 0
+}

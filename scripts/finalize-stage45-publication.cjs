@@ -1,0 +1,10 @@
+const fs=require('node:fs');
+const auditPath='backups/audit-closures-routes-release-20261128.json',audit=JSON.parse(fs.readFileSync(auditPath));
+const proof=JSON.parse(fs.readFileSync('outputs/audit-closures-routes-release-20261128/public.json'));
+if(!proof.passed||!proof.allOfflineAssetsAccessible||proof.stages6and7Included)throw Error('Publication proof incomplete');
+Object.assign(audit,{deploymentId:'dpl_5F3qdBhs3uGsYmCer5C1vbEtERVw',deployment:'https://matca-msc4ct2z0-matca-erp.vercel.app',production:proof.origin,publishedAt:proof.checkedAt,verified:proof,supabaseApplied:true,migrationVersion:'20261128191716'});
+fs.writeFileSync(auditPath,JSON.stringify(audit,null,2));
+const p=audit.reviewSource+'/review/status.json',status=JSON.parse(fs.readFileSync(p));
+Object.assign(status,{implementation:'published',productionPublished:true,supabaseApplied:true,release:audit.release,production:audit.production,publishedAt:audit.publishedAt,migrationVersion:audit.migrationVersion});fs.writeFileSync(p,JSON.stringify(status,null,2));
+const h=audit.reviewSource+'/review/index.html';let html=fs.readFileSync(h,'utf8');html=html.replace('<main>','<main><p class="notice"><strong>Etapas 4 y 5 publicadas el 28 de noviembre.</strong> Ajuste de Supabase aplicado y registrado. Las etapas 6 y 7 se revisan por separado.</p>').replace('Las etapas 4 y 5 están preparadas únicamente en esta computadora. No se ha aplicado su cambio de Supabase.','Las etapas 4 y 5 ya están publicadas; su ajuste de Supabase está aplicado.').replace('Supabase: preparado, sin aplicar.','Supabase: aplicado y verificado.').replace('Probado en PostgreSQL local; no aplicado en producción','Probado localmente y aplicado en producción').replace('Migración pendiente','Migración aplicada');fs.writeFileSync(h,html);
+console.log(JSON.stringify({published:true,supabaseApplied:true,release:audit.release,stages6and7Published:false}));

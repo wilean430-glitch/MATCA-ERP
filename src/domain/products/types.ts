@@ -12,6 +12,16 @@ const optionalNullableTrimmedString = z.preprocess((value) => {
   return parsed.length > 0 ? parsed : null;
 }, z.string().nullable().optional());
 
+// Full/create forms historically normalize missing text to null. Partial edits
+// must retain omitted fields instead of clearing them during validation.
+function retainOptionalTextDefaults<T extends Record<string, unknown>>(value: T): T {
+  const normalized: Record<string, unknown> = { ...value };
+  for (const field of ['flavor', 'presentation', 'internal_code', 'barcode', 'category', 'brand', 'unit', 'photo_path', 'description']) {
+    if (normalized[field] === undefined) normalized[field] = null;
+  }
+  return normalized as T;
+}
+
 const optionalNonNegativeNumber = z.preprocess((value) => {
   if (value === null || value === undefined || value === '') return undefined;
   if (typeof value === 'number' && Number.isNaN(value)) return undefined;
@@ -50,7 +60,7 @@ const ProductBaseSchema = z.object({
   current_stock: optionalNonNegativeInteger,
   is_production: z.boolean().optional(),
   is_raw_material: z.boolean().optional(),
-  owner_operator_id: z.string().uuid().nullable().optional(),
+  owner_operator_id: z.guid().nullable().optional(),
 });
 
 export const ProductSchema = ProductBaseSchema.superRefine((value, ctx) => {
@@ -65,7 +75,7 @@ export const ProductSchema = ProductBaseSchema.superRefine((value, ctx) => {
       message: 'Stock máximo debe ser mayor o igual al stock mínimo.',
     });
   }
-});
+}).transform(retainOptionalTextDefaults);
 
 export type Product = z.infer<typeof ProductSchema>;
 
@@ -81,8 +91,9 @@ export const ProductCreateSchema = ProductBaseSchema.omit({ id: true }).superRef
       message: 'Stock máximo debe ser mayor o igual al stock mínimo.',
     });
   }
-});
+}).transform(retainOptionalTextDefaults);
 export type ProductCreate = z.infer<typeof ProductCreateSchema>;
+export type ProductCreateInput = z.input<typeof ProductCreateSchema>;
 
 export const ProductUpdateSchema = ProductBaseSchema.partial().superRefine((value, ctx) => {
   if (

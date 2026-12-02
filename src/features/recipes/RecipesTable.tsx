@@ -10,7 +10,7 @@ type Props = {
 export default function RecipesTable({ recipes, onView, onEdit }: Props) {
   return (
     <div className="product-table-wrapper">
-      <table className="product-table">
+      <table className="product-table mobile-records-table recipes-table">
         <thead>
           <tr>
             <th>Producto terminado</th>
@@ -23,18 +23,18 @@ export default function RecipesTable({ recipes, onView, onEdit }: Props) {
         <tbody>
           {recipes.map((recipe) => (
             <tr key={recipe.id} className="product-table-row">
-              <td>
+              <td className="record-main" data-label="Producto">
                 <strong>{recipe.productName}</strong>
                 <div className="table-secondary-text">SKU {recipe.productSku}</div>
               </td>
-              <td>{recipe.ingredients.length}</td>
-              <td>{new Date(recipe.updatedAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</td>
-              <td>
+              <td data-label="Ingredientes">{recipe.ingredients.length}</td>
+              <td data-label="Actualizacion">{new Date(recipe.updatedAt).toLocaleString('es-AR', { dateStyle: 'short', timeStyle: 'short' })}</td>
+              <td data-label="Estado">
                 <span className={`badge ${recipe.status === 'active' ? 'badge-success' : 'badge-muted'}`}>
                   {recipe.status === 'active' ? 'Activa' : 'Inactiva'}
                 </span>
               </td>
-              <td className="product-actions">
+              <td className="record-actions product-actions" data-label="Acciones">
                 <button type="button" className="icon-button" title="Ver" onClick={() => onView(recipe)}>
                   <Eye size={16} />
                 </button>

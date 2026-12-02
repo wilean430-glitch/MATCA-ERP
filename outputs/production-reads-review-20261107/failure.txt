@@ -1,0 +1,30 @@
+Datos ficticios · No se registran movimientos reales
+Apartado de prueba
+today
+stock
+history
+detail
+pay
+admin-orders
+admin-team
+
+PRODUCCIÓN
+
+Mi orden
+
+7 nov · Producción
+
+11111111 · 7 nov
+Pendiente
+Papa de prueba
+
+10 pzas
+
+Sellar
+
+Insumos para esta orden
+Materia prima de prueba
+Disponible: 20 kg
+1 kg
+Iniciar trabajo
+Volver a mi día

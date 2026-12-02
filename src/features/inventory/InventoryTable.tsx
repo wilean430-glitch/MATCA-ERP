@@ -9,6 +9,7 @@ type Props = {
 
 export default function InventoryTable({ products, onView }: Props) {
   return (
+    <>
     <div className="product-table-wrapper">
       <table className="product-table inventory-table">
         <thead>
@@ -66,6 +67,39 @@ export default function InventoryTable({ products, onView }: Props) {
         </tbody>
       </table>
     </div>
+    <div className="product-mobile-list inventory-mobile-list">
+      {products.map(product => {
+        const status = getInventoryStatus(product);
+        const metrics = getInventoryNumbers(product);
+        return (
+          <article key={product.id} className="product-mobile-card inventory-mobile-card">
+            <div className="product-mobile-card-header">
+              {product.photo_path ? (
+                <img src={product.photo_path} alt={product.name} className="product-image" />
+              ) : (
+                <div className="product-image placeholder"><ImageIcon size={18} /></div>
+              )}
+              <div className="product-mobile-title">
+                <strong>{product.name}</strong>
+                <span>SKU: {product.sku || '-'}</span>
+              </div>
+              <span className={`badge ${status.badgeClassName}`}>{status.label}</span>
+            </div>
+            <div className="inventory-mobile-stock">
+              <span>Piezas disponibles</span>
+              <strong>{metrics.stock}</strong>
+            </div>
+            <div className="inventory-mobile-details">
+              <span>{[product.category, product.brand].filter(Boolean).join(' · ')}</span>
+              <button type="button" className="icon-button" title="Ver producto" aria-label={`Ver ${product.name}`} onClick={() => onView(product)}>
+                <Eye size={18} />
+              </button>
+            </div>
+          </article>
+        );
+      })}
+    </div>
+    </>
   );
 }
 

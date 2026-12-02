@@ -1,0 +1,11 @@
+{
+  "passed": true,
+  "source": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\final-optimization-review-20261108",
+  "checks": [
+    "App scheduler plus three field screens share one upload/download; quiet page switch reuses it; manual sync and uploaded sales force a fresh download",
+    "Shared freshness expires at 30 seconds, is exact to role scope and is not reused after clock rollback",
+    "In-flight invalidation requires a later read; failures/warnings never become freshness; pending/error counts remain truthful",
+    "Account switch abandons old work, offline screens make no requests, team reads keep an explicit team scope"
+  ],
+  "productionMutations": 0
+}

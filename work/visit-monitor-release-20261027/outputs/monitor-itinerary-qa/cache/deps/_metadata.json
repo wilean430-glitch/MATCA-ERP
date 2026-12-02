@@ -1,0 +1,82 @@
+{
+  "hash": "636f090b",
+  "configHash": "7acdf2c9",
+  "lockfileHash": "15c6e26d",
+  "browserHash": "b69710c1",
+  "optimized": {
+    "react": {
+      "src": "../../../../../../node_modules/react/index.js",
+      "file": "react.js",
+      "fileHash": "03f46303",
+      "needsInterop": true
+    },
+    "react-dom": {
+      "src": "../../../../../../node_modules/react-dom/index.js",
+      "file": "react-dom.js",
+      "fileHash": "8b01f886",
+      "needsInterop": true
+    },
+    "react-dom/client": {
+      "src": "../../../../../../node_modules/react-dom/client.js",
+      "file": "react-dom_client.js",
+      "fileHash": "2e7896d9",
+      "needsInterop": true
+    },
+    "react/jsx-runtime": {
+      "src": "../../../../../../node_modules/react/jsx-runtime.js",
+      "file": "react_jsx-runtime.js",
+      "fileHash": "13db6edb",
+      "needsInterop": true
+    },
+    "react/jsx-dev-runtime": {
+      "src": "../../../../../../node_modules/react/jsx-dev-runtime.js",
+      "file": "react_jsx-dev-runtime.js",
+      "fileHash": "7a25e4f2",
+      "needsInterop": true
+    },
+    "react-router-dom": {
+      "src": "../../../../../../node_modules/react-router-dom/dist/index.js",
+      "file": "react-router-dom.js",
+      "fileHash": "60e630bb",
+      "needsInterop": false
+    },
+    "react-leaflet": {
+      "src": "../../../../../../node_modules/react-leaflet/lib/index.js",
+      "file": "react-leaflet.js",
+      "fileHash": "4efd0f21",
+      "needsInterop": false
+    },
+    "leaflet": {
+      "src": "../../../../../../node_modules/leaflet/dist/leaflet-src.js",
+      "file": "leaflet.js",
+      "fileHash": "326a4c14",
+      "needsInterop": true
+    },
+    "lucide-react": {
+      "src": "../../../../../../node_modules/lucide-react/dist/esm/lucide-react.js",
+      "file": "lucide-react.js",
+      "fileHash": "f9d7e4d6",
+      "needsInterop": false
+    },
+    "dexie": {
+      "src": "../../../../../../node_modules/dexie/import-wrapper.mjs",
+      "file": "dexie.js",
+      "fileHash": "76c9a9f6",
+      "needsInterop": false
+    }
+  },
+  "chunks": {
+    "chunk-HETHXRYF": {
+      "file": "chunk-HETHXRYF.js"
+    },
+    "chunk-JECH5NB3": {
+      "file": "chunk-JECH5NB3.js"
+    },
+    "chunk-3WW25BNV": {
+      "file": "chunk-3WW25BNV.js"
+    },
+    "chunk-G3PMV62Z": {
+      "file": "chunk-G3PMV62Z.js"
+    }
+  }
+}

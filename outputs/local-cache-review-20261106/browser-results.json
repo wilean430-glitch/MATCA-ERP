@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "nativeIndexedDB": true,
+  "widths": [
+    390,
+    1440
+  ],
+  "initialProductWrites": 200,
+  "quietProductWrites": 0,
+  "changedProductWrites": 1,
+  "pendingRowsProtected": true,
+  "offlineCapturePreserved": true,
+  "businessDataChanges": 0
+}

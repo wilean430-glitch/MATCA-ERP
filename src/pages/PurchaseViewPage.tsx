@@ -27,8 +27,11 @@ export function PurchaseViewPage() {
       return;
     }
 
-    setOrder(getPurchaseOrderById(id));
-    setLoading(false);
+    let cancelled = false;
+    void getPurchaseOrderById(id).then(order => { if (!cancelled) setOrder(order); })
+      .catch(error => { if (!cancelled) setToast({ type: 'error', message: error.message }); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, [id]);
 
   useEffect(() => {
@@ -160,7 +163,7 @@ export function PurchaseViewPage() {
               </div>
             </div>
             <div className="product-table-wrapper">
-              <table className="product-table purchase-detail-table">
+              <table className="product-table mobile-records-table purchase-detail-table">
                 <thead>
                   <tr>
                     <th>Producto</th>
@@ -172,13 +175,13 @@ export function PurchaseViewPage() {
                 <tbody>
                   {order.items.map((item) => (
                     <tr key={item.id} className="product-table-row">
-                      <td>
+                      <td className="record-main" data-label="Producto">
                         <strong>{item.productName}</strong>
                         <div className="table-secondary-text">SKU {item.productSku || '-'}</div>
                       </td>
-                      <td>{item.quantity}</td>
-                      <td>${item.unitCost.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
-                      <td>${item.subtotal.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
+                      <td data-label="Cantidad">{item.quantity}</td>
+                      <td data-label="Costo unitario">${item.unitCost.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
+                      <td data-label="Subtotal">${item.subtotal.toLocaleString('es-AR', { maximumFractionDigits: 2 })}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -225,7 +228,7 @@ export function PurchaseViewPage() {
               </div>
             </div>
             <div className="product-table-wrapper">
-              <table className="product-table purchase-events-table">
+              <table className="product-table mobile-records-table purchase-events-table">
                 <thead>
                   <tr>
                     <th>Fecha</th>
@@ -239,10 +242,10 @@ export function PurchaseViewPage() {
                     const date = new Date(event.createdAt);
                     return (
                       <tr key={event.id} className="product-table-row">
-                        <td>{date.toLocaleDateString('es-AR')}</td>
-                        <td>{date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</td>
-                        <td>{event.user}</td>
-                        <td>{event.action}</td>
+                        <td data-label="Fecha">{date.toLocaleDateString('es-AR')}</td>
+                        <td data-label="Hora">{date.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}</td>
+                        <td data-label="Usuario">{event.user}</td>
+                        <td data-label="Accion">{event.action}</td>
                       </tr>
                     );
                   })}

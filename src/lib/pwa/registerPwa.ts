@@ -1,6 +1,8 @@
 const UPDATE_EVENT = 'matca:pwa-update-available';
+export const APP_RELEASE = '2026.11.13-admin.itinerary.1';
 
 let refreshing = false;
+let updateRequested = false;
 
 export type MatcaPwaUpdateEvent = CustomEvent<{
   registration: ServiceWorkerRegistration;
@@ -10,7 +12,16 @@ export function registerMatcaPwa() {
   if (!('serviceWorker' in navigator) || import.meta.env.DEV) return;
 
   window.addEventListener('load', () => {
-    void navigator.serviceWorker.register('/sw.js').then((registration) => {
+    void navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' }).then((registration) => {
+      let lastChecked = 0;
+      const checkForUpdate = () => {
+        if (!navigator.onLine || document.visibilityState === 'hidden' || Date.now() - lastChecked < 60000) return;
+        lastChecked = Date.now();
+        void registration.update().catch(() => undefined);
+      };
+      window.addEventListener('online', checkForUpdate);
+      document.addEventListener('visibilitychange', checkForUpdate);
+      checkForUpdate();
       if (registration.waiting) {
         notifyUpdateAvailable(registration);
       }
@@ -25,18 +36,20 @@ export function registerMatcaPwa() {
           }
         });
       });
-    });
+    }).catch(() => undefined);
   });
 
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (refreshing) return;
+    if (refreshing || !updateRequested) return;
     refreshing = true;
     window.location.reload();
   });
 }
 
 export function applyMatcaPwaUpdate(registration: ServiceWorkerRegistration) {
-  registration.waiting?.postMessage({ type: 'SKIP_WAITING' });
+  updateRequested = true;
+  if (registration.waiting) registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+  else window.location.reload();
 }
 
 function notifyUpdateAvailable(registration: ServiceWorkerRegistration) {

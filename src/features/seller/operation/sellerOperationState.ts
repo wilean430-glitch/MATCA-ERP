@@ -13,6 +13,7 @@ import {
   type VisitaTienda,
 } from '@/domain/seller-operation';
 import { calculateSellerRouteProgress } from '@/features/seller/operation/sellerRouteProgress';
+import { isInJourneyPeriod } from '@/domain/seller-operation/journeyPeriod';
 
 export type OperationViewState = 'LOADING' | 'READY' | 'EMPTY_NO_ROUTE' | 'EMPTY_NO_LOAD' | 'EMPTY_NO_STORES' | 'ERROR';
 
@@ -36,7 +37,7 @@ export function selectPendingRouteLoad(loads: Record<string, unknown>[]) {
 
 export function selectCurrentRouteLoad(loads: Record<string, unknown>[], routeId?: string | null) {
   const routeLoads = routeId
-    ? loads.filter((load) => String(load.route_plan_id ?? load.route_id ?? '') === routeId || String(load.routePlanId ?? '') === routeId)
+    ? loads.filter((load) => String(load.route_id ?? load.route_plan_id ?? '') === routeId || String(load.routePlanId ?? '') === routeId)
     : loads;
 
   return routeLoads.find((load) => mapLegacyLoadStatus(load.status) !== 'CANCELADA') ?? null;
@@ -52,11 +53,15 @@ export function buildOperationState(
   pendingLoadItems: Record<string, unknown>[],
   sellerInventory: Record<string, unknown>[],
 ): OperationState {
-  const snapshot = buildSnapshot(sellerId, assignment, stops, visits, execution, currentLoad);
+  const scopedVisits = execution ? visits.filter(visit => isInJourneyPeriod(visit.arrival_at ?? visit.created_at, {
+    seller_id: sellerId, started_at: execution.started_at ?? '', finished_at: execution.completed_at,
+    status: execution.status === 'completed' ? 'completed' : 'active',
+  })) : [];
+  const snapshot = buildSnapshot(sellerId, assignment, stops, scopedVisits, execution, currentLoad);
   return {
     assignment,
     stops,
-    visits,
+    visits: scopedVisits,
     execution,
     currentLoad,
     pendingLoad: currentLoad && mapLegacyLoadStatus(currentLoad.status) === 'PENDIENTE' ? currentLoad : null,
@@ -77,6 +82,7 @@ function resolveOperationViewState(input: {
   if (!input.assignment && !input.execution) {
     return 'EMPTY_NO_ROUTE';
   }
+  if (input.execution?.status === 'completed') return 'READY';
 
   if (!input.currentLoad) {
     return 'EMPTY_NO_LOAD';
@@ -138,6 +144,13 @@ function mapJourney(
   pendingStores: number,
 ): JornadaVendedor | null {
   if (!routeId && !load) return null;
+  if (execution?.status === 'completed') {
+    return {
+      id: execution.id, sellerId, routeId,
+      state: pendingStores === 0 ? 'PENDIENTE_LIQUIDACION' : 'RUTA_FINALIZADA',
+      startedAt: execution.started_at, finishedAt: execution.completed_at,
+    };
+  }
   if (execution?.status === 'pending') {
     return {
       id: execution.id,
@@ -156,6 +169,16 @@ function mapJourney(
       routeId: routeId || null,
       loadId: load.id,
       state: 'CARGA_PENDIENTE',
+    };
+  }
+
+  if (!execution && routeId && load?.state === 'RECIBIDA' && pendingStores === 0) {
+    return {
+      id: 'journey:' + sellerId + ':' + routeId,
+      sellerId,
+      routeId,
+      loadId: load.id,
+      state: 'PENDIENTE_LIQUIDACION',
     };
   }
 
@@ -180,17 +203,6 @@ function mapJourney(
       routeId,
       loadId: load?.id ?? null,
       state: load?.state === 'RECIBIDA' ? 'CARGA_RECIBIDA' : 'SIN_RUTA',
-    };
-  }
-
-  if (execution.status === 'completed') {
-    return {
-      id: execution.id,
-      sellerId,
-      routeId,
-      state: pendingStores === 0 ? 'PENDIENTE_LIQUIDACION' : 'RUTA_FINALIZADA',
-      startedAt: execution.started_at,
-      finishedAt: execution.completed_at,
     };
   }
 

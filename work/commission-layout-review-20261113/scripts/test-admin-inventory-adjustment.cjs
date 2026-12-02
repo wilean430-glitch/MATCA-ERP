@@ -1,0 +1,72 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const {randomUUID}=require('node:crypto');
+const {fixture}=require('./test-sync-recovery.cjs');
+const migration=fs.readFileSync('supabase/migrations/20261019212621_admin_seller_inventory_adjustment.sql','utf8');
+async function run(){
+ const {PGlite}=await import('@electric-sql/pglite'); const db=new PGlite();
+ const admin=randomUUID(),seller=randomUUID(),foreign=randomUUID(),op=randomUUID(),product=randomUUID(),disabled=randomUUID();
+ try {
+  await db.exec(`create role authenticated; create role anon; create schema auth; create schema sync_private;
+   create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.actor',true),'')::uuid$$;
+   create function sync_private.has_role(text[]) returns boolean language sql stable as $$select auth.uid()='${admin}'::uuid and coalesce(current_setting('test.active',true),'true')<>'false'$$;
+   create function sync_private.can_supervise(uuid) returns boolean language sql stable as $$select auth.uid()='${admin}'::uuid and $1='${op}'::uuid$$;
+   create table products(id uuid primary key,owner_operator_id uuid,deleted_at timestamptz,is_active boolean,is_sellable boolean);
+   create table user_operator_memberships(user_id uuid,operator_id uuid,active boolean);
+   create table movements(id uuid primary key,store_id uuid not null,visit_id uuid not null,seller_id uuid,product_id uuid references products(id),quantity numeric not null,reason text not null,notes text,created_at timestamptz default now());
+   insert into products values('${product}','${op}',null,true,true),('${disabled}','${op}',null,false,true);
+   insert into user_operator_memberships values('${seller}','${op}',true);
+   alter table movements enable row level security;
+   create policy admin on movements to authenticated using(sync_private.has_role(array['Administrador'])) with check(sync_private.has_role(array['Administrador']));
+   create policy own on movements for select to authenticated using(seller_id=auth.uid());
+   grant usage on schema auth,sync_private to authenticated,anon;
+   grant execute on all functions in schema auth,sync_private to authenticated,anon;
+   grant select on products,user_operator_memberships to authenticated,anon;
+   grant select,insert,update,delete on movements to authenticated,anon;`);
+  await db.exec(migration); await db.exec(migration);
+  const policy=(await db.query("select count(*) n from pg_policies where tablename='movements'")).rows[0].n;
+  assert.equal(Number(policy),2,'existing policies are not replaced or weakened');
+  const meta=(await db.query("select prosecdef,proconfig from pg_proc where oid='sync_private.guard_admin_inventory_adjustment()'::regprocedure")).rows[0];
+  assert.equal(meta.prosecdef,false); assert.ok(meta.proconfig.includes('search_path=""'));
+  await db.exec('set role authenticated');
+  const actor=async id=>db.query("select set_config('test.actor',$1,false)",[id]);
+  await actor(admin);
+  const insert=(patch={})=>{const row={id:randomUUID(),seller,product,quantity:50,reason:'AJUSTE_SALDO_VENDEDOR',notes:'Conteo fisico autorizado; no afecta almacen.',...patch};return db.query(`insert into movements(id,seller_id,product_id,quantity,reason,notes,store_id,visit_id,created_at) values($1,$2,$3,$4,$5,$6,$7,$8,'2000-01-01') returning *`,[row.id,row.seller,row.product,row.quantity,row.reason,row.notes,row.store??null,row.visit??null]);};
+  const created=(await insert()).rows[0];
+  assert.equal(JSON.parse(created.notes).actorId,admin); assert.notEqual(String(created.created_at).slice(0,4),'2000');
+  await assert.rejects(db.query('update movements set quantity=20 where id=$1',[created.id]),{code:'23514'});
+  await assert.rejects(db.query('delete from movements where id=$1',[created.id]),{code:'23514'});
+  for(const quantity of [0,-0.5,0.5,1000001,'NaN','Infinity'])await assert.rejects(insert({quantity}),{code:'23514'});
+  await assert.rejects(insert({seller:foreign}),{code:'42501'});
+  await assert.rejects(insert({product:disabled}),{code:'42501'});
+  await assert.rejects(insert({store:randomUUID(),visit:randomUUID()}),{code:'23514'});
+  await assert.rejects(insert({notes:''}),{code:'23514'});
+  await assert.rejects(insert({reason:'SALIDA_VENTA_VENDEDOR'}),{code:'23514'});
+  const normal=(await insert({reason:'SALIDA_VENTA_VENDEDOR',store:randomUUID(),visit:randomUUID(),quantity:-1})).rows[0];
+  await db.query('update movements set notes=$1 where id=$2',['ordinary visit unchanged',normal.id]);
+  await assert.rejects(db.query("update movements set reason='AJUSTE_SALDO_VENDEDOR' where id=$1",[normal.id]),{code:'23514'});
+  for(const nonAdmin of [seller,foreign]){await actor(nonAdmin); await assert.rejects(insert(),{code:'42501'});}
+  await actor(seller); assert.equal((await db.query('select id from movements')).rows.length,2,'seller sees own adjustment through existing read policy');
+  await actor(admin); await db.exec("select set_config('test.active','false',false)"); await assert.rejects(insert(),{code:'42501'});
+  await db.exec("select set_config('test.active','true',false)"); await actor(''); await assert.rejects(insert(),{code:'42501'});
+  await db.exec('reset role; set role anon'); await assert.rejects(insert(),{code:'42501'}); await db.exec('reset role');
+  const schema=JSON.parse(fs.readFileSync('scripts/fixtures/public-schema-20261010.json','utf8'));
+  for(const name of ['visits','sales'])await db.exec(`create table public.${name}(${schema.find(t=>t.name===name).columns.map(c=>`${c.name} ${c.type}`).join(',')})`);
+  const existingGuards=JSON.parse(fs.readFileSync('scripts/fixtures/admin-adjustment-existing-guards-20261019.json','utf8'));
+  for(const guard of existingGuards)await db.exec(guard.definition);
+  for(const [name,fn] of [['guard_visit_movement_insert','guard_visit_child_insert'],['guard_sealed_journey_write','guard_sealed_journey_write'],['guard_direct_sale_audit','guard_direct_sale_audit']])
+    await db.exec(`create trigger ${name} before insert on movements for each row execute function sync_private.${fn}()`);
+  await actor(admin); await db.exec('set role authenticated');
+  await insert({quantity:-1});
+  await db.exec('reset role');
+  assert.equal(Number((await db.query('select count(*) n from visits')).rows[0].n),0,'all live visit/journey/audit guards accept adjustment without fabricating a visit');
+  for(const guard of existingGuards)assert.equal((await db.query(`select pg_get_functiondef('${guard.name}()'::regprocedure) d`)).rows[0].d,guard.definition,'existing guards remain unchanged');
+  const f=fixture(),rebuild=f.load('@/domain/seller-operation/rebuildInventory').rebuildReceivedInventory;
+  const before=[{id:'old',product_id:product,seller_id:seller,quantity:9,created_at:'2026-10-19T20:00:00Z'}];
+  const after=[...before,{...created,product_id:product,seller_id:seller,quantity:171}];
+  assert.equal(rebuild(after,[])[0].quantity,180,'existing projection adds only delta to reach target');
+  assert.equal(rebuild(before,[])[0].quantity,9,'prior history is unchanged');
+  console.log('PASS: production-shaped NOT NULL replacement, invoker/RLS, admin-only audit, actor/time ownership, immutable signed adjustments, operator/product boundaries, ordinary movement preservation and 180-piece projection.');
+ }finally{await db.close();}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

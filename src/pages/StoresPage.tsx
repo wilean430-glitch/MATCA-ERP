@@ -1,7 +1,24 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import '@/features/admin-itinerary/admin-itinerary.css';
+import { ListPagination, useListPage } from '@/components/navigation/ListPagination';
+import { readRemotePages } from '@/lib/offline/readRemotePages';
+import { getSyncIdentity } from '@/lib/offline/syncIdentity';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { useAuth } from '@/app/providers/AuthProvider';
+import { applyRouteOwnerScope } from '@/domain/routes/routeOwnership';
+import {
+  buildStoreDuplicateReview,
+  CommercialMapStore,
+  hasStoreDuplicateMatches,
+  StoreDuplicateReview,
+} from '@/domain/stores/storeDuplicateDetection';
+import { applyStoreOwnerScope, getRequiredStoreOwnerId, getStoreOwnerScope } from '@/domain/stores/storeOwnership';
 import { supabase } from '@/lib/supabase/client';
 import { buildStoreAnalytics, StoreAnalytics } from '@/pages/storeAnalytics';
+import { trialDay } from '@/features/prospector/prospectTrial';
+import { VisitDatePicker } from '@/features/routes/VisitDatePicker';
+import { firstRouteVisit, validateRouteVisit } from '@/features/routes/visitCalendar';
+import '@/pages/routes-page.css';
 
 type Store = {
   id: string;
@@ -18,11 +35,13 @@ type Store = {
   reference?: string | null;
   visit_day?: string | null;
   visit_frequency?: string | null;
+  visit_cycle_start_date?: string | null;
   store_type?: string | null;
   channel?: string | null;
   experience?: string | null;
   observations?: string | null;
   route_id?: string | null;
+  owner_operator_id: string;
   created_at?: string | null;
   updated_at?: string | null;
   store_locations?: {
@@ -56,6 +75,8 @@ type StoreDraft = {
 };
 
 type RouteOption = {
+  visit_day: string | null;
+  first_visit_date: string | null;
   id: string;
   name: string;
   code: string | null;
@@ -91,6 +112,9 @@ const classificationPalette: Record<string, { label: string; background: string;
 
 export function StoresPage() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const storeFormRef = useRef<HTMLDivElement | null>(null);
+  const { currentMembership, currentOperator, operatorContext, roles, user } = useAuth();
   const [stores, setStores] = useState<Store[]>([]);
   const [routes, setRoutes] = useState<RouteOption[]>([]);
   const [loading, setLoading] = useState(true);
@@ -99,13 +123,29 @@ export function StoresPage() {
   const [classificationFilter, setClassificationFilter] = useState('all');
   const [routeFilter, setRouteFilter] = useState('all');
   const [dayFilter, setDayFilter] = useState('all');
+  const [pendingSellerStores, setPendingSellerStores] = useState<Set<string>>(new Set());
+  const [pendingOnly, setPendingOnly] = useState(false);
   const [typeFilter, setTypeFilter] = useState('all');
   const [draft, setDraft] = useState<StoreDraft>(emptyDraft);
   const [editingStoreId, setEditingStoreId] = useState<string | null>(null);
+  const [isStoreFormOpen, setIsStoreFormOpen] = useState(false);
+  const [expandedStoreIds, setExpandedStoreIds] = useState<string[]>([]);
   const [latitude, setLatitude] = useState<number | null>(null);
   const [longitude, setLongitude] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [duplicateReview, setDuplicateReview] = useState<StoreDuplicateReview | null>(null);
+  const [transferRequestMessage, setTransferRequestMessage] = useState<string | null>(null);
   const [storeAnalytics, setStoreAnalytics] = useState<Record<string, StoreAnalytics>>({});
+  const ownerScope = useMemo(() => getStoreOwnerScope({ currentMembership, currentOperator, operatorContext }), [currentMembership, currentOperator, operatorContext]);
+  const ownerScopeKey = ownerScope.join('|');
+  const canAssignRoute = roles.includes('Administrador') || roles.includes('Supervisor');
+  const [visitDate, setVisitDate] = useState('');
+  const [calendarChanged, setCalendarChanged] = useState(false);
+  const saveLock = useRef(false);
+  const storeRead = useRef(0), routeRead = useRef(0);
+  const [saving, setSaving] = useState(false);
+  const calendarDay = routes.find(route => route.id === draft.route_id)?.visit_day ?? draft.visit_day;
+  const canVisitStores = roles.includes('Administrador') || roles.includes('Vendedor');
 
   const inputStyle = {
     width: '100%',
@@ -116,74 +156,87 @@ export function StoresPage() {
     outline: 'none',
   } as const;
 
+  const searchableStores = useMemo(() => new Map(stores.map(store => [store.id, [store.name, store.commercial_name, store.responsible, store.address, store.reference, store.route_id].filter(Boolean).join(' ').toLowerCase()])), [stores]);
+  const routeNames = useMemo(() => new Map(routes.map(route => [route.id, route.name])), [routes]);
   const filteredStores = useMemo(() => {
     const term = searchTerm.trim().toLowerCase();
 
     return stores.filter((store) => {
-      const searchable = [store.name, store.commercial_name, store.responsible, store.address, store.reference, store.route_id]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase();
+      const searchable = searchableStores.get(store.id) ?? ''; 
       const matchesText = !term || searchable.includes(term);
       const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' ? (store.operative_status ?? 'activa') === 'activa' : (store.operative_status ?? 'activa') !== 'activa');
       const matchesClassification = classificationFilter === 'all' || (store.experience ?? 'Buena') === classificationFilter;
       const matchesRoute = routeFilter === 'all' || store.route_id === routeFilter;
-      const matchesDay = dayFilter === 'all' || (store.visit_day ?? '') === dayFilter;
+      const matchesDay = dayFilter === 'all' || trialDay(store.visit_day) === trialDay(dayFilter);
       const matchesType = typeFilter === 'all' || (store.store_type ?? '') === typeFilter;
 
-      return matchesText && matchesStatus && matchesClassification && matchesRoute && matchesDay && matchesType;
+      return matchesText && matchesStatus && matchesClassification && matchesRoute && matchesDay && matchesType && (!pendingOnly || pendingSellerStores.has(store.id));
     });
-  }, [classificationFilter, dayFilter, routeFilter, searchTerm, statusFilter, stores, typeFilter]);
+  }, [classificationFilter, dayFilter, routeFilter, searchTerm, statusFilter, stores, typeFilter, pendingOnly, pendingSellerStores, searchableStores]);
+
+  const storePage = useListPage(filteredStores, JSON.stringify([user?.id, ownerScopeKey, classificationFilter, dayFilter, routeFilter, searchTerm, statusFilter, typeFilter, pendingOnly]));
 
   async function loadRoutes() {
-    const { data, error } = await supabase.from('routes').select('id, name, code').is('deleted_at', null).order('name');
-    if (!error) {
-      setRoutes((data ?? []) as RouteOption[]);
-    }
+    const request = ++routeRead.current, identity = getSyncIdentity();
+    const current = () => routeRead.current === request && getSyncIdentity().generation === identity.generation;
+    if (!canAssignRoute) { setRoutes([]); return; }
+    try {
+      const data = await readRemotePages<RouteOption>((from, to) => applyRouteOwnerScope(
+        supabase.from('routes').select('id, name, code, owner_operator_id, visit_day, first_visit_date').is('deleted_at', null).eq('is_active', true), ownerScope,
+      ).order('name').order('id').range(from, to));
+      if (current()) setRoutes(data);
+    } catch (error) { if (current()) setFeedback((error as {message?:string}).message ?? 'No fue posible consultar las rutas.'); }
   }
 
   async function loadStores() {
+    const request = ++storeRead.current, identity = getSyncIdentity();
+    const current = () => storeRead.current === request && getSyncIdentity().generation === identity.generation;
     setLoading(true);
-    const { data, error } = await supabase
-      .from('stores')
-      .select(`
-        *,
-        store_locations(*)
-      `)
-      .is('deleted_at', null)
-      .order('name');
-
-    if (!error) {
-      const normalizedStores = (data as Store[]) || [];
-      setStores(normalizedStores);
-
-      const analyticsByStoreId = Object.fromEntries(
-        normalizedStores.map((store) => {
-          const history = [] as Array<Record<string, unknown>>;
-          const visits = [] as Array<Record<string, unknown>>;
-          const products = [] as Array<Record<string, unknown>>;
-
-          const analytics = buildStoreAnalytics({ history, visits, products, referenceDate: new Date() });
-          return [store.id, analytics];
-        }),
-      );
-      setStoreAnalytics(analyticsByStoreId);
-    } else {
-      setFeedback(error.message);
-    }
-    setLoading(false);
+    try {
+      const normalizedStores = await readRemotePages<Store>((from, to) => applyStoreOwnerScope(
+        supabase.from('stores').select('*, store_locations(*)').is('deleted_at', null), ownerScope,
+      ).order('name').order('id').range(from, to));
+      if (!current()) return;
+      const pending = new Set<string>();
+      for (let offset = 0; offset < normalizedStores.length; offset += 200) {
+        const rows = await readRemotePages<{store_id:string}>((from, to) => supabase.from('prospects').select('store_id')
+          .in('store_id', normalizedStores.slice(offset, offset + 200).map(store => store.id))
+          .eq('status', 'ESPERA_RUTA').eq('trial_decision', 'seller').is('deleted_at', null).order('id').range(from, to));
+        if (!current()) return;
+        for (const row of rows) if (row.store_id) pending.add(String(row.store_id));
+      }
+      const emptyAnalytics = buildStoreAnalytics({ history: [], visits: [], products: [], referenceDate: new Date() });
+      if (current()) {
+        setStores(normalizedStores);
+        setPendingSellerStores(pending);
+        setStoreAnalytics(Object.fromEntries(normalizedStores.map(store => [store.id, emptyAnalytics])));
+      }
+    } catch (error) { if (current()) setFeedback((error as {message?:string}).message ?? 'No fue posible consultar las tiendas.'); }
+    finally { if (current()) setLoading(false); }
   }
 
   useEffect(() => {
+    resetForm();
+    setStores([]); setRoutes([]); setPendingSellerStores(new Set()); setStoreAnalytics({});
     void Promise.all([loadRoutes(), loadStores()]);
-  }, []);
+    return () => { storeRead.current++; routeRead.current++; };
+  }, [canAssignRoute, ownerScopeKey, user?.id]);
 
   function resetForm() {
+    setVisitDate(''); setCalendarChanged(false);
     setDraft(emptyDraft);
     setEditingStoreId(null);
+    setIsStoreFormOpen(false);
     setLatitude(null);
     setLongitude(null);
     setFeedback(null);
+    setDuplicateReview(null);
+    setTransferRequestMessage(null);
+  }
+
+  function openStoreForm() {
+    setIsStoreFormOpen(true);
+    window.setTimeout(() => storeFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   }
 
   function captureLocation() {
@@ -205,10 +258,41 @@ export function StoresPage() {
     );
   }
 
-  async function createStore() {
+  async function createStore(forceOwnDuplicate = false) {
+    const calendarDate = visitDate || firstRouteVisit(calendarDay);
+    if (canAssignRoute && validateRouteVisit(calendarDate, calendarDay)) { setFeedback(validateRouteVisit(calendarDate, calendarDay)); return; }
+    const owner = getRequiredStoreOwnerId({ currentMembership, currentOperator, operatorContext });
+    if (!owner.ownerId) {
+      setFeedback(owner.error);
+      return;
+    }
+
     if (!draft.name.trim()) {
       setFeedback('El nombre comercial es obligatorio.');
       return;
+    }
+
+    if (!forceOwnDuplicate) {
+      let review: StoreDuplicateReview;
+      try {
+        review = await reviewStoreDuplicates(owner.ownerId);
+      } catch (error) {
+        setFeedback(error instanceof Error ? error.message : 'No fue posible validar duplicados.');
+        return;
+      }
+
+      if (hasStoreDuplicateMatches(review)) {
+        setDuplicateReview(review);
+        setTransferRequestMessage(null);
+
+        if (review.foreignMatches.length > 0) {
+          setFeedback('Existe una tienda parecida que pertenece a otro operador. No se puede crear como tienda propia; solicita una cesion si corresponde.');
+          return;
+        }
+
+        setFeedback('Posible duplicado propio detectado. Revisa la coincidencia antes de crear la tienda.');
+        return;
+      }
     }
 
     const { data, error } = await supabase
@@ -225,13 +309,15 @@ export function StoresPage() {
         whatsapp: draft.whatsapp || null,
         address: draft.address || null,
         reference: draft.reference || null,
-        visit_day: draft.visit_day || null,
-        visit_frequency: draft.visit_frequency || null,
+        visit_day: canAssignRoute ? calendarDay || null : null,
+        visit_frequency: canAssignRoute ? draft.visit_frequency || null : null,
+        visit_cycle_start_date: canAssignRoute ? calendarDate : null,
         store_type: draft.store_type || null,
         channel: draft.channel || null,
         experience: draft.experience || null,
         observations: draft.observations || null,
-        route_id: draft.route_id || null,
+        route_id: null,
+        owner_operator_id: owner.ownerId,
       })
       .select()
       .single();
@@ -239,6 +325,17 @@ export function StoresPage() {
     if (error) {
       setFeedback(error.message);
       return;
+    }
+
+    if (canAssignRoute && draft.route_id) {
+      // Keep the created identity if scheduling fails, so retry edits the same store.
+      setEditingStoreId(data.id); setCalendarChanged(true);
+      const { error: scheduleError } = await supabase.rpc('schedule_route_store', {
+        p_route_id: draft.route_id, p_store_id: data.id, p_first_date: calendarDate, p_existing: false, p_expected_date: null,
+      });
+      if (scheduleError) { setFeedback(`Tienda creada; falta confirmar su ruta: ${scheduleError.message}`); return; }
+      const { error: routeError } = await supabase.from('stores').update({ route_id: draft.route_id }).eq('id', data.id);
+      if (routeError) { setFeedback(`Visita programada; falta actualizar la ficha: ${routeError.message}`); return; }
     }
 
     if (latitude && longitude) {
@@ -257,8 +354,90 @@ export function StoresPage() {
     setFeedback('Tienda creada correctamente.');
   }
 
+  async function saveStore(forceOwnDuplicate = false) {
+    if (saveLock.current) return;
+    saveLock.current = true; setSaving(true);
+    try { if (editingStoreId) await updateStore(); else await createStore(forceOwnDuplicate); }
+    catch (error) { setFeedback(error instanceof Error ? error.message : 'No se pudo confirmar la tienda. Revisa antes de reintentar.'); }
+    finally { saveLock.current = false; setSaving(false); }
+  }
+
+  async function reviewStoreDuplicates(ownerId: string) {
+    const { data, error } = await supabase.rpc('get_commercial_store_map');
+    if (error) {
+      throw new Error('No fue posible validar duplicados territoriales. Intenta de nuevo antes de crear la tienda.');
+    }
+
+    return buildStoreDuplicateReview({
+      currentOwnerId: ownerId,
+      draft: {
+        code: draft.code,
+        name: draft.name,
+        commercial_name: draft.commercial_name,
+        address: draft.address,
+        reference: draft.reference,
+        phone: draft.phone,
+        latitude,
+        longitude,
+      },
+      ownStores: stores.map((store) => ({
+        storeId: store.id,
+        code: store.code,
+        name: store.commercial_name || store.name,
+        address: store.address,
+        reference: store.reference,
+        phone: store.phone,
+        latitude: store.store_locations?.[0]?.latitude ?? null,
+        longitude: store.store_locations?.[0]?.longitude ?? null,
+        ownerOperatorId: store.owner_operator_id,
+        ownerOperatorName: currentOperator?.name ?? 'Operador actual',
+        isOwnStore: true,
+      })),
+      mapStores: (data ?? []) as CommercialMapStore[],
+    });
+  }
+
+  async function requestStoreTransfer(match: StoreDuplicateReview['foreignMatches'][number]) {
+    const requestingOperatorId = currentOperator?.id ?? currentMembership?.operator_id ?? null;
+    const requestedBy = user?.id ?? currentMembership?.user_id ?? null;
+
+    if (!requestingOperatorId || !requestedBy) {
+      setTransferRequestMessage('No se encontro usuario u operador activo para solicitar la cesion.');
+      return;
+    }
+
+    const { error } = await supabase.from('store_transfer_requests').insert({
+      store_id: match.storeId,
+      requesting_operator_id: requestingOperatorId,
+      owner_operator_id: match.ownerOperatorId,
+      requested_by: requestedBy,
+      status: 'PENDING',
+      reason: `Posible duplicado detectado al crear tienda: ${draft.name.trim() || draft.commercial_name.trim()}. Coincidencia por ${match.reason}.`,
+    });
+
+    if (error) {
+      setTransferRequestMessage(error.message);
+      return;
+    }
+
+    setTransferRequestMessage('Solicitud de cesion registrada. La tienda no fue duplicada ni reasignada.');
+  }
+
   async function updateStore() {
     if (!editingStoreId) return;
+    const calendarDate = visitDate || firstRouteVisit(calendarDay);
+    if (canAssignRoute && calendarChanged) {
+      const validation = validateRouteVisit(calendarDate, calendarDay);
+      if (validation) { setFeedback(validation); return; }
+      if (draft.route_id) {
+        const { data: stop, error: readError } = await supabase.from('route_stores').select('id, visit_cycle_start_date, is_active')
+          .eq('route_id', draft.route_id).eq('store_id', editingStoreId).limit(1).maybeSingle();
+        if (readError) { setFeedback(readError.message); return; }
+        const { error: scheduleError } = await supabase.rpc('schedule_route_store', { p_route_id: draft.route_id,
+          p_store_id: editingStoreId, p_first_date: calendarDate, p_existing: Boolean(stop?.is_active), p_expected_date: stop?.visit_cycle_start_date ?? null });
+        if (scheduleError) { setFeedback(scheduleError.message); return; }
+      }
+    }
 
     const { error } = await supabase
       .from('stores')
@@ -274,13 +453,12 @@ export function StoresPage() {
         whatsapp: draft.whatsapp || null,
         address: draft.address || null,
         reference: draft.reference || null,
-        visit_day: draft.visit_day || null,
-        visit_frequency: draft.visit_frequency || null,
+        ...(canAssignRoute && calendarChanged ? { visit_day: calendarDay || null, visit_frequency: draft.visit_frequency || null,
+          visit_cycle_start_date: calendarDate, route_id: draft.route_id || null } : {}),
         store_type: draft.store_type || null,
         channel: draft.channel || null,
         experience: draft.experience || null,
         observations: draft.observations || null,
-        route_id: draft.route_id || null,
       })
       .eq('id', editingStoreId);
 
@@ -316,7 +494,9 @@ export function StoresPage() {
   }
 
   function startEdit(store: Store) {
+    setVisitDate(''); setCalendarChanged(false);
     setEditingStoreId(store.id);
+    setIsStoreFormOpen(true);
     setDraft({
       code: store.code ?? '',
       name: store.name,
@@ -333,17 +513,41 @@ export function StoresPage() {
       channel: store.channel ?? 'Directo',
       experience: store.experience ?? 'Buena',
       observations: store.observations ?? '',
-      route_id: store.route_id ?? '',
+      route_id: canAssignRoute ? store.route_id ?? '' : '',
       priority: String(store.priority ?? 3),
       operative_status: store.operative_status ?? 'activa',
     });
     setLatitude(store.store_locations?.[0]?.latitude ?? null);
     setLongitude(store.store_locations?.[0]?.longitude ?? null);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.setTimeout(() => storeFormRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
   }
 
+  useEffect(() => {
+    const selectedStoreId = searchParams.get('storeId');
+    if (!selectedStoreId || stores.length === 0) return;
+
+    const selectedStore = stores.find((store) => store.id === selectedStoreId);
+    if (!selectedStore) return;
+
+    setSearchTerm(selectedStore.name);
+    if (searchParams.get('edit') === '1') {
+      startEdit(selectedStore);
+    }
+  }, [searchParams, stores]);
+
   function handleVisit(store: Store) {
+    if (!canVisitStores) {
+      setFeedback('Tu rol no permite visitar tiendas desde este modulo.');
+      return;
+    }
+
     navigate(`/visit/${store.id}?returnTo=/tiendas`);
+  }
+
+  function toggleStoreDetails(storeId: string) {
+    setExpandedStoreIds((current) => (
+      current.includes(storeId) ? current.filter((id) => id !== storeId) : [...current, storeId]
+    ));
   }
 
   const statusLabel = (store: Store) => ((store.operative_status ?? 'activa') === 'activa' ? 'Activa' : 'Inactiva');
@@ -355,16 +559,24 @@ export function StoresPage() {
       <h2 style={{ marginBottom: '8px' }}>🏪 Tiendas</h2>
       <p style={{ color: '#64748b', marginBottom: '18px' }}>Administra tiendas con información comercial, operación, ubicación y estado.</p>
 
+      {roles.includes('Administrador') && <section className="admin-trip-entry"><div><strong>Mi recorrido pendiente</strong><p>Consulta tus paradas y visita las tiendas en el orden preparado.</p></div><Link to="/mi-recorrido">Abrir mi recorrido →</Link></section>}
+
       {feedback && (
         <div role="status" style={{ marginBottom: '16px', borderRadius: '10px', padding: '12px 14px', background: '#eff6ff', color: '#1d4ed8', border: '1px solid #bfdbfe', fontWeight: 700 }}>
           {feedback}
         </div>
       )}
 
-      <div style={{ background: '#fff', borderRadius: '18px', padding: '22px', boxShadow: '0 2px 12px rgba(0,0,0,0.05)', marginBottom: '18px' }}>
+      <div ref={storeFormRef} style={{ background: '#fff', borderRadius: '18px', padding: '22px', boxShadow: '0 2px 12px rgba(0,0,0,0.05)', marginBottom: '18px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
           <div>
             <h3 style={{ margin: 0 }}>Ficha de tienda</h3>
+            {editingStoreId && <p style={{ margin: '4px 0 0', color: '#0f172a', fontWeight: 700 }}>Editando: {draft.name || 'tienda seleccionada'}</p>}
+            {!editingStoreId && (
+              <button type="button" onClick={isStoreFormOpen ? () => setIsStoreFormOpen(false) : openStoreForm} style={{ marginTop: '10px', padding: '11px 14px', borderRadius: '10px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: 700 }}>
+                {isStoreFormOpen ? 'Ocultar ficha' : 'Nueva tienda'}
+              </button>
+            )}
             <p style={{ margin: '4px 0 0', color: '#64748b' }}>{editingStoreId ? 'Edita la información comercial y operativa' : 'Registra una tienda y prepara su operación futura'}</p>
           </div>
           {editingStoreId && (
@@ -374,7 +586,9 @@ export function StoresPage() {
           )}
         </div>
 
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: '12px', marginTop: '16px' }}>
+        {isStoreFormOpen && (
+          <>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '12px', marginTop: '16px' }}>
           <input placeholder="Código" value={draft.code} onChange={(event) => setDraft((current) => ({ ...current, code: event.target.value }))} style={inputStyle} />
           <input placeholder="Nombre comercial" value={draft.name} onChange={(event) => setDraft((current) => ({ ...current, name: event.target.value }))} style={inputStyle} />
           <input placeholder="Razón social" value={draft.legal_name} onChange={(event) => setDraft((current) => ({ ...current, legal_name: event.target.value }))} style={inputStyle} />
@@ -383,12 +597,12 @@ export function StoresPage() {
           <input placeholder="WhatsApp" value={draft.whatsapp} onChange={(event) => setDraft((current) => ({ ...current, whatsapp: event.target.value }))} style={inputStyle} />
           <input placeholder="Dirección" value={draft.address} onChange={(event) => setDraft((current) => ({ ...current, address: event.target.value }))} style={inputStyle} />
           <input placeholder="Referencias" value={draft.reference} onChange={(event) => setDraft((current) => ({ ...current, reference: event.target.value }))} style={inputStyle} />
-          <select value={draft.visit_day} onChange={(event) => setDraft((current) => ({ ...current, visit_day: event.target.value }))} style={inputStyle}>
+          {canAssignRoute && <select aria-label="Dia de visita" value={draft.visit_day} disabled={Boolean(draft.route_id)} onChange={(event) => { setDraft((current) => ({ ...current, visit_day: event.target.value })); setVisitDate(''); setCalendarChanged(true); }} style={inputStyle}>
             {['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map((day) => <option key={day} value={day}>{day}</option>)}
-          </select>
-          <select value={draft.visit_frequency} onChange={(event) => setDraft((current) => ({ ...current, visit_frequency: event.target.value }))} style={inputStyle}>
+          </select>}
+          {canAssignRoute && <select aria-label="Frecuencia de visita" value={draft.visit_frequency} onChange={(event) => { setDraft((current) => ({ ...current, visit_frequency: event.target.value })); setCalendarChanged(true); }} style={inputStyle}>
             {['Semanal', 'Quincenal', 'Mensual', 'Ocasional'].map((frequency) => <option key={frequency} value={frequency}>{frequency}</option>)}
-          </select>
+          </select>}
           <select value={draft.store_type} onChange={(event) => setDraft((current) => ({ ...current, store_type: event.target.value }))} style={inputStyle}>
             {['Minorista', 'Mayorista', 'Distribuidor', 'Cadenita'].map((type) => <option key={type} value={type}>{type}</option>)}
           </select>
@@ -398,10 +612,12 @@ export function StoresPage() {
           <select value={draft.experience} onChange={(event) => setDraft((current) => ({ ...current, experience: event.target.value }))} style={inputStyle}>
             {['Excelente', 'Buena', 'Regular', 'Baja'].map((value) => <option key={value} value={value}>{value}</option>)}
           </select>
-          <select value={draft.route_id} onChange={(event) => setDraft((current) => ({ ...current, route_id: event.target.value }))} style={inputStyle}>
-            <option value="">Sin ruta asignada</option>
-            {routes.map((route) => <option key={route.id} value={route.id}>{route.name}</option>)}
-          </select>
+          {canAssignRoute && (
+            <select aria-label="Ruta asignada" disabled={Boolean(editingStoreId && stores.find(s => s.id === editingStoreId)?.route_id)} value={draft.route_id} onChange={(event) => { setDraft((current) => ({ ...current, route_id: event.target.value })); setVisitDate(firstRouteVisit(routes.find(r => r.id === event.target.value)?.visit_day ?? draft.visit_day, routes.find(r => r.id === event.target.value)?.first_visit_date)); setCalendarChanged(true); }} style={inputStyle}>
+              <option value="">Sin ruta asignada</option>
+              {routes.map((route) => <option key={route.id} value={route.id}>{route.name}</option>)}
+            </select>
+          )}
           <select value={draft.priority} onChange={(event) => setDraft((current) => ({ ...current, priority: event.target.value }))} style={inputStyle}>
             {[1, 2, 3, 4, 5].map((priority) => <option key={priority} value={String(priority)}>{`Prioridad ${priority}`}</option>)}
           </select>
@@ -411,17 +627,34 @@ export function StoresPage() {
           </select>
         </div>
 
+        {canAssignRoute && (!editingStoreId || calendarChanged) && <VisitDatePicker day={calendarDay} value={visitDate || firstRouteVisit(calendarDay)} onChange={date => { setVisitDate(date); setCalendarChanged(true); }} />}
         <textarea placeholder="Observaciones" value={draft.observations} onChange={(event) => setDraft((current) => ({ ...current, observations: event.target.value }))} style={{ ...inputStyle, marginTop: '12px', minHeight: '90px', resize: 'vertical' }} />
+
+        {duplicateReview && (
+          <DuplicateReviewPanel
+            review={duplicateReview}
+            transferRequestMessage={transferRequestMessage}
+            onContinue={() => void saveStore(true)}
+            onCancel={() => {
+              setDuplicateReview(null);
+              setTransferRequestMessage(null);
+              setFeedback(null);
+            }}
+            onRequestTransfer={(match) => void requestStoreTransfer(match)}
+          />
+        )}
 
         <div style={{ marginTop: '14px', display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
           <button type="button" onClick={captureLocation} style={{ padding: '11px 14px', borderRadius: '10px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: 700 }}>📍 Capturar GPS</button>
-          <button type="button" onClick={editingStoreId ? updateStore : createStore} style={{ padding: '11px 14px', borderRadius: '10px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 700 }}>{editingStoreId ? 'Actualizar tienda' : 'Guardar tienda'}</button>
+          <button type="button" disabled={saving} onClick={() => void saveStore()} style={{ padding: '11px 14px', borderRadius: '10px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 700 }}>{saving ? 'Guardando...' : editingStoreId ? 'Actualizar tienda' : 'Guardar tienda'}</button>
         </div>
 
         {latitude && longitude && <p style={{ marginTop: '10px', color: '#0f766e', fontWeight: 700 }}>GPS listo: {latitude.toFixed(6)}, {longitude.toFixed(6)}</p>}
+          </>
+        )}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '12px', marginBottom: '16px' }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '12px', marginBottom: '16px' }}>
         <Metric label="Tiendas" value={stores.length} />
         <Metric label="Activas" value={stores.filter((store) => (store.operative_status ?? 'activa') === 'activa').length} />
         <Metric label="Inactivas" value={stores.filter((store) => (store.operative_status ?? 'activa') !== 'activa').length} />
@@ -450,6 +683,10 @@ export function StoresPage() {
             <option value="all">Todos los días</option>
             {['Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado', 'Domingo'].map((day) => <option key={day} value={day}>{day}</option>)}
           </select>
+          <label style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+            <input type="checkbox" checked={pendingOnly} onChange={event => setPendingOnly(event.target.checked)} />
+            Asignar a vendedor ({pendingSellerStores.size})
+          </label>
           <select value={typeFilter} onChange={(event) => setTypeFilter(event.target.value)} style={inputStyle}>
             <option value="all">Todos los tipos</option>
             {['Minorista', 'Mayorista', 'Distribuidor', 'Cadenita'].map((type) => <option key={type} value={type}>{type}</option>)}
@@ -460,21 +697,23 @@ export function StoresPage() {
       <div style={{ background: '#fff', borderRadius: '18px', overflow: 'hidden', boxShadow: '0 2px 12px rgba(0,0,0,0.05)' }}>
         {loading ? <p style={{ padding: '20px' }}>Cargando tiendas...</p> : (
           <div style={{ display: 'grid', gap: '12px', padding: '16px' }}>
-            {filteredStores.map((store) => {
+            {storePage.visible.map((store) => {
               const classification = (store.experience ?? 'Buena') as keyof typeof classificationPalette;
               const badge = classificationPalette[classification] ?? classificationPalette.Buena;
-              const routeName = routes.find((route) => route.id === store.route_id)?.name ?? 'Sin ruta';
+              const routeName = routeNames.get(store.route_id ?? '') ?? 'Sin ruta';
               const primaryLocation = store.store_locations?.[0];
               const status = (store.operative_status ?? 'activa') === 'activa' ? 'Activa' : 'Inactiva';
               const analytics = storeAnalytics[store.id] ?? buildStoreAnalytics({ history: [], visits: [], products: [] });
               const classificationBadge = classificationPalette[analytics.classification] ?? classificationPalette.Buena;
               const isWarning = Boolean(analytics.warning);
+              const isExpanded = expandedStoreIds.includes(store.id);
               return (
                 <div key={store.id} style={{ border: '1px solid #e2e8f0', borderRadius: '14px', padding: '16px', background: isWarning ? '#fff7ed' : '#f8fafc' }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: '12px', flexWrap: 'wrap' }}>
                     <div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
                         <strong style={{ fontSize: '18px' }}>{store.name}</strong>
+                        {pendingSellerStores.has(store.id) && <span style={{ background: '#fef3c7', color: '#92400e', padding: '5px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 800 }}>Asignar a vendedor</span>}
                         <span style={{ ...statusBadgeStyle(store), padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>{status}</span>
                         <span style={{ background: classificationBadge.background, color: classificationBadge.color, padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>{analytics.classification}</span>
                         {isWarning && <span style={{ background: '#fef3c7', color: '#92400e', padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>Sin visita por {analytics.daysWithoutVisit} días</span>}
@@ -484,22 +723,33 @@ export function StoresPage() {
                     <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
                       <button type="button" onClick={() => startEdit(store)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#f59e0b', color: '#fff', fontWeight: 700 }}>Editar</button>
                       <button type="button" onClick={() => toggleStatus(store)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 700 }}>{status === 'Activa' ? 'Desactivar' : 'Reactivar'}</button>
-                      <button type="button" onClick={() => handleVisit(store)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: 700 }}>Visitar</button>
+                      {canVisitStores && <button type="button" onClick={() => handleVisit(store)} style={{ padding: '8px 12px', borderRadius: '8px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: 700 }}>Visitar</button>}
+                      <button type="button" onClick={() => toggleStoreDetails(store.id)} style={{ padding: '8px 12px', borderRadius: '8px', border: '1px solid #cbd5e1', background: '#fff', color: '#334155', fontWeight: 700 }}>
+                        {isExpanded ? 'Ver menos' : 'Ver mas'}
+                      </button>
                     </div>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '10px', marginTop: '12px' }}>
-                    <InfoCard label="Responsable" value={store.responsible || 'Sin responsable'} />
-                    <InfoCard label="Teléfono" value={store.phone || 'Sin teléfono'} />
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 135px), 1fr))', gap: '8px', marginTop: '12px' }}>
                     <InfoCard label="Ruta" value={routeName} />
                     <InfoCard label="Frecuencia" value={store.visit_frequency || 'Sin frecuencia'} />
-                    <InfoCard label="Día de visita" value={store.visit_day || 'Sin día'} />
-                    <InfoCard label="Tipo" value={store.store_type || 'Sin tipo'} />
-                    <InfoCard label="Canal" value={store.channel || 'Sin canal'} />
-                    <InfoCard label="GPS" value={primaryLocation?.latitude && primaryLocation?.longitude ? `${primaryLocation.latitude.toFixed(4)}, ${primaryLocation.longitude.toFixed(4)}` : 'Sin GPS'} />
+                    <InfoCard label="Dia de visita" value={store.visit_day || 'Sin dia'} />
+                    <InfoCard label="GPS" value={primaryLocation?.latitude && primaryLocation?.longitude ? 'Con GPS' : 'Sin GPS'} />
                   </div>
 
-                  <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '10px' }}>
+                  {isExpanded && (
+                    <>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '10px', marginTop: '12px' }}>
+                    <InfoCard label="Responsable" value={store.responsible || 'Sin responsable'} />
+                    <InfoCard label="Teléfono" value={store.phone || 'Sin teléfono'} />
+                    <InfoCard label="Tipo" value={store.store_type || 'Sin tipo'} />
+                    <InfoCard label="Canal" value={store.channel || 'Sin canal'} />
+                    <InfoCard label="Dirección" value={store.address || 'Sin dirección'} />
+                    <InfoCard label="Referencia" value={store.reference || 'Sin referencia'} />
+                    <InfoCard label="Coordenadas" value={primaryLocation?.latitude && primaryLocation?.longitude ? `${primaryLocation.latitude.toFixed(4)}, ${primaryLocation.longitude.toFixed(4)}` : 'Sin GPS'} />
+                  </div>
+
+                  <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '10px' }}>
                     <MiniCard title="Total vendido" value={analytics.totalSold > 0 ? `$${analytics.totalSold.toFixed(2)}` : 'Sin ventas'} />
                     <MiniCard title="Visitas" value={analytics.visitCount > 0 ? String(analytics.visitCount) : 'Sin registros'} />
                     <MiniCard title="Ticket promedio" value={analytics.averageTicket > 0 ? `$${analytics.averageTicket.toFixed(2)}` : 'Sin datos'} />
@@ -508,7 +758,7 @@ export function StoresPage() {
                     <MiniCard title="Días sin visitar" value={analytics.daysWithoutVisit > 0 ? `${analytics.daysWithoutVisit}` : 'Sin datos'} />
                   </div>
 
-                  <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: '10px' }}>
+                  <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '10px' }}>
                     <MiniCard title="Productos favoritos" value={analytics.favoriteProducts.length > 0 ? analytics.favoriteProducts.join(', ') : 'Sin historial'} />
                     <MiniCard title="Promedio de compra" value={analytics.averagePurchase > 0 ? `$${analytics.averagePurchase.toFixed(2)}` : 'Sin datos'} />
                   </div>
@@ -516,12 +766,105 @@ export function StoresPage() {
                   <div style={{ marginTop: '12px', color: '#64748b', fontSize: '14px' }}>
                     <strong>Preparación futura:</strong> prospección, GPS, mapa, fotografía y geocercas listas para integrarse con esta ficha.
                   </div>
+                    </>
+                  )}
                 </div>
               );
             })}
+            <ListPagination pagination={storePage} label="Paginación de tiendas" />
           </div>
         )}
       </div>
+    </div>
+  );
+}
+
+function DuplicateReviewPanel({
+  review,
+  transferRequestMessage,
+  onContinue,
+  onCancel,
+  onRequestTransfer,
+}: {
+  review: StoreDuplicateReview;
+  transferRequestMessage: string | null;
+  onContinue: () => void;
+  onCancel: () => void;
+  onRequestTransfer: (match: StoreDuplicateReview['foreignMatches'][number]) => void;
+}) {
+  const hasForeignMatches = review.foreignMatches.length > 0;
+
+  return (
+    <section style={{ marginTop: '14px', border: '1px solid #f59e0b', borderRadius: '14px', background: '#fffbeb', padding: '14px' }}>
+      <h4 style={{ margin: '0 0 8px', color: '#92400e' }}>Revision de posible duplicado</h4>
+      <p style={{ margin: '0 0 12px', color: '#92400e' }}>
+        {hasForeignMatches
+          ? 'Se encontro una tienda parecida de otro operador. La creacion directa queda bloqueada para evitar duplicidad territorial.'
+          : 'Se encontro una tienda parecida dentro de tu mismo operador. Revisa antes de continuar.'}
+      </p>
+
+      {review.foreignMatches.length > 0 && (
+        <DuplicateMatchList
+          title="Tiendas de otro operador"
+          matches={review.foreignMatches}
+          actionLabel="Solicitar cesion"
+          onAction={onRequestTransfer}
+        />
+      )}
+
+      {review.ownMatches.length > 0 && (
+        <DuplicateMatchList
+          title="Tiendas propias parecidas"
+          matches={review.ownMatches}
+        />
+      )}
+
+      {transferRequestMessage && <p style={{ margin: '10px 0 0', fontWeight: 800, color: '#1d4ed8' }}>{transferRequestMessage}</p>}
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', marginTop: '12px' }}>
+        {!hasForeignMatches && (
+          <button type="button" onClick={onContinue} style={{ padding: '10px 13px', borderRadius: '10px', border: 'none', background: '#0f766e', color: '#fff', fontWeight: 800 }}>
+            Crear de todos modos
+          </button>
+        )}
+        <button type="button" onClick={onCancel} style={{ padding: '10px 13px', borderRadius: '10px', border: '1px solid #cbd5e1', background: '#fff', fontWeight: 800 }}>
+          Cancelar
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function DuplicateMatchList({
+  title,
+  matches,
+  actionLabel,
+  onAction,
+}: {
+  title: string;
+  matches: StoreDuplicateReview['ownMatches'];
+  actionLabel?: string;
+  onAction?: (match: StoreDuplicateReview['foreignMatches'][number]) => void;
+}) {
+  return (
+    <div style={{ display: 'grid', gap: '8px', marginTop: '10px' }}>
+      <strong>{title}</strong>
+      {matches.map((match) => (
+        <div key={`${match.storeId}:${match.reason}`} style={{ display: 'flex', justifyContent: 'space-between', gap: '10px', alignItems: 'center', border: '1px solid #fde68a', borderRadius: '10px', background: '#fff', padding: '10px' }}>
+          <div>
+            <strong>{match.label}</strong>
+            <p style={{ margin: '4px 0 0', color: '#64748b' }}>
+              {match.ownerOperatorName} - {match.detail}
+              {match.distanceMeters !== null && match.distanceMeters !== undefined ? ` Distancia: ${match.distanceMeters} m.` : ''}
+            </p>
+          </div>
+          {actionLabel && onAction && !match.isOwnStore && (
+            <button type="button" onClick={() => onAction(match)} style={{ padding: '8px 10px', borderRadius: '10px', border: 'none', background: '#2563eb', color: '#fff', fontWeight: 800 }}>
+              {actionLabel}
+            </button>
+          )}
+        </div>
+      ))}
     </div>
   );
 }

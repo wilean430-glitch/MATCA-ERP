@@ -1,0 +1,190 @@
+{
+  "stage": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\final-optimization-review-20261108",
+  "productionWrites": 0,
+  "results": [
+    {
+      "name": "test-sync-durability.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 1161,
+      "stdout": "PASS: real IndexedDB atomic sales/items/payment rollback, durability, concurrent edits, retries, stock download races, inventory double tap, account isolation and cross-tab lease recovery.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-workflow-durability.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 1155,
+      "stdout": "PASS: visit/journey/closure/execution rollback, concurrent starts, changed-journey guard, historical route isolation and atomic change details.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-sync-recovery.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 3170,
+      "stdout": "PASS: first-sale dependency graphs on both schemas, real retries, idempotency, visible errors, expired sessions and preservation of pending phone data.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-inventory-durability.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 1000,
+      "stdout": "PASS: atomic purchase/production rollback, restart idempotency, changed-quantity conflicts, independent production items, duplicate receipt/exchange and concurrent stock consumption.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-changes-only-visit.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 1868,
+      "stdout": "PASS: changes-only native IndexedDB completion, expired/flavor stock, no sale/payment, cross-scope/quantity/stock guards, atomic rollback, double tap, restart replay and safe independent receipt. No network or production writes.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-sale-version-continuity.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 1229,
+      "stdout": "PASS: stale form saves preserve precise acknowledged header/item versions and complete atomic packet.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-paid-visit-completion.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 3339,
+      "stdout": "PASS: actual cancellation flow, preserved audited amounts/items, guards, rollback, post-commit UI and same-run mocked atomic sale/visit sync.\nPASS: paid-visit validation, atomic rollback, failure feedback, busy cleanup, no-sale persist guards, source ordering, post-commit UI, aliases, historical recovery and retry idempotency.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-sync-response-deadline.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 1052,
+      "stdout": "PASS: full-response deadlines, stalled JSON, caller cancellation, ignored late bodies, binary/status/header preservation and installed Supabase lost-ack replay. No network or production writes.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-sync-coordinator.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 1047,
+      "stdout": "PASS: unified cycle coalescing, manual retry intent, scope expansion, account isolation, retained queue, scheduler timing and network/visibility guards.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-sync-faults.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 2554,
+      "stdout": "PASS: lost responses, backoff, immutable payments, missing columns, stale stock, durable commissions, in-flight edits/evidence, unknown actors, atomic downloads, account changes and complete pagination.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-current-journey-visit.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 586,
+      "stdout": "PASS: bakery September/current visit isolation, unsynced resume, actual closed-visit protection, next-stop restoration, route completion, account scope and midnight continuity.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-local-data-safety.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 1044,
+      "stdout": "PASS: empty-device initialization, retained historical epochs, all pending states/accounts/drafts block cleanup, persistence granted/denied/unsupported and quota warning.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-route-terminal-refresh.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 958,
+      "stdout": "PASS: server no-sale closure advances route over stale pending cache, preserves queue/evidence, caches complete state and refreshes visible routes without financial writes.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-journey-manifest.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 1143,
+      "stdout": "PASS: durable read-only journey manifest, Mexico midnight scope, actor isolation, legacy sale aliases, prior collections, movement dedup and duplicate visibility.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-liquidation-money.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 2074,
+      "stdout": "PASS: one money rule for cash, explicit credit, partial/old collections, cents, method safety, duplicates, period/operator scope, wizard/close parity and preserved confirmed amounts.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-liquidation-return.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 4190,
+      "stdout": "PASS: full confirmation/receipt/warehouse rollback, actual two-of-three physical return, exactly-once retry, direct-write guard, seller zero, permissions and later-day preservation.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-atomic-sale-sync.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 2994,
+      "stdout": "PASS: app atomic sale packet, response-loss recovery, missing RPC/product recovery and no partial-write fallback.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-field-location.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 1391,
+      "stdout": "PASS: explicit GPS consent, foreground pause, permission denial, no local GPS history, offline/reconnect fresh capture, late callbacks/opt-out/account switch, monotonic device sequence, stale labels and untouched pending sales.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-sync-download-sharing.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 934,
+      "stdout": "PASS App scheduler plus three field screens share one upload/download; quiet page switch reuses it; manual sync and uploaded sales force a fresh download\nPASS Shared freshness expires at 30 seconds, is exact to role scope and is not reused after clock rollback\nPASS In-flight invalidation requires a later read; failures/warnings never become freshness; pending/error counts remain truthful\nPASS Account switch abandons old work, offline screens make no requests, team reads keep an explicit team scope\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-report-period.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 4542,
+      "stdout": "PASS: selected dates equal full-archive results; Mexico DST, boundaries, legacy dates, cancelled/deleted sales, cross-period payment ambiguity, 1101 selected rows, errors, account switch and shared abortable reads.\n{ monthRequests: 7, allRequests: 116 }\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-team-production-model.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 476,
+      "stdout": "PASS: 2000-person projection equals original filters; null/zero wages, multi-role grouping, error codes, malformed/duplicate snapshots and identity guards.\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-sync-snapshot-projection.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 7568,
+      "stdout": "✔ raw receipt, sale and confirmed return rebuild inventory without networking or double application (994.3426ms)\n✔ pending local receipt and change movement merge once, including remote movement aliases (510.8483ms)\n✔ nested products/operators/stores deduplicate and preserve authoritative full rows (456.1774ms)\n✔ legacy v18 owned routes and children retire on the first authoritative snapshot without losing audit rows (353.1807ms)\n✔ explicit shared catalog snapshot transfers synced cache ownership but never overwrites foreign pending intent (371.8715ms)\n✔ catalog takeover excludes foreign financial and planning records (481.6651ms)\n✔ pending descendant aliases protect production and sale headers from replacement and retirement (347.1785ms)\n✔ removed, inactive and reassigned routes retire old stops and can revive them without audit deletion (409.2826ms)\n✔ same account team scope contracts; foreign rows and pending aliases survive replacement and retirement (345.4824ms)\n✔ pending protections apply to every mapped business table, not only activity (366.4834ms)\n✔ readStartedAt and pending operator movements protect optimistic stock, including composite aliases (305.6967ms)\n✔ zero-change cycles project the current Mexico date rather than stale operational stops (321.2931ms)\n✔ failed projection rolls back the entire caller transaction, including sources, cursor and retirements (476.3909ms)\n✔ zero received quantities and missing received quantities never become planned inventory (319.1558ms)\n✔ pending and foreign inventory plus protected execution siblings cannot be overwritten (343.3449ms)\n✔ actual incremental pull projects complete raw sources, quiet cycles and archived removals atomically (344.3105ms)\n✔ projection preserves source archives and never hard deletes duplicate operator stock audit rows (331.5739ms)\nℹ tests 17\nℹ suites 0\nℹ pass 17\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 7090.973\n",
+      "stderr": ""
+    },
+    {
+      "name": "test-product-patches.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "elapsedMs": 678,
+      "stdout": "PASS: partial updates preserve all product data; styled native dialog, activation/inactivation, cancel without writes, busy lock, error retry and confirm-only save.\n",
+      "stderr": "getProductById supabase error, falling back to cache { message: 'Offline' }\n"
+    }
+  ]
+}

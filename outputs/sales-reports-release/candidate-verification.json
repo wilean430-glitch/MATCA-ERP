@@ -1,0 +1,22 @@
+{
+  "target": "https://matca-nntysq2cj-matca-erp.vercel.app",
+  "release": "2026.11.03-sales.reports.1",
+  "results": [
+    {
+      "file": "/index.html",
+      "sha256": "dfb0a82784654f80d773cb3dee93b8764757da2e77637b20d19f045affb08e5c"
+    },
+    {
+      "file": "/sw.js",
+      "sha256": "0dadec14eeee09b858bc7e2362574bb09b1a5d2bf48ec3849ab8c9a93fb3c7ad"
+    },
+    {
+      "file": "/assets/index-BiZ6Rp6F.js",
+      "sha256": "f931e7bd9b04d0e8404892165dc089d6048ff99cac194fbf9bf741260f0f8543"
+    },
+    {
+      "file": "/assets/index-CVA3cJgn.css",
+      "sha256": "b4a2f0be3c111c00d8a91f424242f23488c5f3cee1dddc16beb270af13e77bfa"
+    }
+  ]
+}

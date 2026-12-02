@@ -1,0 +1,14 @@
+{
+  "passed": true,
+  "checks": [
+    "first pending stop",
+    "manual jump preserves prior pending stops and original order",
+    "automatic advance after outcome",
+    "decline with 60-day explicit followup returns when due",
+    "nonexistent marker hidden without deleting history",
+    "future plan does not start early",
+    "invalid followup rejected",
+    "responsible unchanged"
+  ],
+  "productionWrites": false
+}

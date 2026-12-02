@@ -1,0 +1,84 @@
+{
+  "passed": true,
+  "baseline": false,
+  "source": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\projection-queue-review-20261107",
+  "nativeIndexedDB": true,
+  "historyRows": 3000,
+  "results": [
+    {
+      "width": 390,
+      "first": {
+        "reads": 2,
+        "rows": 6000,
+        "counts": 28,
+        "ms": 512.3999999761581
+      },
+      "quiet": [
+        {
+          "reads": 2,
+          "rows": 6000,
+          "counts": 28,
+          "ms": 282.89999997615814
+        },
+        {
+          "reads": 2,
+          "rows": 6000,
+          "counts": 28,
+          "ms": 246
+        },
+        {
+          "reads": 2,
+          "rows": 6000,
+          "counts": 28,
+          "ms": 271.39999997615814
+        }
+      ],
+      "empty": {
+        "reads": 30,
+        "rows": 0,
+        "counts": 0,
+        "ms": 60.60000002384186
+      }
+    },
+    {
+      "width": 1440,
+      "first": {
+        "reads": 2,
+        "rows": 6000,
+        "counts": 28,
+        "ms": 593.4000000953674
+      },
+      "quiet": [
+        {
+          "reads": 2,
+          "rows": 6000,
+          "counts": 28,
+          "ms": 300.7000000476837
+        },
+        {
+          "reads": 2,
+          "rows": 6000,
+          "counts": 28,
+          "ms": 223.60000002384186
+        },
+        {
+          "reads": 2,
+          "rows": 6000,
+          "counts": 28,
+          "ms": 256.5
+        }
+      ],
+      "empty": {
+        "reads": 30,
+        "rows": 0,
+        "counts": 0,
+        "ms": 69.70000004768372
+      }
+    }
+  ],
+  "pendingRowsProtected": true,
+  "stockNotDuplicated": true,
+  "emptyQueueCommits": true,
+  "transactionAndIdentityChecks": true,
+  "realOperations": 0
+}

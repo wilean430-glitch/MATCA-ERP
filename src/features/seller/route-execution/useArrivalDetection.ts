@@ -18,15 +18,20 @@ export function useArrivalDetection({ target, enabled, radiusMeters, minSeconds,
   const [error, setError] = useState<string | null>(null);
   const arrivedRef = useRef(false);
   const enteredAtRef = useRef<number | null>(null);
+  const onArrivedRef = useRef(onArrived);
+  onArrivedRef.current = onArrived;
+  const latitude = target?.latitude;
+  const longitude = target?.longitude;
 
   useEffect(() => {
+    let active = true;
     arrivedRef.current = false;
     enteredAtRef.current = null;
     setSecondsInside(0);
     setDistanceMeters(null);
     setError(null);
 
-    if (!enabled || !target) return;
+    if (!enabled || latitude === undefined || longitude === undefined) return;
 
     if (!navigator.geolocation) {
       setError('GPS no disponible en este dispositivo');
@@ -35,12 +40,14 @@ export function useArrivalDetection({ target, enabled, radiusMeters, minSeconds,
 
     const watcherId = navigator.geolocation.watchPosition(
       (position) => {
+        if (!active) return;
+        setError(null);
         const distance = getDistanceMeters(
           {
             latitude: position.coords.latitude,
             longitude: position.coords.longitude,
           },
-          target,
+          { latitude, longitude },
         );
 
         setDistanceMeters(Math.round(distance));
@@ -51,7 +58,7 @@ export function useArrivalDetection({ target, enabled, radiusMeters, minSeconds,
           return;
         }
 
-        if (!enteredAtRef.current) {
+        if (enteredAtRef.current === null) {
           enteredAtRef.current = Date.now();
         }
 
@@ -60,10 +67,11 @@ export function useArrivalDetection({ target, enabled, radiusMeters, minSeconds,
 
         if (elapsedSeconds >= minSeconds && !arrivedRef.current) {
           arrivedRef.current = true;
-          onArrived();
+          onArrivedRef.current();
         }
       },
       () => {
+        if (!active) return;
         setError('No fue posible leer la ubicacion actual');
       },
       {
@@ -73,8 +81,11 @@ export function useArrivalDetection({ target, enabled, radiusMeters, minSeconds,
       },
     );
 
-    return () => navigator.geolocation.clearWatch(watcherId);
-  }, [enabled, minSeconds, onArrived, radiusMeters, target]);
+    return () => {
+      active = false;
+      navigator.geolocation.clearWatch(watcherId);
+    };
+  }, [enabled, latitude, longitude, minSeconds, radiusMeters]);
 
   return {
     distanceMeters,

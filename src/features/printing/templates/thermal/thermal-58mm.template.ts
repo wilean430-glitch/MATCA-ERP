@@ -71,8 +71,6 @@ function renderRemissionInfo(data: PrintableDocumentData) {
     ['Cliente', data.customer.name],
     ['Encargado', data.customer.managerName],
     ['Vendedor', defaultPrintConfig.showSeller ? data.seller.name : undefined],
-    ['Venta', data.saleId],
-    ['Visita', data.visitId],
   ];
 
   return renderSection('', rows.map(renderInfoRow).filter(Boolean).join(''));

@@ -81,61 +81,60 @@ export function UserForm({ mode, roles, user, onSubmit, onCancel }: UserFormProp
   }
 
   return (
-    <form onSubmit={handleSubmit} style={{ background: '#fff', padding: '18px', border: '1px solid #ddd', borderRadius: '12px' }}>
-      <h3>{mode === 'create' ? 'Crear usuario' : 'Editar usuario'}</h3>
-
-      <div style={{ display: 'flex', alignItems: 'center', gap: '14px', marginBottom: '14px' }}>
+    <form onSubmit={handleSubmit} className="users-editor">
+      <div className="users-editor-avatar">
         <UserAvatar name={values.display_name || values.full_name || 'Usuario'} avatarPath={user?.avatar_path} size={58} />
-        <input type="file" accept="image/*" onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)} />
+        <label>Foto de perfil<input type="file" accept="image/*" aria-label="Foto de perfil" onChange={(event) => setAvatarFile(event.target.files?.[0] ?? null)} /></label>
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: '12px' }}>
-        <input
+      <div className="users-editor-grid">
+        <label>Nombre completo<input
           placeholder="Nombre completo"
           value={values.full_name}
           onChange={(event) => setValues((current) => ({ ...current, full_name: event.target.value }))}
           style={inputStyle}
-        />
-        <input
+        /></label>
+        <label>Nombre para mostrar<input
           placeholder="Nombre para mostrar"
           value={values.display_name}
           onChange={(event) => setValues((current) => ({ ...current, display_name: event.target.value }))}
           style={inputStyle}
-        />
-        <input
+        /></label>
+        <label>Correo electronico<input
           placeholder="Correo electronico"
           value={values.email}
           disabled={mode === 'edit'}
           onChange={(event) => setValues((current) => ({ ...current, email: event.target.value }))}
           style={inputStyle}
           type="email"
-        />
-        <select value={values.role_id} onChange={(event) => setValues((current) => ({ ...current, role_id: event.target.value }))} style={inputStyle}>
+        /></label>
+        <label>Rol<select value={values.role_id} onChange={(event) => setValues((current) => ({ ...current, role_id: event.target.value }))} style={inputStyle}>
           <option value="">Selecciona rol</option>
           {roles.map((role) => (
             <option key={role.id} value={role.id}>
               {role.name}
             </option>
           ))}
-        </select>
+        </select></label>
         {mode === 'create' && (
-          <input
+          <label>Contraseña temporal<input
             placeholder="Contraseña temporal"
             value={values.password}
             onChange={(event) => setValues((current) => ({ ...current, password: event.target.value }))}
             style={inputStyle}
-            type="text"
-          />
+            type="password"
+            autoComplete="new-password"
+          /></label>
         )}
         {mode === 'edit' && (
-          <select
+          <label>Estado<select
             value={values.is_active ? 'active' : 'inactive'}
             onChange={(event) => setValues((current) => ({ ...current, is_active: event.target.value === 'active' }))}
             style={inputStyle}
           >
             <option value="active">Activo</option>
             <option value="inactive">Inactivo</option>
-          </select>
+          </select></label>
         )}
       </div>
 
@@ -145,7 +144,7 @@ export function UserForm({ mode, roles, user, onSubmit, onCancel }: UserFormProp
           <p style={{ margin: 0, color: '#64748b' }}>
             El rol define permisos; el operador define para que negocio opera el usuario.
           </p>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))', gap: '12px' }}>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 220px), 1fr))', gap: '12px' }}>
             <input
               placeholder="Codigo del operador (opcional)"
               value={values.partner_operator?.code ?? ''}
@@ -192,12 +191,10 @@ export function UserForm({ mode, roles, user, onSubmit, onCancel }: UserFormProp
         </p>
       )}
 
-      <div style={{ marginTop: '14px' }}>
-        <button type="submit" disabled={submitting} style={primaryButtonStyle}>
+      <div className="users-dialog-actions">
+        <button type="button" disabled={submitting} onClick={onCancel} className="users-secondary">Cancelar</button>
+        <button type="submit" disabled={submitting} className="users-primary">
           {submitting ? 'Guardando...' : 'Guardar'}
-        </button>
-        <button type="button" onClick={onCancel} style={secondaryButtonStyle}>
-          Cancelar
         </button>
       </div>
     </form>
@@ -211,29 +208,10 @@ const inputStyle = {
   border: '1px solid #cbd5e1',
 } satisfies React.CSSProperties;
 
-const primaryButtonStyle = {
-  padding: '10px 14px',
-  borderRadius: '8px',
-  border: 'none',
-  background: '#2563eb',
-  color: '#fff',
-  fontWeight: 800,
-  marginRight: '8px',
-} satisfies React.CSSProperties;
-
-const secondaryButtonStyle = {
-  padding: '10px 14px',
-  borderRadius: '8px',
-  border: '1px solid #cbd5e1',
-  background: '#fff',
-} satisfies React.CSSProperties;
-
 const partnerPanelStyle = {
   display: 'grid',
   gap: '12px',
   marginTop: '14px',
-  padding: '14px',
-  borderRadius: '10px',
-  border: '1px solid #bfdbfe',
-  background: '#eff6ff',
+  paddingTop: '18px',
+  borderTop: '1px solid #e1e7e5',
 } satisfies React.CSSProperties;

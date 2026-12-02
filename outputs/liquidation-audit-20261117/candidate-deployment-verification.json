@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "origin": "https://matca-2iqdko0wb-matca-erp.vercel.app",
+  "release": "2026.11.17-liquidation.audit.1",
+  "offlineAssets": 177,
+  "entry": "/assets/index-Dq84_owt.js",
+  "entrySha256": "6602dd00aee7214ef65d444ff9d0e230bc3ba7fc9f7760dd4642f66a65ece7d5",
+  "swSha256": "49ac9e1662fb707a1f16b198105a4cb824c2ed5c33a9013e828c87d173578119",
+  "authenticatedApi": true,
+  "managerAndFieldRoutes": true,
+  "realFirstSaleMarker": true,
+  "existingPersonalItineraryPreserved": true,
+  "demoArtifactsAbsent": true,
+  "verifiedAt": "2026-11-17T23:05:29.379Z"
+}

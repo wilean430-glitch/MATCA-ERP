@@ -1,0 +1,38 @@
+{
+  "candidate": "2026.11.28-audit.warehouse.1",
+  "preparedAt": "2026-11-28T20:04:57.316Z",
+  "completed": false,
+  "phone": null,
+  "date": null,
+  "startBatteryPercent": null,
+  "endBatteryPercent": null,
+  "chargingDuringTest": null,
+  "checks": [
+    {
+      "text": "Confirmar la versión publicada en Sync y comprobar bloqueo/desbloqueo durante la jornada normal.",
+      "result": "pending",
+      "notes": ""
+    },
+    {
+      "text": "Durante una jornada normal autorizada, registrar hora y batería inicial, uso de GPS y hora/batería final sin USB.",
+      "result": "pending",
+      "notes": ""
+    },
+    {
+      "text": "Comprobar ventas normales, solo cambios, cancelación y conservación de datos al perder conexión.",
+      "result": "pending",
+      "notes": ""
+    },
+    {
+      "text": "Revisar el recorrido y el avance en el teléfono y en Monitoreo; comprobar la impresión en el equipo real.",
+      "result": "pending",
+      "notes": ""
+    },
+    {
+      "text": "Terminar la jornada y contrastar documentos, existencias y estado de Sync sin cerrar liquidaciones a ciegas.",
+      "result": "pending",
+      "notes": ""
+    }
+  ],
+  "releasePublishedAt": "2026-11-28T21:27:18.899Z"
+}

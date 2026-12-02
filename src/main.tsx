@@ -5,6 +5,7 @@ import { AppProviders } from '@/app/providers/AppProviders';
 import { router } from '@/app/router';
 import { registerMatcaPwa } from '@/lib/pwa/registerPwa';
 import '@/styles/globals.css';
+import '@/styles/mobile-workspace.css';
 
 registerMatcaPwa();
 

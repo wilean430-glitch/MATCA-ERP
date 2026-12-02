@@ -1,0 +1,27 @@
+[
+  {
+    "mode": "normal",
+    "passed": true,
+    "scope": "Actual VisitPage and real browser IndexedDB; double tap and reload; simulated connection"
+  },
+  {
+    "mode": "combined",
+    "passed": true,
+    "scope": "Actual VisitPage and real browser IndexedDB; double tap and reload; simulated connection"
+  },
+  {
+    "mode": "active-offline",
+    "passed": true,
+    "scope": "Actual VisitPage and real browser IndexedDB; double tap and reload; simulated connection"
+  },
+  {
+    "mode": "pointer-error",
+    "passed": true,
+    "scope": "Actual VisitPage and real browser IndexedDB; double tap and reload; simulated connection"
+  },
+  {
+    "mode": "network-error",
+    "passed": true,
+    "scope": "Actual VisitPage and real browser IndexedDB; double tap and reload; simulated connection"
+  }
+]

@@ -6,7 +6,7 @@ import type { Product } from '@/domain/products/types';
 import {
   getOperatorContext,
   getOperatorInventoryStock,
-  getOperators,
+  getInventoryTransferTargets,
   registerFinishedGoodsEntry,
   registerOperatorTransfer,
 } from '@/domain/operators/operatorsApi';
@@ -16,7 +16,7 @@ import { PartnerDashboardPage } from '@/pages/PartnerDashboardPage';
 export function PartnerInventoryPage() {
   const { user, operatorContext: authOperatorContext } = useAuth();
   const [context, setContext] = useState<OperatorContext | null>(null);
-  const [operators, setOperators] = useState<Operator[]>([]);
+  const [operators, setOperators] = useState<Pick<Operator,'id'|'code'|'name'|'active'>[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
   const [stock, setStock] = useState<OperatorInventoryStock[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,13 +27,18 @@ export function PartnerInventoryPage() {
   async function load() {
     if (!user?.id) return;
     setLoading(true);
-    const [operatorContext, allOperators, allProducts] = await Promise.all([getOperatorContext(user.id), getOperators(), getProducts()]);
+    try {
+    const [operatorContext, allProducts] = await Promise.all([getOperatorContext(user.id), getProducts()]);
     const operatorId = operatorContext.primaryOperator?.id;
     setContext(operatorContext);
-    setOperators(allOperators);
-    setProducts(allProducts.filter((product) => product.is_sellable !== false && product.is_raw_material !== true));
+    setOperators(operatorId ? await getInventoryTransferTargets(operatorId) : []);
+    setProducts(allProducts.filter((product) => product.owner_operator_id===operatorId && product.is_sellable !== false && product.is_raw_material !== true));
     setStock(operatorId ? await getOperatorInventoryStock(operatorId) : []);
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'No fue posible actualizar el inventario.');
+    } finally {
     setLoading(false);
+    }
   }
 
   useEffect(() => {
@@ -148,6 +153,6 @@ export function PartnerInventoryPage() {
 }
 
 const panelStyle = { background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: 18, marginTop: 16 } satisfies React.CSSProperties;
-const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 10 } satisfies React.CSSProperties;
+const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 10 } satisfies React.CSSProperties;
 const primaryButtonStyle = { marginTop: 12, border: 'none', borderRadius: 8, padding: '12px 14px', background: '#17202a', color: '#fff', fontWeight: 900 } satisfies React.CSSProperties;
 const rowStyle = { display: 'flex', justifyContent: 'space-between', borderTop: '1px solid #e2e8f0', padding: '10px 0' } satisfies React.CSSProperties;

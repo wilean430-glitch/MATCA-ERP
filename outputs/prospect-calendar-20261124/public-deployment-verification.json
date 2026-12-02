@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "origin": "https://matca-erp.vercel.app",
+  "release": "2026.11.24-prospect.calendar.1",
+  "offlineAssets": 178,
+  "entry": "/assets/index-ClVBIzPn.js",
+  "entrySha256": "ce63e18e0a23c37e7a179a6d356972c2f2a71ec84e1cf96cdb49c15424aa2a39",
+  "swSha256": "d60ecb1a08d8fdf2d085f7f6cbd0111029df9d9d10006e3be48af0dd77c8c8d9",
+  "authenticatedApi": true,
+  "managerAndFieldRoutes": true,
+  "realFirstSaleMarker": true,
+  "existingPersonalItineraryPreserved": true,
+  "demoArtifactsAbsent": true,
+  "verifiedAt": "2026-11-24T19:55:57.680Z"
+}

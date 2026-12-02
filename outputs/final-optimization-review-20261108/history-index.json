@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "environment": "isolated fake IndexedDB; operation counts are not phone timings",
+  "sales": 500,
+  "items": 1501,
+  "exactResults": true,
+  "pendingChildProtected": true,
+  "before": {
+    "parentChecks": 375751,
+    "ms": 8428.0354
+  },
+  "after": {
+    "parentChecks": 1501,
+    "ms": 7502.688899999999
+  }
+}

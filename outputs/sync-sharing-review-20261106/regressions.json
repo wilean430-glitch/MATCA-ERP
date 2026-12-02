@@ -1,0 +1,95 @@
+{
+  "passed": true,
+  "results": [
+    {
+      "suite": "test-shared-refresh.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: refresh coalescing, role scope expansion, upload completion refresh and account-switch isolation online/offline."
+    },
+    {
+      "suite": "test-sync-coordinator.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: unified cycle coalescing, manual retry intent, scope expansion, account isolation, retained queue, scheduler timing and network/visibility guards."
+    },
+    {
+      "suite": "test-sync-coordinator-ui.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: SyncPage single action covers upload and pull, blocks double taps, respects role scope and clears busy after failure."
+    },
+    {
+      "suite": "test-fast-start.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: cached Mi dia, Ruta and Operation ready in 504ms with network permanently stalled; cached stock and active route retained."
+    },
+    {
+      "suite": "test-prospector-startup.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: cached prospectist startup, bounded stalled reads, visible failures, silent-refresh cleanup and rejected late results."
+    },
+    {
+      "suite": "test-incremental-pull.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: initial/delta/quiet/restart, unchanged timestamps, archived removals, pending edits, schema/completeness rejection, quota/account rollback, account/scope isolation and cross-tab lease."
+    },
+    {
+      "suite": "test-sync-snapshot-projection.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "ℹ todo 0\nℹ duration_ms 7395.7255"
+    },
+    {
+      "suite": "test-sync-cache-visibility.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "ℹ todo 0\nℹ duration_ms 1767.631"
+    },
+    {
+      "suite": "test-liquidation-complete-refresh.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: native IndexedDB reproduction with zero phone queue, complete team snapshot, quiet deltas, latest-scope movements, missing-data block, malformed download rollback, account isolation and no financial writes."
+    },
+    {
+      "suite": "test-sync-durability.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: real IndexedDB atomic sales/items/payment rollback, durability, concurrent edits, retries, stock download races, inventory double tap, account isolation and cross-tab lease recovery."
+    },
+    {
+      "suite": "test-inventory-durability.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: atomic purchase/production rollback, restart idempotency, changed-quantity conflicts, independent production items, duplicate receipt/exchange and concurrent stock consumption."
+    },
+    {
+      "suite": "test-sync-faults.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: lost responses, backoff, immutable payments, missing columns, stale stock, durable commissions, in-flight edits/evidence, unknown actors, atomic downloads, account changes and complete pagination."
+    },
+    {
+      "suite": "test-atomic-sale-sync.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: app atomic sale packet, response-loss recovery, missing RPC/product recovery and no partial-write fallback."
+    },
+    {
+      "suite": "test-sale-ack-causality.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: item-driven atomic sale acknowledgement advances parent and durable versions, preserves concurrent edits and prevents self-conflicts."
+    },
+    {
+      "suite": "test-offline-shell.cjs",
+      "passed": true,
+      "exitCode": 0,
+      "detail": "PASS: explicit-only app updates, no reload of other tabs, complete offline assets and offline deep-link fallback."
+    }
+  ]
+}

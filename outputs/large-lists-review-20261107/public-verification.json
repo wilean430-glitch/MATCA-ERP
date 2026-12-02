@@ -1,0 +1,11 @@
+{
+  "origin": "https://matca-erp.vercel.app",
+  "release": "2026.11.07-large.lists.1",
+  "cache": "matca-erp-v2026-11-07-large-lists-1",
+  "entry": "/assets/index-B49F5L3Q.js",
+  "bytes": 822691,
+  "sha256": "3965d84e1f52067d2d981996a9f590e70c4cd6a9cb64418cb944209325ab1a85",
+  "swSha256": "37f114ebc0349d9251b6af9b19fb5bbc02bffaa73df087678bc40e96540e2383",
+  "offlineAssetsVerified": 159,
+  "verifiedAt": "2026-11-07T17:13:43.846Z"
+}

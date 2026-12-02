@@ -113,7 +113,7 @@ export function PartnersPage() {
 }
 
 const panelStyle = { background: '#fff', border: '1px solid #e2e8f0', borderRadius: 10, padding: 18, marginTop: 16 } satisfies React.CSSProperties;
-const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 12 } satisfies React.CSSProperties;
+const gridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: 12 } satisfies React.CSSProperties;
 const fieldStyle = { display: 'grid', gap: 6, fontWeight: 800 } satisfies React.CSSProperties;
 const primaryButtonStyle = {
   marginTop: 14,
@@ -130,5 +130,5 @@ const primaryButtonStyle = {
 } satisfies React.CSSProperties;
 const errorStyle = { color: '#b91c1c', fontWeight: 800 } satisfies React.CSSProperties;
 const sectionHeaderStyle = { display: 'flex', justifyContent: 'space-between', alignItems: 'center' } satisfies React.CSSProperties;
-const cardGridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(190px,1fr))', gap: 12 } satisfies React.CSSProperties;
+const cardGridStyle = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 190px), 1fr))', gap: 12 } satisfies React.CSSProperties;
 const cardStyle = { display: 'grid', gap: 6, border: '1px solid #e2e8f0', borderRadius: 10, padding: 14 } satisfies React.CSSProperties;

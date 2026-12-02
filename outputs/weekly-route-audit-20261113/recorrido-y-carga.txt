@@ -1,0 +1,65 @@
+﻿MATCA · Propuesta de recorrido y carga
+Semana del 9 al 15 de noviembre de 2026
+Salida aproximada: Calle 96B entre 141 y 143, Emiliano Zapata Sur I, Mérida
+El numero de casa no esta geocodificado: se usa el punto medio entre las calles 141 y 143.
+Regreso al mismo punto supuesto para la propuesta.
+36 tiendas ubicadas; Los Angelitos pendiente de GPS.
+52.6 km y 92 minutos de manejo, sin trafico ni atencion.
+462 minutos incluyendo 10 minutos por tienda (supuesto, no horario confirmado).
+
+ORDEN POR CALLES
+1. El Divino Redentor | MATCA00003 | 0.18 km desde parada anterior | 18.0 piezas
+2. Tendejon Los 3 Hermanos | PR-943001D2 | 3.68 km desde parada anterior | 8.7 piezas
+3. Tienda La reina | PR-1FE20C7B | 1.32 km desde parada anterior | 14.0 piezas
+4. Abarrotes leo 2 | PR-44E6BD4F | 0.74 km desde parada anterior | 15.3 piezas
+5. Tienda Oasis | PR-EB3295D2 | 1.24 km desde parada anterior | 10.3 piezas
+6. Tienda Rosalía junior | PR-E86A11DE | 0.35 km desde parada anterior | 10.0 piezas
+7. Tienda La Familia | PR-0C162322 | 0.35 km desde parada anterior | 21.5 piezas
+8. El Dragon II | MATCA00036 | 0.64 km desde parada anterior | 7.0 piezas
+9. Tienda el parque | MATCA00082 | 0.59 km desde parada anterior | 36.0 piezas
+10. Tienda El pino | MATCA00051 | 0.50 km desde parada anterior | 12.0 piezas
+11. six El pescador | MATCA00059 | 0.86 km desde parada anterior | 10.0 piezas
+12. Six Mercedes Barrera | MATCA00043 | 0.54 km desde parada anterior | 6.0 piezas
+13. Six Maria Jose | MATCA00032 | 2.04 km desde parada anterior | 13.5 piezas
+14. Tienda Raciel | PR-ECC23679 | 2.84 km desde parada anterior | 23.5 piezas
+15. Modelorama la molesta | MATCA00098 | 1.32 km desde parada anterior | 20.0 piezas
+16. Tienda divina Providencia | MATCA00097 | 0.51 km desde parada anterior | 7.0 piezas
+17. Fruteria mi supercito sambula | MATCA00099 | 0.47 km desde parada anterior | 10.0 piezas
+18. Tienda los abuelos | MATCA00083 | 0.73 km desde parada anterior | 10.0 piezas (provisionales)
+19. 15 de septiembre | MATCA00100 | 2.97 km desde parada anterior | 10.0 piezas
+20. La Temaxeña | MATCA00087 | 2.86 km desde parada anterior | 4.0 piezas
+21. Tienda Omar | MATCA00065 | 0.90 km desde parada anterior | 29.0 piezas
+22. Abarrotes y panificadora mirtita | MATCA00066 | 0.45 km desde parada anterior | 16.0 piezas
+23. Tienda el paraiso | MATCA00064 | 0.13 km desde parada anterior | 9.0 piezas
+24. Tienda arleth | MATCA00063 | 0.29 km desde parada anterior | 22.0 piezas
+25. Tendejon mariana | MATCA00086 | 0.52 km desde parada anterior | 19.0 piezas (provisionales)
+26. Tienda los 3 hermanos | MATCA00107 | 0.90 km desde parada anterior | 24.0 piezas
+27. Abarrotes chemis | MATCA00073 | 6.76 km desde parada anterior | 18.0 piezas (provisionales)
+28. Six Dylan | MATCA00072 | 5.55 km desde parada anterior | 18.0 piezas (provisionales)
+29. OFIR | MATCA00019 | 7.60 km desde parada anterior | 18.0 piezas (provisionales)
+30. Mayoreo Karina | MATCA00023 | 1.44 km desde parada anterior | 18.0 piezas (provisionales)
+31. Heaven cream | PR-D450900D | 0.38 km desde parada anterior | 6.0 piezas
+32. Six aurora 2 | PR-2346896B | 0.60 km desde parada anterior | 12.7 piezas
+33. Los Querubines | MATCA00007 | 0.33 km desde parada anterior | 14.0 piezas
+34. La Estrella del Sur | MATCA00008 | 0.39 km desde parada anterior | 21.0 piezas
+35. La Esquinita | PR-BD6892A7 | 0.36 km desde parada anterior | 10.5 piezas
+36. La Lupita | MATCA00002 | 0.64 km desde parada anterior | 23.0 piezas
+Sin posicion: Los Angelitos | MAT00001 | 18 piezas provisionales.
+
+MERCANCIA
+Papa Natural 50g: base 126; recomendado con margen 155
+Papa Picante 50g: base 62; recomendado con margen 75
+Papa Jalapeño 50g: base 36; recomendado con margen 45
+Papa Queso 50g: base 49; recomendado con margen 60
+Platanitos Natural 65g: base 183; recomendado con margen 220
+Platanitos Chilito-Limón 65g: base 110; recomendado con margen 135
+TOTAL: base 566; recomendado 690
+
+Promedio por producto de las ultimas tres compras desde el 1 de octubre; sin compras recientes: mediana de piezas y mezcla de productos de las tiendas con historial de la misma ruta. Compra potencial, no probabilidad de venta. Recomendacion: 20% extra, redondeado hacia arriba a multiplos de 5 por producto.
+No es un pedido confirmado ni garantiza que todas las tiendas compren esas cantidades. No incluye piezas para cambios. No descuenta existencias actuales ni modifica inventarios.
+7 tiendas sin compras recientes: Tienda los abuelos, Tendejon mariana, Abarrotes chemis, Mayoreo Karina, OFIR, Six Dylan, Los Angelitos
+46 compras recientes consultadas; 30 tiendas con historial propio; 7 estimadas.
+Comparacion: 444 piezas de promedio propio + 119 provisionales = 563 antes del redondeo por producto; base redondeada 566.
+No se modificaron rutas, asignaciones, ventas, cobros ni inventarios.
+Datos sincronizados: corte 2026-11-13T17:05:14.924382+00:00
+Fuente geografica: OpenStreetMap, ODbL; calculo OSRM/FOSSGIS https://routing.openstreetmap.de/about.html

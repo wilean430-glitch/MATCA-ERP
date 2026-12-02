@@ -1,0 +1,22 @@
+{
+  "baseline": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\changes-history-release-20261130",
+  "stage": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\production-connected-review-20261130",
+  "changed": [
+    "src/app/router.tsx",
+    "src/features/production/StaffAdmin.tsx",
+    "src/pages/PlanningPage.tsx",
+    "src/pages/ProductionPage.tsx"
+  ],
+  "added": [
+    "src/features/production/connected/api.ts",
+    "src/features/production/connected/connected-production.css",
+    "src/features/production/connected/ConnectedPlanning.tsx",
+    "src/features/production/connected/ConnectedProduction.tsx",
+    "src/features/production/connected/model.ts"
+  ],
+  "sqlPatch": "supabase/patches/production_connected_review.sql",
+  "patchSha256": "6631532df3ad3ff58374de4be0c0a42d3e8f4c3cebca922df98688a0f94c465f",
+  "published": false,
+  "hostedDatabaseChanged": false,
+  "realDataChanged": false
+}

@@ -1,0 +1,18 @@
+{
+  "passed": true,
+  "widths": [
+    320,
+    390,
+    1280
+  ],
+  "noHorizontalOverflow": true,
+  "realCatalog": 5752,
+  "nearbyMulsay": 114,
+  "guardedMatches": true,
+  "streetRoad": true,
+  "draftAndAssignment": true,
+  "onlyAssignedFieldScope": true,
+  "followupPersistsAfterReload": true,
+  "noPageErrors": true,
+  "productionWrites": false
+}

@@ -1,0 +1,97 @@
+{
+  "status": "Local review; user approval pending",
+  "published": false,
+  "productionWrites": false,
+  "productionEnabled": false,
+  "productionSchemaApplied": false,
+  "sourceEdition": "05/2026",
+  "source": {
+    "records": 5752,
+    "edition": "05/2026",
+    "sha256": "a47d4054f2cdeb5ebfce0da8ce1934cb830417174c504182b81964a329556536"
+  },
+  "localState": "outputs/denue-review-20261116/review-state.json",
+  "route": "/mapa-comercial/clientes-nuevos",
+  "fieldRoute": "/recorridos-extra",
+  "isolatedStage": "work/denue-review-20261116",
+  "typecheckPassed": true,
+  "tests": {
+    "passed": true,
+    "source": {
+      "records": 5752,
+      "edition": "05/2026",
+      "sha256": "a47d4054f2cdeb5ebfce0da8ce1934cb830417174c504182b81964a329556536"
+    },
+    "mulsay": {
+      "radius": 500,
+      "nearby": 114,
+      "protected": 4,
+      "possible": 4
+    },
+    "checks": [
+      "real INEGI encoding and unique IDs",
+      "operator membership and roles",
+      "field visibility scoped to assignment",
+      "protected client/prospect ownership",
+      "explicit uncertain match review",
+      "canonical server-calculated road required",
+      "duplicate ownership blocked",
+      "stale writes rejected",
+      "contact event replay identical only",
+      "contact history survives restart",
+      "followup required",
+      "invalid sale outcome rejected",
+      "service outage never invents road"
+    ],
+    "productionWrites": false,
+    "liveRoad": {
+      "meters": 2198,
+      "points": 39,
+      "provider": "OSRM / OpenStreetMap · revisión local"
+    }
+  },
+  "ui": {
+    "passed": true,
+    "widths": [
+      320,
+      390,
+      1280
+    ],
+    "noHorizontalOverflow": true,
+    "realCatalog": 5752,
+    "nearbyMulsay": 114,
+    "guardedMatches": true,
+    "streetRoad": true,
+    "draftAndAssignment": true,
+    "onlyAssignedFieldScope": true,
+    "followupPersistsAfterReload": true,
+    "noPageErrors": true,
+    "productionWrites": false
+  },
+  "activationPending": [
+    "Authenticated production backend and database provisioning after review; never use review actor switching in production",
+    "Validated normal customer and sales flow remains separate from contact results"
+  ],
+  "scope": [
+    "src/pages/DenuePage.tsx",
+    "src/features/denue/api.ts",
+    "src/features/denue/denue.css",
+    "src/features/denue/DenueMap.tsx",
+    "src/features/denue/model.ts",
+    "src/features/denue/reviewGate.ts",
+    "scripts/denue-review-service.mjs",
+    "scripts/denue-review-preview.mjs",
+    "scripts/prepare-denue-review.cjs"
+  ],
+  "hashes": {
+    "src/pages/DenuePage.tsx": "27a2389f6bec5686775ed42608a1025c0f119d986de71e909f0dcb0ef24a4529",
+    "src/features/denue/api.ts": "70e945ff7283ab1cc89c1cf02157b1da7727782a1fd00e3bcb9d9ae7702c7f01",
+    "src/features/denue/denue.css": "906fde61ffa986cab41fd9c967b3d496582244bbe182658e1f4c8c7fc8b8c4a1",
+    "src/features/denue/DenueMap.tsx": "a944de80c64c8af504ac8b8729337487c4bd2b41e619e4795673857e8e7dad98",
+    "src/features/denue/model.ts": "910969a49eb1e662319364d85472d694877a4aa17c265eb82cffd7ccc7c0d4e4",
+    "src/features/denue/reviewGate.ts": "fc2b5aea748ec4d7aa5af586ac6c9a2081c5f455fea939daabcfea2292f18edb",
+    "scripts/denue-review-service.mjs": "d10ac0ce36f71862001770c3d57e969d55d0c530d2c68ee1bb35173383a0a955",
+    "scripts/denue-review-preview.mjs": "94453985a20c6f5309f38355bf979184534d3541b56f2c1aa5255fca0fee5fac",
+    "scripts/prepare-denue-review.cjs": "23273605d8b404449bce55573db160ed6c8d6dad21ac340fa0d8dec6612bb097"
+  }
+}

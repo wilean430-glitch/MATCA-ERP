@@ -1,0 +1,17 @@
+{
+  "readOnly": true,
+  "checkedAt": "2026-11-28T19:25:31.326868+00:00",
+  "activeJourneys": 2,
+  "unclosedVisits": 27,
+  "mismatchedSales": [
+    {
+      "id": "02c40012-b068-48ff-9e8e-b9abc09d317f",
+      "total": 26,
+      "line_total": 13,
+      "sale_number": 446
+    }
+  ],
+  "activeJourneysWithoutRoute": 2,
+  "productionChanges": 0,
+  "financialRepairsApplied": false
+}

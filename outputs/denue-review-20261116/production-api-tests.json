@@ -1,0 +1,16 @@
+{
+  "passed": true,
+  "checks": [
+    "JWT required",
+    "operator UUID required",
+    "methods restricted",
+    "server RPC uses caller JWT",
+    "private no-store responses",
+    "database permission errors respected",
+    "untrusted browser sale evidence discarded",
+    "actual ORS geometry converted to proposal",
+    "provider key never exposed",
+    "unconfigured provider preserves selection"
+  ],
+  "realExternalRequests": 0
+}

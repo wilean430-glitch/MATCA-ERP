@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { applyMatcaPwaUpdate, listenForMatcaPwaUpdate, type MatcaPwaUpdateEvent } from '@/lib/pwa/registerPwa';
 import { getPendingSyncCount } from '@/lib/offline/sync-engine';
+import { getIsSyncRunning } from '@/lib/offline/syncProcessor';
 
 export function PwaUpdateBanner() {
   const [registration, setRegistration] = useState<ServiceWorkerRegistration | null>(null);
@@ -18,9 +19,19 @@ export function PwaUpdateBanner() {
     });
   }, []);
 
+  useEffect(() => {
+    if (!registration) return;
+    const refresh = () => {
+      setChecking(true);
+      void getPendingSyncCount().then(setPendingSync).catch(() => setPendingSync(1)).finally(() => setChecking(false));
+    };
+    window.addEventListener('offline-sync-finished', refresh);
+    return () => window.removeEventListener('offline-sync-finished', refresh);
+  }, [registration]);
+
   if (!registration) return null;
 
-  const blocked = checking || pendingSync > 0 || window.location.pathname.startsWith('/visit/');
+  const blocked = checking || getIsSyncRunning() || window.location.pathname.startsWith('/visit/');
 
   return (
     <div
@@ -29,12 +40,12 @@ export function PwaUpdateBanner() {
         position: 'fixed',
         left: '12px',
         right: '12px',
-        bottom: '12px',
+        bottom: 'calc(84px + env(safe-area-inset-bottom))',
         zIndex: 1000,
         display: 'grid',
         gap: '8px',
         padding: '12px',
-        borderRadius: '10px',
+        borderRadius: '8px',
         background: '#111827',
         color: '#fff',
         boxShadow: '0 12px 30px rgba(15, 23, 42, 0.28)',
@@ -43,8 +54,8 @@ export function PwaUpdateBanner() {
       <strong>Nueva version disponible</strong>
       <span style={{ fontSize: '14px', color: '#d1d5db' }}>
         {blocked
-          ? 'Termina la visita actual y sincroniza pendientes antes de actualizar.'
-          : 'Puedes actualizar la aplicacion sin borrar datos locales.'}
+          ? 'Termina la captura actual y espera a que finalice el envio.'
+          : pendingSync > 0 ? `${pendingSync} movimientos pendientes se conservaran al actualizar.` : 'La actualizacion conserva tus datos locales.'}
       </span>
       <div style={{ display: 'flex', gap: '8px', justifyContent: 'flex-end', flexWrap: 'wrap' }}>
         <button
@@ -57,7 +68,9 @@ export function PwaUpdateBanner() {
         <button
           type="button"
           disabled={blocked}
-          onClick={() => applyMatcaPwaUpdate(registration)}
+          onClick={() => {
+            if (!getIsSyncRunning() && !window.location.pathname.startsWith('/visit/')) applyMatcaPwaUpdate(registration);
+          }}
           style={{
             padding: '8px 10px',
             borderRadius: '8px',

@@ -138,8 +138,13 @@ export function validateInventarioSuficiente(
     totals.set(item.productId, (totals.get(item.productId) ?? 0) + item.quantity);
   }
 
+  const availability = new Map<string, number>();
+  for (const item of inventory) {
+    availability.set(item.productId, Number(availability.get(item.productId) ?? 0) + Number(item.quantity ?? 0));
+  }
+
   for (const [productId, requested] of totals) {
-    const available = Number(inventory.find((item) => item.productId === productId)?.quantity ?? 0);
+    const available = Number(availability.get(productId) ?? 0);
     if (requested > available) {
       return reject('INVENTARIO_INSUFICIENTE', `Inventario insuficiente para ${productId}. Disponible: ${available}, solicitado: ${requested}.`);
     }

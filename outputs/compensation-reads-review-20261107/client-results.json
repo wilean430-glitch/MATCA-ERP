@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "inFlightNormalAndForcedSharing": true,
+  "noResolvedFinancialCache": true,
+  "oldPrePaymentResponseRejected": true,
+  "scopeAndAccountIsolation": true,
+  "permissionCodePreserved": true,
+  "monitorOnlySummary": true,
+  "realOperations": 0
+}

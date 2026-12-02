@@ -1,0 +1,26 @@
+{
+  "passed": true,
+  "assertions": 50,
+  "database": "isolated in-memory PGlite",
+  "hostedWrites": 0,
+  "roleMatrix": [
+    "Administrador",
+    "Supervisor",
+    "Prospector",
+    "Vendedor",
+    "Produccion",
+    "Socio",
+    "foreignSupervisor",
+    "inactiveAdmin",
+    "inactiveProspector",
+    "withdrawnProspector"
+  ],
+  "reviewSql": "review/route-permissions.sql",
+  "sqlSha256": "46132563c68c3b1531f8439be74ea8ad6461633bd7c13a27f2ffb855aa4a6cdc",
+  "routeHoleReproducedBeforeFix": true,
+  "repeatable": true,
+  "normalRpcPreserved": true,
+  "accountWithdrawalCovered": true,
+  "inactiveOperatorCovered": true,
+  "rollbackTested": true
+}

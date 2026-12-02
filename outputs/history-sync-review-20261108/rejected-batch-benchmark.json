@@ -1,0 +1,169 @@
+{
+  "environment": "isolated PGlite PostgreSQL, synthetic history; not phone timing",
+  "sales": 150,
+  "saleItems": 600,
+  "samples": 3,
+  "roles": {
+    "prospector": {
+      "before": {
+        "full": {
+          "medianMs": 301.442,
+          "samplesMs": [
+            364.512,
+            301.442,
+            272.77
+          ]
+        },
+        "quiet": {
+          "medianMs": 290.443,
+          "samplesMs": [
+            290.443,
+            311.61,
+            283.273
+          ]
+        },
+        "singleItem": {
+          "medianMs": 0.84,
+          "samplesMs": [
+            0.84,
+            1.064,
+            0.716
+          ]
+        }
+      },
+      "after": {
+        "full": {
+          "medianMs": 164.422,
+          "samplesMs": [
+            164.422,
+            161.213,
+            189.229
+          ]
+        },
+        "quiet": {
+          "medianMs": 181.224,
+          "samplesMs": [
+            217.777,
+            181.224,
+            177.898
+          ]
+        },
+        "singleItem": {
+          "medianMs": 57.059,
+          "samplesMs": [
+            57.526,
+            46.512,
+            57.059
+          ]
+        }
+      },
+      "rollbackControl": {
+        "full": {
+          "medianMs": 335.532,
+          "samplesMs": [
+            335.532,
+            281.777,
+            345.378
+          ]
+        },
+        "quiet": {
+          "medianMs": 277.404,
+          "samplesMs": [
+            277.404,
+            270.452,
+            324.932
+          ]
+        },
+        "singleItem": {
+          "medianMs": 1.174,
+          "samplesMs": [
+            0.97,
+            1.174,
+            1.268
+          ]
+        }
+      }
+    },
+    "admin": {
+      "before": {
+        "full": {
+          "medianMs": 159.519,
+          "samplesMs": [
+            201.342,
+            159.519,
+            141.185
+          ]
+        },
+        "quiet": {
+          "medianMs": 158.62,
+          "samplesMs": [
+            158.62,
+            202.727,
+            156.363
+          ]
+        },
+        "singleItem": {
+          "medianMs": 0.328,
+          "samplesMs": [
+            0.331,
+            0.328,
+            0.325
+          ]
+        }
+      },
+      "after": {
+        "full": {
+          "medianMs": 92.127,
+          "samplesMs": [
+            99.392,
+            86.538,
+            92.127
+          ]
+        },
+        "quiet": {
+          "medianMs": 110.186,
+          "samplesMs": [
+            87.394,
+            113.587,
+            110.186
+          ]
+        },
+        "singleItem": {
+          "medianMs": 23.575,
+          "samplesMs": [
+            23.575,
+            15.846,
+            28.472
+          ]
+        }
+      },
+      "rollbackControl": {
+        "full": {
+          "medianMs": 180.139,
+          "samplesMs": [
+            180.139,
+            136.457,
+            196.282
+          ]
+        },
+        "quiet": {
+          "medianMs": 166.464,
+          "samplesMs": [
+            166.464,
+            141.272,
+            244.953
+          ]
+        },
+        "singleItem": {
+          "medianMs": 0.386,
+          "samplesMs": [
+            0.475,
+            0.386,
+            0.346
+          ]
+        }
+      }
+    }
+  },
+  "identicalFullPackets": true
+}

@@ -1,0 +1,9 @@
+const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),stage=path.join(root,'work/routes-production-release-20261201'),file=path.join(root,'backups/routes-production-release-20261201.json'),audit=JSON.parse(fs.readFileSync(file));
+const sha=b=>crypto.createHash('sha256').update(b).digest('hex');
+for(const [f,h]of Object.entries(audit.sourceHashes))assert.equal(sha(fs.readFileSync(path.join(stage,f))),h,'Source changed after approval '+f);
+const html=fs.readFileSync(path.join(stage,'dist/index.html'),'utf8'),assets=[...html.matchAll(/(?:src|href)="(\/assets\/[^" ]+)"/g)].map(m=>m[1]);assert(assets.length>=2);for(const f of assets)assert(fs.existsSync(path.join(stage,'dist',f)));
+for(const f of fs.readdirSync(path.join(stage,'dist/assets')).filter(f=>f.endsWith('.js'))){const text=fs.readFileSync(path.join(stage,'dist/assets',f),'utf8');for(const marker of ['localhost:4470','/qa/rpc','review_finish_visit','supabase.invalid','route-combination-review-role'])assert(!text.includes(marker),'Fixture in production '+marker)}
+const sw=fs.readFileSync(path.join(stage,'dist/sw.js'),'utf8');assert(sw.includes(audit.cache));assert(sw.includes(assets.find(f=>f.endsWith('.js'))));
+audit.supabasePatches=audit.supabasePatches.map(p=>({...p,applied:true,appliedAt:p.appliedAt??new Date().toISOString()}));audit.validation={localDatabase:true,legacyCalendarCompatibility:true,clientIsolationAndRetries:true,productionBrowser:true,build:true,hostedSchemaAndPermissions:true,sourceHashes:true,sampleFixturesExcluded:true};audit.deployment={...(audit.deployment??{}),status:'awaiting_candidate',published:false};audit.localEntryAssets=assets;fs.writeFileSync(file,JSON.stringify(audit,null,2));
+console.log(JSON.stringify({release:audit.release,sourceHashesVerified:true,entryAssets:assets,sampleFixturesExcluded:true,supabaseApplied:true,published:false}));

@@ -1,0 +1,162 @@
+[
+  {
+    "tablename": "movements",
+    "policyname": "sync_active_profile_boundary",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "( SELECT sync_private.has_role(ARRAY['Administrador'::text, 'Supervisor'::text, 'Vendedor'::text, 'Prospector'::text, 'Produccion'::text, 'Socio'::text]) AS has_role)",
+    "with_check": "( SELECT sync_private.has_role(ARRAY['Administrador'::text, 'Supervisor'::text, 'Vendedor'::text, 'Prospector'::text, 'Produccion'::text, 'Socio'::text]) AS has_role)"
+  },
+  {
+    "tablename": "movements",
+    "policyname": "sync_admin_access",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "( SELECT sync_private.has_role(ARRAY['Administrador'::text]) AS has_role)",
+    "with_check": "( SELECT sync_private.has_role(ARRAY['Administrador'::text]) AS has_role)"
+  },
+  {
+    "tablename": "movements",
+    "policyname": "sync_direct_sale_audit_insert",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(EXISTS ( SELECT 1\n   FROM visits v\n  WHERE ((v.id = movements.visit_id) AND sync_private.can_sell(v.operator_id, v.seller_id) AND sync_private.can_supervise(v.operator_id) AND sync_private.valid_direct_sale_movement(movements.*, v.*))))"
+  },
+  {
+    "tablename": "movements",
+    "policyname": "sync_direct_sale_audit_read",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "((reason = 'SALIDA_VENTA_DIRECTA'::text) AND (EXISTS ( SELECT 1\n   FROM visits v\n  WHERE ((v.id = movements.visit_id) AND sync_private.can_read_user(v.seller_id)))))",
+    "with_check": null
+  },
+  {
+    "tablename": "movements",
+    "policyname": "sync_movements_insert",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(EXISTS ( SELECT 1\n   FROM visits v\n  WHERE ((v.id = movements.visit_id) AND (v.seller_id = movements.seller_id) AND (v.store_id = movements.store_id) AND sync_private.can_sell(v.operator_id, v.seller_id))))"
+  },
+  {
+    "tablename": "movements",
+    "policyname": "sync_movements_read",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "sync_private.can_read_user(seller_id)",
+    "with_check": null
+  },
+  {
+    "tablename": "sale_items",
+    "policyname": "sync_active_profile_boundary",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "( SELECT sync_private.has_role(ARRAY['Administrador'::text, 'Supervisor'::text, 'Vendedor'::text, 'Prospector'::text, 'Produccion'::text, 'Socio'::text]) AS has_role)",
+    "with_check": "( SELECT sync_private.has_role(ARRAY['Administrador'::text, 'Supervisor'::text, 'Vendedor'::text, 'Prospector'::text, 'Produccion'::text, 'Socio'::text]) AS has_role)"
+  },
+  {
+    "tablename": "sale_items",
+    "policyname": "sync_admin_access",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "( SELECT sync_private.has_role(ARRAY['Administrador'::text]) AS has_role)",
+    "with_check": "( SELECT sync_private.has_role(ARRAY['Administrador'::text]) AS has_role)"
+  },
+  {
+    "tablename": "sale_items",
+    "policyname": "sync_sale_items_read",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM sales s\n  WHERE (s.id = sale_items.sale_id)))",
+    "with_check": null
+  },
+  {
+    "tablename": "sale_items",
+    "policyname": "sync_sale_items_write",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "(EXISTS ( SELECT 1\n   FROM (sales s\n     JOIN visits v ON ((v.id = s.visit_id)))\n  WHERE ((s.id = sale_items.sale_id) AND sync_private.can_sell(v.operator_id, v.seller_id))))",
+    "with_check": "(EXISTS ( SELECT 1\n   FROM (sales s\n     JOIN visits v ON ((v.id = s.visit_id)))\n  WHERE ((s.id = sale_items.sale_id) AND sync_private.can_sell(v.operator_id, v.seller_id))))"
+  },
+  {
+    "tablename": "sales",
+    "policyname": "sync_active_profile_boundary",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "( SELECT sync_private.has_role(ARRAY['Administrador'::text, 'Supervisor'::text, 'Vendedor'::text, 'Prospector'::text, 'Produccion'::text, 'Socio'::text]) AS has_role)",
+    "with_check": "( SELECT sync_private.has_role(ARRAY['Administrador'::text, 'Supervisor'::text, 'Vendedor'::text, 'Prospector'::text, 'Produccion'::text, 'Socio'::text]) AS has_role)"
+  },
+  {
+    "tablename": "sales",
+    "policyname": "sync_admin_access",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "( SELECT sync_private.has_role(ARRAY['Administrador'::text]) AS has_role)",
+    "with_check": "( SELECT sync_private.has_role(ARRAY['Administrador'::text]) AS has_role)"
+  },
+  {
+    "tablename": "sales",
+    "policyname": "sync_sales_insert",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "(EXISTS ( SELECT 1\n   FROM visits v\n  WHERE ((v.id = sales.visit_id) AND (v.seller_id = sales.seller_id) AND (v.store_id = sales.store_id) AND sync_private.can_sell(v.operator_id, v.seller_id))))"
+  },
+  {
+    "tablename": "sales",
+    "policyname": "sync_sales_read",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(EXISTS ( SELECT 1\n   FROM visits v\n  WHERE (v.id = sales.visit_id)))",
+    "with_check": null
+  },
+  {
+    "tablename": "sales",
+    "policyname": "sync_sales_update",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "(EXISTS ( SELECT 1\n   FROM visits v\n  WHERE ((v.id = sales.visit_id) AND sync_private.can_sell(v.operator_id, v.seller_id))))",
+    "with_check": "(EXISTS ( SELECT 1\n   FROM visits v\n  WHERE ((v.id = sales.visit_id) AND (v.seller_id = sales.seller_id) AND (v.store_id = sales.store_id) AND sync_private.can_sell(v.operator_id, v.seller_id))))"
+  },
+  {
+    "tablename": "visits",
+    "policyname": "sync_active_profile_boundary",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "( SELECT sync_private.has_role(ARRAY['Administrador'::text, 'Supervisor'::text, 'Vendedor'::text, 'Prospector'::text, 'Produccion'::text, 'Socio'::text]) AS has_role)",
+    "with_check": "( SELECT sync_private.has_role(ARRAY['Administrador'::text, 'Supervisor'::text, 'Vendedor'::text, 'Prospector'::text, 'Produccion'::text, 'Socio'::text]) AS has_role)"
+  },
+  {
+    "tablename": "visits",
+    "policyname": "sync_admin_access",
+    "roles": "{authenticated}",
+    "cmd": "ALL",
+    "qual": "( SELECT sync_private.has_role(ARRAY['Administrador'::text]) AS has_role)",
+    "with_check": "( SELECT sync_private.has_role(ARRAY['Administrador'::text]) AS has_role)"
+  },
+  {
+    "tablename": "visits",
+    "policyname": "sync_visits_insert",
+    "roles": "{authenticated}",
+    "cmd": "INSERT",
+    "qual": null,
+    "with_check": "sync_private.can_sell(operator_id, seller_id)"
+  },
+  {
+    "tablename": "visits",
+    "policyname": "sync_visits_read",
+    "roles": "{authenticated}",
+    "cmd": "SELECT",
+    "qual": "(sync_private.can_sell(operator_id, seller_id) OR (sync_private.has_role(ARRAY['Socio'::text]) AND sync_private.is_member(operator_id)))",
+    "with_check": null
+  },
+  {
+    "tablename": "visits",
+    "policyname": "sync_visits_update",
+    "roles": "{authenticated}",
+    "cmd": "UPDATE",
+    "qual": "sync_private.can_sell(operator_id, seller_id)",
+    "with_check": "sync_private.can_sell(operator_id, seller_id)"
+  }
+]

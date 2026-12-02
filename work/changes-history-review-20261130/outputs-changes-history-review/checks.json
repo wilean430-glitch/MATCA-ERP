@@ -1,0 +1,24 @@
+{
+  "passed": true,
+  "checks": [
+    "legacy link redirect",
+    "menu cleanup",
+    "chronological order",
+    "pagination beyond 14",
+    "store and person names",
+    "separate 3 received and 3 delivered",
+    "product detail",
+    "person and reason filters",
+    "day/week/month",
+    "historical day without sales",
+    "incomplete quantities",
+    "invalid dates",
+    "refresh failure preserves labelled snapshot",
+    "widths 320/390/1280",
+    "sales and operational tabs unchanged",
+    "account switch isolation",
+    "role gate",
+    "zero writes"
+  ],
+  "pageErrors": []
+}

@@ -1,0 +1,31 @@
+{
+  "results": [
+    {
+      "width": 320,
+      "scroll": 320,
+      "images": 9,
+      "markers": 37,
+      "paths": 1,
+      "detail": "1. El Divino RedentorMATCA00003 · 0.18 km desde la parada anterior18.0 piezas de compra potencial · 1 compra(s) para calcularPapa Picante 50g: 3.0 · Papa Queso 50g: 4.0 · Platanitos Natural 65g: 9.0 · Platanitos Chilito-Limón 65g: 2.0"
+    },
+    {
+      "width": 736,
+      "scroll": 736,
+      "images": 9,
+      "markers": 37,
+      "paths": 1,
+      "detail": "1. El Divino RedentorMATCA00003 · 0.18 km desde la parada anterior18.0 piezas de compra potencial · 1 compra(s) para calcularPapa Picante 50g: 3.0 · Papa Queso 50g: 4.0 · Platanitos Natural 65g: 9.0 · Platanitos Chilito-Limón 65g: 2.0"
+    },
+    {
+      "width": 1024,
+      "scroll": 1024,
+      "images": 9,
+      "markers": 37,
+      "paths": 1,
+      "detail": "1. El Divino RedentorMATCA00003 · 0.18 km desde la parada anterior18.0 piezas de compra potencial · 1 compra(s) para calcularPapa Picante 50g: 3.0 · Papa Queso 50g: 4.0 · Platanitos Natural 65g: 9.0 · Platanitos Chilito-Limón 65g: 2.0"
+    }
+  ],
+  "errors": [],
+  "interaction": "Parada 27 -> 28, state persisted",
+  "bytes": 398300
+}

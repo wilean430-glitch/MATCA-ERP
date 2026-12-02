@@ -1,0 +1,7 @@
+{
+  "passed": true,
+  "readinessExitCode": 1,
+  "deployCheckOnlyExitCode": 1,
+  "noDeploymentAttempted": true,
+  "reason": "Critical failures rejected by both gates"
+}

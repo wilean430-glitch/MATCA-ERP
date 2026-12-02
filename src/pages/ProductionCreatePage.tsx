@@ -88,7 +88,7 @@ export function ProductionCreatePage() {
 
     setSaving(true);
     try {
-      createProductionOrder({
+      await createProductionOrder({
         date: form.date,
         productId: String(selectedProduct.id),
         productName: selectedProduct.name ?? String(selectedProduct.id),

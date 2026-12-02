@@ -1,0 +1,17 @@
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict');
+const root=path.resolve(__dirname,'..'),base=path.join(root,'work/admin-itinerary-review-20261113'),stage=path.join(root,'work/denue-review-20261116');
+if(!fs.existsSync(stage))fs.cpSync(base,stage,{recursive:true,filter:s=>!['node_modules','node_modules.incomplete','dist','.vercel','.git','work','outputs','backups','.npm-cache'].includes(path.basename(s))&&!path.basename(s).startsWith('.env')});
+const files=['src/pages/DenuePage.tsx','src/pages/DenueSaleReviewPage.tsx',...fs.readdirSync(path.join(root,'src/features/denue')).map(f=>'src/features/denue/'+f)];
+for(const f of files){fs.mkdirSync(path.dirname(path.join(stage,f)),{recursive:true});fs.copyFileSync(path.join(root,f),path.join(stage,f));}
+let router=fs.readFileSync(path.join(base,'src/app/router.tsx'),'utf8');
+router="import { denueReviewEnabled } from '@/features/denue/reviewGate';\n"+router;
+router=router.replace('const CommercialMapPage = deferredPage',"const DenueSaleReviewPage = deferredPage(() => import('@/pages/DenueSaleReviewPage').then(m => ({ default: m.DenueSaleReviewPage })));\nconst DenuePage = deferredPage(() => import('@/pages/DenuePage').then(m => ({ default: m.DenuePage })));\nconst CommercialMapPage = deferredPage");
+const marker="      { path: 'mi-recorrido', element: requireRoles(ADMIN, <AdminItineraryPage />) },";assert(router.includes(marker));
+router=router.replace(marker,marker+"\n      ...(denueReviewEnabled ? [{path:'denue-review/visit/:storeId',element:requireRoles(['Vendedor','Prospector'],<DenueSaleReviewPage review />)}, { path: 'mapa-comercial/clientes-nuevos', element: requireRoles(ADMIN_SUPERVISOR, <DenuePage review />) }, { path: 'recorridos-extra', element: requireRoles(['Administrador','Supervisor','Vendedor','Prospector'], <DenuePage review />) }] : []),");
+fs.writeFileSync(path.join(stage,'src/app/router.tsx'),router);
+let commercial=fs.readFileSync(path.join(base,'src/pages/CommercialMapPage.tsx'),'utf8');commercial="import { Link } from 'react-router-dom';\nimport { denueReviewEnabled } from '@/features/denue/reviewGate';\n"+commercial;
+const heading='<h2>Mapa comercial</h2>';assert(commercial.includes(heading));commercial=commercial.replace(heading,heading+'\n            {denueReviewEnabled && roles.some(r=>r===\'Administrador\'||r===\'Supervisor\') && <Link className="button" to="/mapa-comercial/clientes-nuevos">Buscar clientes nuevos · DENUE</Link>}');fs.writeFileSync(path.join(stage,'src/pages/CommercialMapPage.tsx'),commercial);
+let nav=fs.readFileSync(path.join(base,'src/config/navigation.ts'),'utf8');nav="import { denueReviewEnabled } from '@/features/denue/reviewGate';\n"+nav;
+for(const role of ['Vendedor','Prospector']){const mark='  '+role+': [';assert(nav.includes(mark));nav=nav.replace(mark,mark+"\n    ...(denueReviewEnabled ? [{label:'Recorridos extra',path:'/recorridos-extra',icon:Route}] : []),");}fs.writeFileSync(path.join(stage,'src/config/navigation.ts'),nav);
+let visit=fs.readFileSync(path.join(base,'src/pages/VisitPage.tsx'),'utf8');visit=visit.replace("  if (returnTo === '/tiendas')","  if (returnTo === '/recorridos-extra') return '/recorridos-extra';\n  if (returnTo === '/tiendas')");visit=visit.replace('    store.manager_name',"    (String(store.responsible ?? '').trim() || store.manager_name)");fs.writeFileSync(path.join(stage,'src/pages/VisitPage.tsx'),visit);
+console.log(JSON.stringify({stage,files:files.length+3,published:false,productionEnabled:false}));

@@ -1,0 +1,45 @@
+{
+  "candidate": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\audit-stage-3-recovery-20261126",
+  "baseline": "2026.11.26-audit.permissions.1",
+  "verifiedAt": "2026-11-28T18:15:46.269Z",
+  "productionPublished": false,
+  "supabaseApplied": false,
+  "passed": true,
+  "results": [
+    {
+      "name": "lint",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "client types",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "server types",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "tooling self-test",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "security",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "build",
+      "passed": true,
+      "exitCode": 0
+    },
+    {
+      "name": "regressions",
+      "passed": true,
+      "exitCode": 0
+    }
+  ]
+}

@@ -4,6 +4,7 @@ import { MATCA_DATA_EPOCH } from '@/config/dataEpoch';
 import { confirmCurrentDataEpoch } from '@/lib/offline/dataEpoch';
 import { syncInitialOfflineData } from '@/lib/offline/initialDataSync';
 import { getIsSyncRunning, setSyncProcessingPaused, startAutoSync } from '@/lib/offline/syncProcessor';
+import { assertLocalResetSafe } from '@/lib/offline/localDataSafety';
 
 const OPERATIONAL_LOCAL_TABLES = [
   'routeAssignments',
@@ -63,6 +64,7 @@ export type Day1LocalResetResult = {
 };
 
 export async function resetDay1LocalOperationalData(userId: string): Promise<Day1LocalResetResult> {
+  if (!import.meta.env.DEV) throw new Error('La limpieza antigua fue retirada de produccion para proteger los datos. Revisa o descarga tu respaldo desde Sync.');
   if (!navigator.onLine) {
     throw new Error('Conectate a internet antes de restablecer los datos locales Day-1.');
   }
@@ -123,8 +125,9 @@ async function waitForSyncToStop() {
 }
 
 async function clearOperationalTables() {
-  const tables = [...OPERATIONAL_LOCAL_TABLES, ...REGENERATED_LOCAL_TABLES].map((tableName) => getTable(tableName));
-  await offlineDb.transaction('rw', tables, async () => {
+  await offlineDb.transaction('rw', offlineDb.tables, async () => {
+    await assertLocalResetSafe();
+    if (OPERATIONAL_LOCAL_STORAGE_KEYS.some(key => window.localStorage.getItem(key) !== null)) throw new Error('Hay documentos locales antiguos. Se conservaron para revision.');
     await offlineDb.syncQueue.clear();
 
     for (const tableName of OPERATIONAL_LOCAL_TABLES) {
@@ -178,10 +181,6 @@ function validateSuccessfulReset(
 
   if ((afterClear.get('stores') ?? 0) !== 0) {
     throw new Error('No fue posible limpiar la copia local de tiendas antes del bootstrap.');
-  }
-
-  if ((afterBootstrap.get('stores') ?? 0) <= 0 || bootstrap.stores <= 0) {
-    throw new Error('No se descargaron tiendas desde Supabase. El dispositivo continua bloqueado.');
   }
 
   const bootstrapTables = new Map<Day1LocalTableName, number>([

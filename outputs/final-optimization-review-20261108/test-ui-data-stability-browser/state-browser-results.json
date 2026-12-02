@@ -1,0 +1,19 @@
+{
+  "passed": true,
+  "quietDerivedCalculations": {
+    "baseline": 20,
+    "stable": 0
+  },
+  "records": 200,
+  "refreshes": 20,
+  "checks": [
+    "quantities update",
+    "permission changes apply",
+    "nested location changes apply",
+    "order retained",
+    "clock updates independently",
+    "new account data replaces previous snapshot",
+    "input and scroll retained"
+  ],
+  "businessWrites": 0
+}

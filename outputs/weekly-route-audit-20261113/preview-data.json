@@ -1,0 +1,1935 @@
+{
+  "weekStart": "2026-11-09",
+  "weekEnd": "2026-11-15",
+  "captured_at": "2026-11-13T17:05:14.924382+00:00",
+  "method": "Promedio por producto de las ultimas tres compras desde el 1 de octubre; sin compras recientes: mediana de piezas y mezcla de productos de las tiendas con historial de la misma ruta. Compra potencial, no probabilidad de venta. Recomendacion: 20% extra, redondeado hacia arriba a multiplos de 5 por producto.",
+  "rows": [
+    {
+      "id": "ead01e4d-1edd-4d91-9ed9-53fdd5c735cb",
+      "code": "MATCA00032",
+      "name": "Six Maria Jose",
+      "route": "Ruta Lunes - Los Cocos",
+      "routeId": "623f9ed6-6aee-4cc8-b7c8-3f2990423997",
+      "day": "2026-11-09",
+      "kind": "route",
+      "sequence": 4,
+      "frequency": "Semanal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.947168,
+        "lon": -89.625525,
+        "source": "store"
+      },
+      "historyCount": 2,
+      "sampleCount": 2,
+      "lastSale": "2026-11-02T22:13:15.666+00:00",
+      "sample": [
+        {
+          "id": "730033a0-b5c8-5f51-b56f-5940cc862ad6",
+          "date": "2026-11-02T22:13:15.666+00:00",
+          "pieces": 7,
+          "products": [
+            1,
+            0,
+            0,
+            0,
+            0,
+            6
+          ]
+        },
+        {
+          "id": "44f41cbb-3016-5251-86db-2794c201ff21",
+          "date": "2026-10-20T00:38:10.207+00:00",
+          "pieces": 20,
+          "products": [
+            6,
+            2,
+            0,
+            2,
+            6,
+            4
+          ]
+        }
+      ],
+      "amounts": [
+        3.5,
+        1,
+        0,
+        1,
+        3,
+        5
+      ],
+      "estimated": false,
+      "pieces": 14
+    },
+    {
+      "id": "45e0fd5b-d065-449b-a6d2-9720ebf6c0f0",
+      "code": "MATCA00099",
+      "name": "Fruteria mi supercito sambula",
+      "route": "Ruta Lunes Itzaes",
+      "routeId": "485473e1-38c0-4a2c-8d6f-213fcd606455",
+      "day": "2026-11-09",
+      "kind": "route",
+      "sequence": 1,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.957254,
+        "lon": -89.647802,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-26T22:46:10.137+00:00",
+      "sample": [
+        {
+          "id": "d1d9adb4-9f7b-5099-b27d-a4ab63bd883b",
+          "date": "2026-10-26T22:46:10.137+00:00",
+          "pieces": 10,
+          "products": [
+            5,
+            0,
+            0,
+            0,
+            5,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        5,
+        0,
+        0,
+        0,
+        5,
+        0
+      ],
+      "estimated": false,
+      "pieces": 10
+    },
+    {
+      "id": "c394492c-ef70-49be-9d69-4c4d89cf2d2d",
+      "code": "MATCA00097",
+      "name": "Tienda divina Providencia",
+      "route": "Ruta Lunes Itzaes",
+      "routeId": "485473e1-38c0-4a2c-8d6f-213fcd606455",
+      "day": "2026-11-09",
+      "kind": "route",
+      "sequence": 2,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.956672,
+        "lon": -89.650502,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-26T23:00:43.013+00:00",
+      "sample": [
+        {
+          "id": "f954ec44-0b72-5945-9f26-0521ccb4f76d",
+          "date": "2026-10-26T23:00:43.013+00:00",
+          "pieces": 7,
+          "products": [
+            3,
+            2,
+            2,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        3,
+        2,
+        2,
+        0,
+        0,
+        0
+      ],
+      "estimated": false,
+      "pieces": 7
+    },
+    {
+      "id": "1aa34a01-3a87-4530-8007-b0a6a9b69671",
+      "code": "MATCA00098",
+      "name": "Modelorama la molesta",
+      "route": "Ruta Lunes Itzaes",
+      "routeId": "485473e1-38c0-4a2c-8d6f-213fcd606455",
+      "day": "2026-11-09",
+      "kind": "route",
+      "sequence": 3,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.954412,
+        "lon": -89.652242,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-26T23:11:52.063+00:00",
+      "sample": [
+        {
+          "id": "a3c3aa90-a961-52cc-879e-7a5a090e66ac",
+          "date": "2026-10-26T23:11:52.063+00:00",
+          "pieces": 20,
+          "products": [
+            10,
+            0,
+            0,
+            0,
+            10,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        10,
+        0,
+        0,
+        0,
+        10,
+        0
+      ],
+      "estimated": false,
+      "pieces": 20
+    },
+    {
+      "id": "ce821120-eb92-49b7-8c5a-a77e368b84e7",
+      "code": "MATCA00083",
+      "name": "Tienda los abuelos",
+      "route": "Ruta Lunes Itzaes",
+      "routeId": "485473e1-38c0-4a2c-8d6f-213fcd606455",
+      "day": "2026-11-09",
+      "kind": "route",
+      "sequence": 5,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.961442,
+        "lon": -89.643167,
+        "source": "store"
+      },
+      "historyCount": 0,
+      "sampleCount": 0,
+      "lastSale": null,
+      "sample": [],
+      "amounts": [
+        3.4108527131782944,
+        0.31007751937984496,
+        0.31007751937984496,
+        0,
+        4.108527131782946,
+        1.8604651162790697
+      ],
+      "estimated": true,
+      "estimateBasis": {
+        "peerStores": 5,
+        "medianPieces": 10,
+        "route": "Ruta Lunes Itzaes"
+      },
+      "pieces": 10
+    },
+    {
+      "id": "eba53e7c-638f-4b5c-82a7-902836ec63d9",
+      "code": "MATCA00087",
+      "name": "La Temaxeña",
+      "route": "Ruta Lunes Itzaes",
+      "routeId": "485473e1-38c0-4a2c-8d6f-213fcd606455",
+      "day": "2026-11-09",
+      "kind": "route",
+      "sequence": 6,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.9657856,
+        "lon": -89.6478468,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-27T00:13:43.118+00:00",
+      "sample": [
+        {
+          "id": "bd4ff71d-cce0-56b8-bd08-0280ccbf6650",
+          "date": "2026-10-27T00:13:43.118+00:00",
+          "pieces": 4,
+          "products": [
+            4,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        4,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "estimated": false,
+      "pieces": 4
+    },
+    {
+      "id": "b8bdaf86-d410-4547-9434-d851dd188835",
+      "code": "PR-ECC23679",
+      "name": "Tienda Raciel",
+      "route": "Ruta Lunes Itzaes",
+      "routeId": "485473e1-38c0-4a2c-8d6f-213fcd606455",
+      "day": "2026-11-09",
+      "kind": "prospect",
+      "sequence": 7,
+      "frequency": null,
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.9486031,
+        "lon": -89.6436891,
+        "source": "prospect"
+      },
+      "historyCount": 2,
+      "sampleCount": 2,
+      "lastSale": "2026-10-27T00:38:29.142+00:00",
+      "sample": [
+        {
+          "id": "710d5977-7b9c-566f-84c1-b59d05f05f19",
+          "date": "2026-10-27T00:38:29.142+00:00",
+          "pieces": 24,
+          "products": [
+            0,
+            0,
+            0,
+            0,
+            12,
+            12
+          ]
+        },
+        {
+          "id": "2e5f1c24-7f70-5d86-adbd-ff7d5faf9ac1",
+          "date": "2026-10-12T23:00:33.233+00:00",
+          "pieces": 23,
+          "products": [
+            0,
+            0,
+            0,
+            0,
+            11,
+            12
+          ]
+        }
+      ],
+      "amounts": [
+        0,
+        0,
+        0,
+        0,
+        11.5,
+        12
+      ],
+      "estimated": false,
+      "pieces": 24
+    },
+    {
+      "id": "10353e02-886c-4854-ac7d-5d86c5445caf",
+      "code": "MATCA00059",
+      "name": "six El pescador",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 1,
+      "frequency": "Quincenal",
+      "anchor": "2026-10-27",
+      "evidence": [],
+      "location": {
+        "lat": 20.934582,
+        "lon": -89.619575,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-27T21:31:22.743+00:00",
+      "sample": [
+        {
+          "id": "8898a7ce-43cc-5145-a349-61a761b29eb3",
+          "date": "2026-10-27T21:31:22.743+00:00",
+          "pieces": 10,
+          "products": [
+            0,
+            0,
+            0,
+            0,
+            10,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        0,
+        0,
+        0,
+        0,
+        10,
+        0
+      ],
+      "estimated": false,
+      "pieces": 10
+    },
+    {
+      "id": "3484f5e0-39e3-474d-9346-ad812c9feae1",
+      "code": "MATCA00082",
+      "name": "Tienda el parque",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 3,
+      "frequency": "Quincenal",
+      "anchor": "2026-10-27",
+      "evidence": [],
+      "location": {
+        "lat": 20.934507,
+        "lon": -89.614102,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-27T21:52:01.869+00:00",
+      "sample": [
+        {
+          "id": "5c520c91-2dcf-557a-a638-eb9e0946824b",
+          "date": "2026-10-27T21:52:01.869+00:00",
+          "pieces": 36,
+          "products": [
+            6,
+            6,
+            6,
+            6,
+            9,
+            3
+          ]
+        }
+      ],
+      "amounts": [
+        6,
+        6,
+        6,
+        6,
+        9,
+        3
+      ],
+      "estimated": false,
+      "pieces": 36
+    },
+    {
+      "id": "b95964af-5b9b-4f86-bad3-ea7625d477ba",
+      "code": "MATCA00051",
+      "name": "Tienda El pino",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 4,
+      "frequency": "Semanal",
+      "anchor": "2026-10-27",
+      "evidence": [],
+      "location": {
+        "lat": 20.934945,
+        "lon": -89.611587,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-27T22:02:49.427+00:00",
+      "sample": [
+        {
+          "id": "3ad4ebdd-7fc8-54e9-87b9-7153a8d063a5",
+          "date": "2026-10-27T22:02:49.427+00:00",
+          "pieces": 12,
+          "products": [
+            12,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        12,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "estimated": false,
+      "pieces": 12
+    },
+    {
+      "id": "cc47f092-cce6-428a-9790-72773eb3fdeb",
+      "code": "MATCA00036",
+      "name": "El Dragon II",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 5,
+      "frequency": "Quincenal",
+      "anchor": "2026-10-27",
+      "evidence": [],
+      "location": {
+        "lat": 20.930246,
+        "lon": -89.615451,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-27T22:16:24.461+00:00",
+      "sample": [
+        {
+          "id": "6715c086-a93e-533c-a403-c6e97347d7de",
+          "date": "2026-10-27T22:16:24.461+00:00",
+          "pieces": 7,
+          "products": [
+            2,
+            2,
+            0,
+            2,
+            1,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        2,
+        2,
+        0,
+        2,
+        1,
+        0
+      ],
+      "estimated": false,
+      "pieces": 7
+    },
+    {
+      "id": "5f54ff27-2b87-4222-a3a6-f4634b22b8df",
+      "code": "PR-0C162322",
+      "name": "Tienda La Familia",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 6,
+      "frequency": null,
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.9253268,
+        "lon": -89.6163189,
+        "source": "prospect"
+      },
+      "historyCount": 2,
+      "sampleCount": 2,
+      "lastSale": "2026-10-21T01:30:02.923+00:00",
+      "sample": [
+        {
+          "id": "ab874567-77ca-5c97-abef-664a9762d97b",
+          "date": "2026-10-21T01:30:02.923+00:00",
+          "pieces": 15,
+          "products": [
+            0,
+            3,
+            1,
+            1,
+            5,
+            5
+          ]
+        },
+        {
+          "id": "0289d57d-82bf-4bb8-92f2-609e6413e7ed",
+          "date": "2026-10-07T02:39:33.299+00:00",
+          "pieces": 28,
+          "products": [
+            5,
+            5,
+            5,
+            5,
+            5,
+            3
+          ]
+        }
+      ],
+      "amounts": [
+        2.5,
+        4,
+        3,
+        3,
+        5,
+        4
+      ],
+      "estimated": false,
+      "pieces": 22
+    },
+    {
+      "id": "86b41e22-1591-490d-bc2b-9be4c11c10e4",
+      "code": "PR-943001D2",
+      "name": "Tendejon Los 3 Hermanos",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 7,
+      "frequency": null,
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.923125,
+        "lon": -89.6232207,
+        "source": "prospect"
+      },
+      "historyCount": 3,
+      "sampleCount": 3,
+      "lastSale": "2026-11-04T01:00:56.096+00:00",
+      "sample": [
+        {
+          "id": "c4c67aff-6b3a-58ca-bf16-12fc627d725a",
+          "date": "2026-11-04T01:00:56.096+00:00",
+          "pieces": 9,
+          "products": [
+            0,
+            0,
+            0,
+            0,
+            9,
+            0
+          ]
+        },
+        {
+          "id": "6d04e68c-b653-5cb8-bf97-fbd4821bca91",
+          "date": "2026-10-21T00:58:45.273+00:00",
+          "pieces": 12,
+          "products": [
+            0,
+            0,
+            0,
+            0,
+            8,
+            4
+          ]
+        },
+        {
+          "id": "990f828b-8821-45c2-8f06-9e36679904f4",
+          "date": "2026-10-07T02:02:36.193+00:00",
+          "pieces": 5,
+          "products": [
+            0,
+            0,
+            0,
+            0,
+            5,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        0,
+        0,
+        0,
+        0,
+        7.333333333333333,
+        1.3333333333333333
+      ],
+      "estimated": false,
+      "pieces": 9
+    },
+    {
+      "id": "f008ea3c-f7d1-48be-8365-58e984c2de60",
+      "code": "PR-E86A11DE",
+      "name": "Tienda Rosalía junior",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 8,
+      "frequency": null,
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.924743,
+        "lon": -89.6153443,
+        "source": "prospect"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-07T02:17:02.301+00:00",
+      "sample": [
+        {
+          "id": "dc7ad305-7a5b-46a9-ac53-c2b67e0ce3d3",
+          "date": "2026-10-07T02:17:02.301+00:00",
+          "pieces": 10,
+          "products": [
+            0,
+            0,
+            0,
+            0,
+            5,
+            5
+          ]
+        }
+      ],
+      "amounts": [
+        0,
+        0,
+        0,
+        0,
+        5,
+        5
+      ],
+      "estimated": false,
+      "pieces": 10
+    },
+    {
+      "id": "15b0b624-7572-4069-baa2-3c6fca879175",
+      "code": "PR-44E6BD4F",
+      "name": "Abarrotes leo 2",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 9,
+      "frequency": null,
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.921402,
+        "lon": -89.6152379,
+        "source": "prospect"
+      },
+      "historyCount": 3,
+      "sampleCount": 3,
+      "lastSale": "2026-11-03T23:47:01.776+00:00",
+      "sample": [
+        {
+          "id": "e3757a56-5b10-5bd6-a8f1-70bb6946c8c6",
+          "date": "2026-11-03T23:47:01.776+00:00",
+          "pieces": 13,
+          "products": [
+            3,
+            3,
+            2,
+            3,
+            2,
+            0
+          ]
+        },
+        {
+          "id": "019a220b-2180-59a9-ae95-f921796a0027",
+          "date": "2026-10-20T23:51:25.205+00:00",
+          "pieces": 15,
+          "products": [
+            0,
+            3,
+            3,
+            3,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "638db334-25ed-43da-aec1-b955d8558c76",
+          "date": "2026-10-06T23:34:52.305+00:00",
+          "pieces": 18,
+          "products": [
+            3,
+            3,
+            3,
+            3,
+            3,
+            3
+          ]
+        }
+      ],
+      "amounts": [
+        2,
+        3,
+        2.6666666666666665,
+        3,
+        2.6666666666666665,
+        2
+      ],
+      "estimated": false,
+      "pieces": 16
+    },
+    {
+      "id": "39e538f8-51d5-4de9-96df-0556583186e4",
+      "code": "PR-2346896B",
+      "name": "Six aurora 2",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 11,
+      "frequency": null,
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.9208672,
+        "lon": -89.6470523,
+        "source": "prospect"
+      },
+      "historyCount": 3,
+      "sampleCount": 3,
+      "lastSale": "2026-11-04T00:44:02.128+00:00",
+      "sample": [
+        {
+          "id": "9c630bcc-2d9d-568e-9fd8-e1475a43210a",
+          "date": "2026-11-04T00:44:02.128+00:00",
+          "pieces": 8,
+          "products": [
+            3,
+            3,
+            0,
+            0,
+            2,
+            0
+          ]
+        },
+        {
+          "id": "6e844283-e6cf-5845-8de2-73db38cfa637",
+          "date": "2026-10-21T00:31:43.937+00:00",
+          "pieces": 18,
+          "products": [
+            0,
+            4,
+            4,
+            4,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "552e3d56-1b8b-4886-ad52-f31096f83111",
+          "date": "2026-10-07T00:37:58.587+00:00",
+          "pieces": 12,
+          "products": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        }
+      ],
+      "amounts": [
+        1.6666666666666667,
+        3,
+        2,
+        2,
+        2.3333333333333335,
+        1.6666666666666667
+      ],
+      "estimated": false,
+      "pieces": 13
+    },
+    {
+      "id": "a331df90-af9e-4907-a272-c425144da363",
+      "code": "PR-BD6892A7",
+      "name": "La Esquinita",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 12,
+      "frequency": null,
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.9189722,
+        "lon": -89.6492154,
+        "source": "prospect"
+      },
+      "historyCount": 2,
+      "sampleCount": 2,
+      "lastSale": "2026-10-21T02:34:49.103+00:00",
+      "sample": [
+        {
+          "id": "35a1ab9f-99be-55a9-9978-68870f63a36b",
+          "date": "2026-10-21T02:34:49.103+00:00",
+          "pieces": 9,
+          "products": [
+            0,
+            4,
+            2,
+            3,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "bd6c4175-7c38-4f53-843f-dbb2740cc885",
+          "date": "2026-10-07T00:53:25.164+00:00",
+          "pieces": 12,
+          "products": [
+            2,
+            2,
+            2,
+            2,
+            2,
+            2
+          ]
+        }
+      ],
+      "amounts": [
+        1,
+        3,
+        2,
+        2.5,
+        1,
+        1
+      ],
+      "estimated": false,
+      "pieces": 11
+    },
+    {
+      "id": "ecef35a7-0df2-48ec-a6ae-c9ecb0a73c72",
+      "code": "PR-EB3295D2",
+      "name": "Tienda Oasis",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 13,
+      "frequency": null,
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.925488,
+        "lon": -89.6120235,
+        "source": "prospect"
+      },
+      "historyCount": 3,
+      "sampleCount": 3,
+      "lastSale": "2026-11-04T01:31:38.563+00:00",
+      "sample": [
+        {
+          "id": "49450fde-5a5b-56f2-9d2a-4db7f8512003",
+          "date": "2026-11-04T01:31:38.563+00:00",
+          "pieces": 9,
+          "products": [
+            2,
+            1,
+            4,
+            0,
+            2,
+            0
+          ]
+        },
+        {
+          "id": "2c0171c2-d8ff-5d41-9b8d-d283e21f9687",
+          "date": "2026-10-21T02:04:51.255+00:00",
+          "pieces": 10,
+          "products": [
+            0,
+            3,
+            1,
+            0,
+            3,
+            3
+          ]
+        },
+        {
+          "id": "56b83b01-a064-46cf-b453-af0d097b0cc7",
+          "date": "2026-10-06T23:29:43.18+00:00",
+          "pieces": 12,
+          "products": [
+            3,
+            0,
+            3,
+            0,
+            3,
+            3
+          ]
+        }
+      ],
+      "amounts": [
+        1.6666666666666667,
+        1.3333333333333333,
+        2.6666666666666665,
+        0,
+        2.6666666666666665,
+        2
+      ],
+      "estimated": false,
+      "pieces": 11
+    },
+    {
+      "id": "34c0406d-7343-4e57-8d61-de38227586b4",
+      "code": "MATCA00043",
+      "name": "Six Mercedes Barrera",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "route",
+      "sequence": 15,
+      "frequency": "Semanal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.9351815,
+        "lon": -89.6246823,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-11-03T23:04:27.448+00:00",
+      "sample": [
+        {
+          "id": "d39a25a9-4ecf-5372-9854-e0cb240806ac",
+          "date": "2026-11-03T23:04:27.448+00:00",
+          "pieces": 6,
+          "products": [
+            3,
+            0,
+            0,
+            1,
+            2,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        3,
+        0,
+        0,
+        1,
+        2,
+        0
+      ],
+      "estimated": false,
+      "pieces": 6
+    },
+    {
+      "id": "d298e5bf-2763-40ce-bcf0-95d4ded95998",
+      "code": "PR-1FE20C7B",
+      "name": "Tienda La reina",
+      "route": "Ruta Martes Serapio-Kukulcan",
+      "routeId": "8d7c419e-665a-422f-b2fb-1949b69afa7a",
+      "day": "2026-11-10",
+      "kind": "prospect",
+      "sequence": 18,
+      "frequency": null,
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.9163478,
+        "lon": -89.6177122,
+        "source": "prospect"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-27T23:19:48.121+00:00",
+      "sample": [
+        {
+          "id": "a6856f5d-4311-5d21-bde9-e7c716780397",
+          "date": "2026-10-27T23:19:48.121+00:00",
+          "pieces": 14,
+          "products": [
+            3,
+            2,
+            2,
+            3,
+            4,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        3,
+        2,
+        2,
+        3,
+        4,
+        0
+      ],
+      "estimated": false,
+      "pieces": 14
+    },
+    {
+      "id": "5d9860ac-bcbc-4cd7-88be-73ac436cdfb8",
+      "code": "MATCA00066",
+      "name": "Abarrotes y panificadora mirtita",
+      "route": "Ruta Miercoles - Mulsay",
+      "routeId": "77345469-246a-4f32-a793-081a2956b235",
+      "day": "2026-11-11",
+      "kind": "route",
+      "sequence": 1,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.962802,
+        "lon": -89.65638,
+        "source": "store"
+      },
+      "historyCount": 3,
+      "sampleCount": 2,
+      "lastSale": "2026-11-05T00:47:05.995+00:00",
+      "sample": [
+        {
+          "id": "b3f7f7c4-269f-573c-a7fe-25dd313529c9",
+          "date": "2026-11-05T00:47:05.995+00:00",
+          "pieces": 12,
+          "products": [
+            6,
+            6,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "c3d1d4e8-008b-5942-a0e1-5c9bf270258a",
+          "date": "2026-10-14T23:44:19.806+00:00",
+          "pieces": 20,
+          "products": [
+            4,
+            4,
+            4,
+            4,
+            2,
+            2
+          ]
+        }
+      ],
+      "amounts": [
+        5,
+        5,
+        2,
+        2,
+        1,
+        1
+      ],
+      "estimated": false,
+      "pieces": 16
+    },
+    {
+      "id": "8bbadd8b-ef2f-4f18-8155-6c5e6886b26f",
+      "code": "MATCA00064",
+      "name": "Tienda el paraiso",
+      "route": "Ruta Miercoles - Mulsay",
+      "routeId": "77345469-246a-4f32-a793-081a2956b235",
+      "day": "2026-11-11",
+      "kind": "route",
+      "sequence": 2,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.962557,
+        "lon": -89.65765,
+        "source": "store"
+      },
+      "historyCount": 2,
+      "sampleCount": 2,
+      "lastSale": "2026-11-05T00:55:30.32+00:00",
+      "sample": [
+        {
+          "id": "4691bc7c-8312-505f-87e4-ed430fb7aa18",
+          "date": "2026-11-05T00:55:30.32+00:00",
+          "pieces": 7,
+          "products": [
+            7,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        {
+          "id": "a151a358-c4de-5505-ae97-79c52e113d25",
+          "date": "2026-10-15T00:06:26.184+00:00",
+          "pieces": 11,
+          "products": [
+            11,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        9,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "estimated": false,
+      "pieces": 9
+    },
+    {
+      "id": "3c068c3a-f3a7-4d8d-b8d2-4d2793c3ce4a",
+      "code": "MATCA00065",
+      "name": "Tienda Omar",
+      "route": "Ruta Miercoles - Mulsay",
+      "routeId": "77345469-246a-4f32-a793-081a2956b235",
+      "day": "2026-11-11",
+      "kind": "route",
+      "sequence": 3,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.964677,
+        "lon": -89.653822,
+        "source": "store"
+      },
+      "historyCount": 2,
+      "sampleCount": 2,
+      "lastSale": "2026-11-05T01:08:01.769+00:00",
+      "sample": [
+        {
+          "id": "82b4b734-cf5c-5ec8-8fa6-200324153380",
+          "date": "2026-11-05T01:08:01.769+00:00",
+          "pieces": 23,
+          "products": [
+            0,
+            11,
+            0,
+            0,
+            6,
+            6
+          ]
+        },
+        {
+          "id": "94c4621c-4de0-5b79-90b4-f3ce19b98d84",
+          "date": "2026-10-14T23:55:38.91+00:00",
+          "pieces": 35,
+          "products": [
+            7,
+            4,
+            0,
+            0,
+            12,
+            12
+          ]
+        }
+      ],
+      "amounts": [
+        3.5,
+        7.5,
+        0,
+        0,
+        9,
+        9
+      ],
+      "estimated": false,
+      "pieces": 29
+    },
+    {
+      "id": "1472d60e-701b-4f63-a30f-556349503f3c",
+      "code": "MATCA00063",
+      "name": "Tienda arleth",
+      "route": "Ruta Miercoles - Mulsay",
+      "routeId": "77345469-246a-4f32-a793-081a2956b235",
+      "day": "2026-11-11",
+      "kind": "route",
+      "sequence": 4,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.963598,
+        "lon": -89.657645,
+        "source": "store"
+      },
+      "historyCount": 2,
+      "sampleCount": 2,
+      "lastSale": "2026-11-05T23:18:46.435+00:00",
+      "sample": [
+        {
+          "id": "d5f70efe-8d9c-5821-9421-1a893c69188e",
+          "date": "2026-11-05T23:18:46.435+00:00",
+          "pieces": 28,
+          "products": [
+            10,
+            4,
+            0,
+            0,
+            14,
+            0
+          ]
+        },
+        {
+          "id": "1dcd17a6-7b3f-5b44-b044-20a07fee70c0",
+          "date": "2026-10-15T00:31:27.523+00:00",
+          "pieces": 16,
+          "products": [
+            0,
+            4,
+            0,
+            0,
+            12,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        5,
+        4,
+        0,
+        0,
+        13,
+        0
+      ],
+      "estimated": false,
+      "pieces": 22
+    },
+    {
+      "id": "6848b878-5953-464e-aaa3-ab7f3802a476",
+      "code": "MATCA00107",
+      "name": "Tienda los 3 hermanos",
+      "route": "Ruta Miercoles - Mulsay",
+      "routeId": "77345469-246a-4f32-a793-081a2956b235",
+      "day": "2026-11-11",
+      "kind": "route",
+      "sequence": 5,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.962728,
+        "lon": -89.666855,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-15T00:50:15.857+00:00",
+      "sample": [
+        {
+          "id": "bdd698be-c343-5666-82a1-b5ea619e1eb3",
+          "date": "2026-10-15T00:50:15.857+00:00",
+          "pieces": 24,
+          "products": [
+            0,
+            0,
+            0,
+            0,
+            9,
+            15
+          ]
+        }
+      ],
+      "amounts": [
+        0,
+        0,
+        0,
+        0,
+        9,
+        15
+      ],
+      "estimated": false,
+      "pieces": 24
+    },
+    {
+      "id": "d5ea30f5-361d-424d-9425-d47acd67f462",
+      "code": "MATCA00086",
+      "name": "Tendejon mariana",
+      "route": "Ruta Miercoles - Mulsay",
+      "routeId": "77345469-246a-4f32-a793-081a2956b235",
+      "day": "2026-11-11",
+      "kind": "route",
+      "sequence": 6,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.963607,
+        "lon": -89.661969,
+        "source": "store"
+      },
+      "historyCount": 0,
+      "sampleCount": 0,
+      "lastSale": null,
+      "sample": [],
+      "amounts": [
+        4.033018867924529,
+        2.9575471698113205,
+        0.7169811320754716,
+        0.7169811320754716,
+        5.735849056603773,
+        4.839622641509434
+      ],
+      "estimated": true,
+      "estimateBasis": {
+        "peerStores": 6,
+        "medianPieces": 19,
+        "route": "Ruta Miercoles - Mulsay"
+      },
+      "pieces": 19
+    },
+    {
+      "id": "841b5036-4e2e-4d59-9840-c7d2b90e58f1",
+      "code": "PR-D450900D",
+      "name": "Heaven cream",
+      "route": "Ruta Miercoles - Mulsay",
+      "routeId": "77345469-246a-4f32-a793-081a2956b235",
+      "day": "2026-11-11",
+      "kind": "prospect",
+      "sequence": 8,
+      "frequency": null,
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.91704,
+        "lon": -89.6466872,
+        "source": "prospect"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-10-15T02:07:20.35+00:00",
+      "sample": [
+        {
+          "id": "dee2a5a6-0de7-5e68-80dc-905fbf0d6fa0",
+          "date": "2026-10-15T02:07:20.35+00:00",
+          "pieces": 6,
+          "products": [
+            0,
+            0,
+            2,
+            2,
+            0,
+            2
+          ]
+        }
+      ],
+      "amounts": [
+        0,
+        0,
+        2,
+        2,
+        0,
+        2
+      ],
+      "estimated": false,
+      "pieces": 6
+    },
+    {
+      "id": "887517c9-79c3-437a-9e37-7078139cff6e",
+      "code": "MATCA00100",
+      "name": "15 de septiembre",
+      "route": "Ruta Jueves",
+      "routeId": "2c01511e-8ae2-4992-95fb-21195275cc7a",
+      "day": "2026-11-12",
+      "kind": "route",
+      "sequence": 1,
+      "frequency": "Semanal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.984865,
+        "lon": -89.642507,
+        "source": "store"
+      },
+      "historyCount": 4,
+      "sampleCount": 1,
+      "lastSale": "2026-10-16T20:11:20.664+00:00",
+      "sample": [
+        {
+          "id": "25c82a4f-7076-50f7-8357-5df6d4bea261",
+          "date": "2026-10-16T20:11:20.664+00:00",
+          "pieces": 10,
+          "products": [
+            10,
+            0,
+            0,
+            0,
+            0,
+            0
+          ]
+        }
+      ],
+      "amounts": [
+        10,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "estimated": false,
+      "pieces": 10
+    },
+    {
+      "id": "7e1121d3-80e6-4a5c-95d2-8d4a49832789",
+      "code": "MATCA00073",
+      "name": "Abarrotes chemis",
+      "route": "Ruta Jueves",
+      "routeId": "2c01511e-8ae2-4992-95fb-21195275cc7a",
+      "day": "2026-11-12",
+      "kind": "route",
+      "sequence": 3,
+      "frequency": null,
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.923018,
+        "lon": -89.677283,
+        "source": "store"
+      },
+      "historyCount": 2,
+      "sampleCount": 0,
+      "lastSale": "2026-09-15T05:41:07.755+00:00",
+      "sample": [],
+      "amounts": [
+        3.5581395348837206,
+        1.4651162790697676,
+        0.8372093023255813,
+        2.0930232558139537,
+        6.069767441860465,
+        3.9767441860465116
+      ],
+      "estimated": true,
+      "estimateBasis": {
+        "peerStores": 5,
+        "medianPieces": 18,
+        "route": "Ruta Jueves"
+      },
+      "pieces": 18
+    },
+    {
+      "id": "456fefe9-b433-4e27-817f-59abe1e56eab",
+      "code": "MATCA00003",
+      "name": "El Divino Redentor",
+      "route": "Ruta Jueves",
+      "routeId": "2c01511e-8ae2-4992-95fb-21195275cc7a",
+      "day": "2026-11-12",
+      "kind": "route",
+      "sequence": 4,
+      "frequency": "Semanal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.926572,
+        "lon": -89.652225,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-11-05T22:09:47.196+00:00",
+      "sample": [
+        {
+          "id": "595334e9-2881-5c50-a34a-28b1095e5e42",
+          "date": "2026-11-05T22:09:47.196+00:00",
+          "pieces": 18,
+          "products": [
+            0,
+            3,
+            0,
+            4,
+            9,
+            2
+          ]
+        }
+      ],
+      "amounts": [
+        0,
+        3,
+        0,
+        4,
+        9,
+        2
+      ],
+      "estimated": false,
+      "pieces": 18
+    },
+    {
+      "id": "e88e4cf0-6445-47d5-bf06-c26514137ab8",
+      "code": "MATCA00002",
+      "name": "La Lupita",
+      "route": "Ruta Jueves",
+      "routeId": "2c01511e-8ae2-4992-95fb-21195275cc7a",
+      "day": "2026-11-12",
+      "kind": "route",
+      "sequence": 5,
+      "frequency": "Semanal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.921321,
+        "lon": -89.653246,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-11-07T22:35:04.658+00:00",
+      "sample": [
+        {
+          "id": "c3d9cade-c1c9-5105-9f08-68eaab1113fb",
+          "date": "2026-11-07T22:35:04.658+00:00",
+          "pieces": 23,
+          "products": [
+            3,
+            4,
+            2,
+            3,
+            6,
+            5
+          ]
+        }
+      ],
+      "amounts": [
+        3,
+        4,
+        2,
+        3,
+        6,
+        5
+      ],
+      "estimated": false,
+      "pieces": 23
+    },
+    {
+      "id": "e0140590-c5b6-4831-bb07-306ab2fb4cda",
+      "code": "MATCA00007",
+      "name": "Los Querubines",
+      "route": "Ruta Jueves",
+      "routeId": "2c01511e-8ae2-4992-95fb-21195275cc7a",
+      "day": "2026-11-12",
+      "kind": "route",
+      "sequence": 6,
+      "frequency": "Semanal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.922781,
+        "lon": -89.647044,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-11-07T22:03:48.773+00:00",
+      "sample": [
+        {
+          "id": "45534dbd-4b77-50ea-9cf5-27934b4dca59",
+          "date": "2026-11-07T22:03:48.773+00:00",
+          "pieces": 14,
+          "products": [
+            0,
+            0,
+            0,
+            0,
+            7,
+            7
+          ]
+        }
+      ],
+      "amounts": [
+        0,
+        0,
+        0,
+        0,
+        7,
+        7
+      ],
+      "estimated": false,
+      "pieces": 14
+    },
+    {
+      "id": "96158d93-346b-4fd3-8f9f-bc1df81bc3db",
+      "code": "MATCA00008",
+      "name": "La Estrella del Sur",
+      "route": "Ruta Jueves",
+      "routeId": "2c01511e-8ae2-4992-95fb-21195275cc7a",
+      "day": "2026-11-12",
+      "kind": "route",
+      "sequence": 7,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.921004,
+        "lon": -89.647676,
+        "source": "store"
+      },
+      "historyCount": 1,
+      "sampleCount": 1,
+      "lastSale": "2026-11-07T22:19:23.188+00:00",
+      "sample": [
+        {
+          "id": "5f0ab075-c250-501a-a724-9dfd903d6f82",
+          "date": "2026-11-07T22:19:23.188+00:00",
+          "pieces": 21,
+          "products": [
+            4,
+            0,
+            2,
+            3,
+            7,
+            5
+          ]
+        }
+      ],
+      "amounts": [
+        4,
+        0,
+        2,
+        3,
+        7,
+        5
+      ],
+      "estimated": false,
+      "pieces": 21
+    },
+    {
+      "id": "2599b021-cce5-43ac-abc2-0e1dbbbd0c1f",
+      "code": "MATCA00023",
+      "name": "Mayoreo Karina",
+      "route": "Ruta Jueves",
+      "routeId": "2c01511e-8ae2-4992-95fb-21195275cc7a",
+      "day": "2026-11-12",
+      "kind": "route",
+      "sequence": 8,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.917783,
+        "lon": -89.650228,
+        "source": "store"
+      },
+      "historyCount": 0,
+      "sampleCount": 0,
+      "lastSale": null,
+      "sample": [],
+      "amounts": [
+        3.5581395348837206,
+        1.4651162790697676,
+        0.8372093023255813,
+        2.0930232558139537,
+        6.069767441860465,
+        3.9767441860465116
+      ],
+      "estimated": true,
+      "estimateBasis": {
+        "peerStores": 5,
+        "medianPieces": 18,
+        "route": "Ruta Jueves"
+      },
+      "pieces": 18
+    },
+    {
+      "id": "7960a6be-209b-461f-a0a1-5f0f981f43b1",
+      "code": "MATCA00019",
+      "name": "OFIR",
+      "route": "Ruta Jueves",
+      "routeId": "2c01511e-8ae2-4992-95fb-21195275cc7a",
+      "day": "2026-11-12",
+      "kind": "route",
+      "sequence": 9,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.906765,
+        "lon": -89.653993,
+        "source": "store"
+      },
+      "historyCount": 0,
+      "sampleCount": 0,
+      "lastSale": null,
+      "sample": [],
+      "amounts": [
+        3.5581395348837206,
+        1.4651162790697676,
+        0.8372093023255813,
+        2.0930232558139537,
+        6.069767441860465,
+        3.9767441860465116
+      ],
+      "estimated": true,
+      "estimateBasis": {
+        "peerStores": 5,
+        "medianPieces": 18,
+        "route": "Ruta Jueves"
+      },
+      "pieces": 18
+    },
+    {
+      "id": "60193c99-3561-4a12-b22c-81462bc2cba9",
+      "code": "MATCA00072",
+      "name": "Six Dylan",
+      "route": "Ruta Jueves",
+      "routeId": "2c01511e-8ae2-4992-95fb-21195275cc7a",
+      "day": "2026-11-12",
+      "kind": "route",
+      "sequence": 10,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": {
+        "lat": 20.905287,
+        "lon": -89.694468,
+        "source": "store"
+      },
+      "historyCount": 0,
+      "sampleCount": 0,
+      "lastSale": null,
+      "sample": [],
+      "amounts": [
+        3.5581395348837206,
+        1.4651162790697676,
+        0.8372093023255813,
+        2.0930232558139537,
+        6.069767441860465,
+        3.9767441860465116
+      ],
+      "estimated": true,
+      "estimateBasis": {
+        "peerStores": 5,
+        "medianPieces": 18,
+        "route": "Ruta Jueves"
+      },
+      "pieces": 18
+    },
+    {
+      "id": "58cf6177-fb26-4aa7-a8fe-d8da35829a77",
+      "code": "MAT00001",
+      "name": "Los Angelitos",
+      "route": "Ruta Jueves",
+      "routeId": "2c01511e-8ae2-4992-95fb-21195275cc7a",
+      "day": "2026-11-12",
+      "kind": "route",
+      "sequence": 11,
+      "frequency": "Quincenal",
+      "anchor": null,
+      "evidence": [],
+      "location": null,
+      "historyCount": 0,
+      "sampleCount": 0,
+      "lastSale": null,
+      "sample": [],
+      "amounts": [
+        3.5581395348837206,
+        1.4651162790697676,
+        0.8372093023255813,
+        2.0930232558139537,
+        6.069767441860465,
+        3.9767441860465116
+      ],
+      "estimated": true,
+      "estimateBasis": {
+        "peerStores": 5,
+        "medianPieces": 18,
+        "route": "Ruta Jueves"
+      },
+      "pieces": 18
+    }
+  ],
+  "products": [
+    {
+      "id": "89f12f3c-2b18-4297-9b0a-9b8351409a1a",
+      "sku": "PAP-NAT-50",
+      "name": "Papa Natural 50g",
+      "is_active": true,
+      "sale_price": 13,
+      "historical": 99.83333333333333,
+      "provisional": 25.23456925552143,
+      "base": 126,
+      "recommended": 155
+    },
+    {
+      "id": "de4ca29b-9e60-43b4-8f62-d0eaceca2234",
+      "sku": "PAP-PIC-50",
+      "name": "Papa Picante 50g",
+      "is_active": true,
+      "sale_price": 13,
+      "historical": 50.83333333333333,
+      "provisional": 10.593206084540004,
+      "base": 62,
+      "recommended": 75
+    },
+    {
+      "id": "11d997e5-55cc-4c7c-a55e-bf5bed6d5c27",
+      "sku": "PAP-JAL-50",
+      "name": "Papa Jalapeño 50g",
+      "is_active": true,
+      "sale_price": 13,
+      "historical": 30.333333333333332,
+      "provisional": 5.213105163083223,
+      "base": 36,
+      "recommended": 45
+    },
+    {
+      "id": "c2b5563c-0ee7-4d58-98cb-2fc3d6e4aa21",
+      "sku": "PAP-QUE-50",
+      "name": "Papa Queso 50g",
+      "is_active": true,
+      "sale_price": 13,
+      "historical": 37.5,
+      "provisional": 11.18209741114524,
+      "base": 49,
+      "recommended": 60
+    },
+    {
+      "id": "9a301975-de6a-46b6-9484-41ba20885d35",
+      "sku": "PLA-NAT-65",
+      "name": "Platanitos Natural 65g",
+      "is_active": true,
+      "sale_price": 13,
+      "historical": 142.5,
+      "provisional": 40.19321339768904,
+      "base": 183,
+      "recommended": 220
+    },
+    {
+      "id": "fdb601c2-a8ef-4b4a-b68d-ab5c7c83b25e",
+      "sku": "PLA-CHL-65",
+      "name": "Platanitos Chilito-Limón 65g",
+      "is_active": true,
+      "sale_price": 13,
+      "historical": 83,
+      "provisional": 26.58380868802106,
+      "base": 110,
+      "recommended": 135
+    }
+  ],
+  "totalBase": 566,
+  "totalRecommended": 690,
+  "historyStores": 30,
+  "estimatedStores": [
+    "Tienda los abuelos",
+    "Tendejon mariana",
+    "Abarrotes chemis",
+    "Mayoreo Karina",
+    "OFIR",
+    "Six Dylan",
+    "Los Angelitos"
+  ],
+  "missingLocations": [
+    "Los Angelitos"
+  ],
+  "recentSales": 46
+}

@@ -1,0 +1,35 @@
+{
+  "release": "2026.11.30-loads.confirmation.1",
+  "baseline": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\audit-stages-6-7-20261128",
+  "reviewed": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\cargas-recepcion-review-20261130",
+  "target": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\cargas-only-release-20261130",
+  "copied": [
+    "src/features/loads/DeliveryPlanningPage.tsx",
+    "src/features/loads/WorkerDeliveries.tsx",
+    "src/features/loads/DeliveryCard.tsx",
+    "src/features/loads/deliveryApi.ts",
+    "src/features/loads/deliveryCache.ts",
+    "src/features/loads/deliveries.css",
+    "src/pages/InventoryPage.tsx",
+    "src/pages/RouteLoadPlanningPage.tsx",
+    "src/pages/RouteExecutionPage.tsx",
+    "src/pages/OperationPage.tsx",
+    "src/lib/offline/localRouteLoadRepository.ts",
+    "src/app/router.tsx",
+    "src/config/navigation.ts",
+    "src/features/seller/operation/sellerOperationState.ts",
+    "supabase/patches/load_delivery_review.sql",
+    "scripts/test-delivery-review.cjs",
+    "scripts/test-delivery-review-cases.cjs",
+    "scripts/test-delivery-local-guard.cjs"
+  ],
+  "unchangedLiquidationFiles": [
+    "src/domain/routes/liquidationLedger.ts",
+    "src/domain/routes/routeClosure.ts",
+    "src/lib/offline/localLiquidationLedger.ts",
+    "src/lib/offline/localLiquidationInventory.ts",
+    "src/pages/routeReceptionData.ts",
+    "src/pages/RouteReceptionDetailPage.tsx"
+  ],
+  "liquidationChangesIncluded": false
+}

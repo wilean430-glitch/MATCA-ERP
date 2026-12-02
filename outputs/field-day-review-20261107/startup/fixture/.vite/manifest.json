@@ -1,0 +1,527 @@
+{
+  "index.html": {
+    "file": "assets/index-lAm3Z6k4.js",
+    "name": "index",
+    "src": "index.html",
+    "isEntry": true,
+    "dynamicImports": [
+      "src/pages/InventoryDetailPage.tsx",
+      "src/pages/InventoryPage.tsx",
+      "src/pages/NotFoundPage.tsx",
+      "src/pages/RoleHomePage.tsx",
+      "src/pages/ProductCreatePage.tsx",
+      "src/pages/ProductEditPage.tsx",
+      "src/pages/ProductViewPage.tsx",
+      "src/pages/PurchaseCreatePage.tsx",
+      "src/pages/PurchasesPage.tsx",
+      "src/pages/PurchaseViewPage.tsx",
+      "src/pages/ProductionCreatePage.tsx",
+      "src/pages/ProductionPage.tsx",
+      "src/pages/ProductionPage.tsx",
+      "src/pages/ProductionViewPage.tsx",
+      "src/pages/RecipeCreatePage.tsx",
+      "src/pages/RecipeDetailPage.tsx",
+      "src/pages/RecipeEditPage.tsx",
+      "src/pages/RecipesPage.tsx",
+      "src/pages/RoutesPage.tsx",
+      "src/pages/ProductsPage.tsx",
+      "src/pages/PlanningPage.tsx",
+      "src/pages/CommercialMapPage.tsx",
+      "src/pages/StoreTransferRequestsPage.tsx",
+      "src/pages/StoreEditPermissionRequestsPage.tsx",
+      "src/pages/ProspectorStoreEditPage.tsx",
+      "src/pages/MultiOperatorIntegrityPage.tsx",
+      "src/pages/StoresPage.tsx",
+      "src/pages/VisitPage.tsx",
+      "src/pages/OperationPage.tsx",
+      "src/pages/RouteExecutionPage.tsx",
+      "src/pages/RouteClosurePage.tsx",
+      "src/pages/RouteLoadPlanningPage.tsx",
+      "src/pages/RouteReceptionPage.tsx",
+      "src/pages/RouteReceptionDetailPage.tsx",
+      "src/pages/AdminRouteAssignmentsPage.tsx",
+      "src/pages/UsersPage.tsx",
+      "src/pages/SyncPage.tsx",
+      "src/pages/Day1LocalResetPage.tsx",
+      "src/pages/ProspectorWorkspacePage.tsx",
+      "src/pages/ProspectistManagementPage.tsx",
+      "src/pages/PartnersPage.tsx",
+      "src/pages/PartnerDashboardPage.tsx",
+      "src/pages/PartnerInventoryPage.tsx",
+      "src/pages/PartnerSettlementsPage.tsx",
+      "src/pages/PartnerProductsPage.tsx",
+      "src/pages/ReportsPage.tsx",
+      "src/pages/OperationalOverviewPages.tsx",
+      "src/pages/OperationalOverviewPages.tsx",
+      "src/pages/OperationalOverviewPages.tsx",
+      "src/pages/OperationalOverviewPages.tsx",
+      "src/pages/OperationalMonitorPage.tsx",
+      "src/pages/SettingsPage.tsx",
+      "src/features/production/StaffWorkspace.tsx",
+      "src/features/production/StaffAdmin.tsx",
+      "src/pages/TeamPage.tsx"
+    ],
+    "css": [
+      "assets/index-0uiTpVKM.css"
+    ]
+  },
+  "src/features/production/StaffAdmin.tsx": {
+    "file": "assets/StaffAdmin-BwN0lMgO.js",
+    "name": "StaffAdmin",
+    "src": "src/features/production/StaffAdmin.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/features/production/StaffWorkspace.tsx": {
+    "file": "assets/StaffWorkspace-PIRFN_8w.js",
+    "name": "StaffWorkspace",
+    "src": "src/features/production/StaffWorkspace.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/AdminRouteAssignmentsPage.tsx": {
+    "file": "assets/AdminRouteAssignmentsPage-Bi6AcI7c.js",
+    "name": "AdminRouteAssignmentsPage",
+    "src": "src/pages/AdminRouteAssignmentsPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/CommercialMapPage.tsx": {
+    "file": "assets/CommercialMapPage-oCfxAdbO.js",
+    "name": "CommercialMapPage",
+    "src": "src/pages/CommercialMapPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/Day1LocalResetPage.tsx": {
+    "file": "assets/Day1LocalResetPage-DddlU6AR.js",
+    "name": "Day1LocalResetPage",
+    "src": "src/pages/Day1LocalResetPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/InventoryDetailPage.tsx": {
+    "file": "assets/InventoryDetailPage-CPtvjAIf.js",
+    "name": "InventoryDetailPage",
+    "src": "src/pages/InventoryDetailPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/InventoryPage.tsx": {
+    "file": "assets/InventoryPage-Co9_uQh0.js",
+    "name": "InventoryPage",
+    "src": "src/pages/InventoryPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/MultiOperatorIntegrityPage.tsx": {
+    "file": "assets/MultiOperatorIntegrityPage-XkfA-tFh.js",
+    "name": "MultiOperatorIntegrityPage",
+    "src": "src/pages/MultiOperatorIntegrityPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/NotFoundPage.tsx": {
+    "file": "assets/NotFoundPage-CaUcqlCp.js",
+    "name": "NotFoundPage",
+    "src": "src/pages/NotFoundPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/OperationPage.tsx": {
+    "file": "assets/OperationPage-DPjRbdkM.js",
+    "name": "OperationPage",
+    "src": "src/pages/OperationPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/OperationalMonitorPage.tsx": {
+    "file": "assets/OperationalMonitorPage-BoBmM9qQ.js",
+    "name": "OperationalMonitorPage",
+    "src": "src/pages/OperationalMonitorPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/OperationalOverviewPages.tsx": {
+    "file": "assets/OperationalOverviewPages-C2rZnewZ.js",
+    "name": "OperationalOverviewPages",
+    "src": "src/pages/OperationalOverviewPages.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/PartnerDashboardPage.tsx": {
+    "file": "assets/PartnerDashboardPage-v3Vrs_87.js",
+    "name": "PartnerDashboardPage",
+    "src": "src/pages/PartnerDashboardPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/PartnerInventoryPage.tsx": {
+    "file": "assets/PartnerInventoryPage-CBmL3P1n.js",
+    "name": "PartnerInventoryPage",
+    "src": "src/pages/PartnerInventoryPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/PartnerProductsPage.tsx": {
+    "file": "assets/PartnerProductsPage-j0KXve1a.js",
+    "name": "PartnerProductsPage",
+    "src": "src/pages/PartnerProductsPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/PartnerSettlementsPage.tsx": {
+    "file": "assets/PartnerSettlementsPage-Cydovkzk.js",
+    "name": "PartnerSettlementsPage",
+    "src": "src/pages/PartnerSettlementsPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/PartnersPage.tsx": {
+    "file": "assets/PartnersPage-D3Kouu5J.js",
+    "name": "PartnersPage",
+    "src": "src/pages/PartnersPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/PlanningPage.tsx": {
+    "file": "assets/PlanningPage-C58BRUcb.js",
+    "name": "PlanningPage",
+    "src": "src/pages/PlanningPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/ProductCreatePage.tsx": {
+    "file": "assets/ProductCreatePage-CF9Y7YZV.js",
+    "name": "ProductCreatePage",
+    "src": "src/pages/ProductCreatePage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/ProductEditPage.tsx": {
+    "file": "assets/ProductEditPage-BvG6WXpq.js",
+    "name": "ProductEditPage",
+    "src": "src/pages/ProductEditPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/ProductViewPage.tsx": {
+    "file": "assets/ProductViewPage-Fd1abeDi.js",
+    "name": "ProductViewPage",
+    "src": "src/pages/ProductViewPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/ProductionCreatePage.tsx": {
+    "file": "assets/ProductionCreatePage-CzISdnYL.js",
+    "name": "ProductionCreatePage",
+    "src": "src/pages/ProductionCreatePage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/ProductionPage.tsx": {
+    "file": "assets/ProductionPage-OfbyeR1M.js",
+    "name": "ProductionPage",
+    "src": "src/pages/ProductionPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/ProductionViewPage.tsx": {
+    "file": "assets/ProductionViewPage-BqUcmnNF.js",
+    "name": "ProductionViewPage",
+    "src": "src/pages/ProductionViewPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/ProductsPage.tsx": {
+    "file": "assets/ProductsPage-BSA0pr5u.js",
+    "name": "ProductsPage",
+    "src": "src/pages/ProductsPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/ProspectistManagementPage.tsx": {
+    "file": "assets/ProspectistManagementPage-BUSBM8c0.js",
+    "name": "ProspectistManagementPage",
+    "src": "src/pages/ProspectistManagementPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/ProspectorStoreEditPage.tsx": {
+    "file": "assets/ProspectorStoreEditPage-B4MH32Et.js",
+    "name": "ProspectorStoreEditPage",
+    "src": "src/pages/ProspectorStoreEditPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/ProspectorWorkspacePage.tsx": {
+    "file": "assets/ProspectorWorkspacePage-C1IUBAgj.js",
+    "name": "ProspectorWorkspacePage",
+    "src": "src/pages/ProspectorWorkspacePage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/PurchaseCreatePage.tsx": {
+    "file": "assets/PurchaseCreatePage-BWgSE0pv.js",
+    "name": "PurchaseCreatePage",
+    "src": "src/pages/PurchaseCreatePage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/PurchaseViewPage.tsx": {
+    "file": "assets/PurchaseViewPage-CP9p63DJ.js",
+    "name": "PurchaseViewPage",
+    "src": "src/pages/PurchaseViewPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/PurchasesPage.tsx": {
+    "file": "assets/PurchasesPage-DunxsmH4.js",
+    "name": "PurchasesPage",
+    "src": "src/pages/PurchasesPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/RecipeCreatePage.tsx": {
+    "file": "assets/RecipeCreatePage-Cm2Qe8hU.js",
+    "name": "RecipeCreatePage",
+    "src": "src/pages/RecipeCreatePage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/RecipeDetailPage.tsx": {
+    "file": "assets/RecipeDetailPage-Cd11OIMS.js",
+    "name": "RecipeDetailPage",
+    "src": "src/pages/RecipeDetailPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/RecipeEditPage.tsx": {
+    "file": "assets/RecipeEditPage-fR7FQqQ4.js",
+    "name": "RecipeEditPage",
+    "src": "src/pages/RecipeEditPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/RecipesPage.tsx": {
+    "file": "assets/RecipesPage-CaPkBsQ3.js",
+    "name": "RecipesPage",
+    "src": "src/pages/RecipesPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/ReportsPage.tsx": {
+    "file": "assets/ReportsPage-B90DXDcY.js",
+    "name": "ReportsPage",
+    "src": "src/pages/ReportsPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/RoleHomePage.tsx": {
+    "file": "assets/RoleHomePage-Cp2f6X4X.js",
+    "name": "RoleHomePage",
+    "src": "src/pages/RoleHomePage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/RouteClosurePage.tsx": {
+    "file": "assets/RouteClosurePage-BjCjXQOi.js",
+    "name": "RouteClosurePage",
+    "src": "src/pages/RouteClosurePage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/RouteExecutionPage.tsx": {
+    "file": "assets/RouteExecutionPage-BrcXGS_R.js",
+    "name": "RouteExecutionPage",
+    "src": "src/pages/RouteExecutionPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/RouteLoadPlanningPage.tsx": {
+    "file": "assets/RouteLoadPlanningPage-RUAvK_ZX.js",
+    "name": "RouteLoadPlanningPage",
+    "src": "src/pages/RouteLoadPlanningPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/RouteReceptionDetailPage.tsx": {
+    "file": "assets/RouteReceptionDetailPage-CNIn5kKe.js",
+    "name": "RouteReceptionDetailPage",
+    "src": "src/pages/RouteReceptionDetailPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/RouteReceptionPage.tsx": {
+    "file": "assets/RouteReceptionPage-2lnWiNvM.js",
+    "name": "RouteReceptionPage",
+    "src": "src/pages/RouteReceptionPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/RoutesPage.tsx": {
+    "file": "assets/RoutesPage-u2CuvcCv.js",
+    "name": "RoutesPage",
+    "src": "src/pages/RoutesPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/SettingsPage.tsx": {
+    "file": "assets/SettingsPage-CVNDOANz.js",
+    "name": "SettingsPage",
+    "src": "src/pages/SettingsPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/StoreEditPermissionRequestsPage.tsx": {
+    "file": "assets/StoreEditPermissionRequestsPage-Czz_Jdjo.js",
+    "name": "StoreEditPermissionRequestsPage",
+    "src": "src/pages/StoreEditPermissionRequestsPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/StoreTransferRequestsPage.tsx": {
+    "file": "assets/StoreTransferRequestsPage-DlUfvciY.js",
+    "name": "StoreTransferRequestsPage",
+    "src": "src/pages/StoreTransferRequestsPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/StoresPage.tsx": {
+    "file": "assets/StoresPage-DGScBfFm.js",
+    "name": "StoresPage",
+    "src": "src/pages/StoresPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/SyncPage.tsx": {
+    "file": "assets/SyncPage-CHK9cW6R.js",
+    "name": "SyncPage",
+    "src": "src/pages/SyncPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/TeamPage.tsx": {
+    "file": "assets/TeamPage-Oi2Ea_Pp.js",
+    "name": "TeamPage",
+    "src": "src/pages/TeamPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/UsersPage.tsx": {
+    "file": "assets/UsersPage-B6mCmeDZ.js",
+    "name": "UsersPage",
+    "src": "src/pages/UsersPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  },
+  "src/pages/VisitPage.tsx": {
+    "file": "assets/VisitPage-B8lpNUzk.js",
+    "name": "VisitPage",
+    "src": "src/pages/VisitPage.tsx",
+    "isDynamicEntry": true,
+    "imports": [
+      "index.html"
+    ]
+  }
+}

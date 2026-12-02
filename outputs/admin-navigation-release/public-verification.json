@@ -1,0 +1,22 @@
+{
+  "target": "https://matca-erp.vercel.app",
+  "release": "2026.11.03-admin.navigation.1",
+  "results": [
+    {
+      "file": "/index.html",
+      "sha256": "9033353a350d9173d4d20823190baf25dca3e028c43cf60c5779719240081550"
+    },
+    {
+      "file": "/sw.js",
+      "sha256": "998805e6ce80eae490c7d12d7fdda61c45fc38124c31dda8da9a4b8535cd0bab"
+    },
+    {
+      "file": "/assets/index-CzwHhBIY.js",
+      "sha256": "051a8fff6d6a0cb3e8053d632a3da3a93fc80ac492f162683cbe20345a39cfc0"
+    },
+    {
+      "file": "/assets/index-prwD1L_J.css",
+      "sha256": "5c9a36a223c0c2636ff5476de3f07cb5db5b117db0dd12b0716028dc58b79a48"
+    }
+  ]
+}

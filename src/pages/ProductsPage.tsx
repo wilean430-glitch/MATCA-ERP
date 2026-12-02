@@ -14,6 +14,7 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { getProducts, toggleProductActive } from '@/domain/products/productsApi';
 import type { Product } from '@/domain/products/types';
 import ProductTable from '@/features/products/ProductTable';
+import ProductStatusDialog from '@/features/products/ProductStatusDialog';
 import {
   getQueryFromTab,
   getTabFromQuery,
@@ -42,6 +43,9 @@ export function ProductsPage() {
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [brandFilter, setBrandFilter] = useState('all');
   const [toast, setToast] = useState<ToastState | null>(null);
+  const [togglingProductId, setTogglingProductId] = useState<string | null>(null);
+  const [statusConfirmation, setStatusConfirmation] = useState<{ product: Product; active: boolean } | null>(null);
+  const [confirmationError, setConfirmationError] = useState<string | null>(null);
 
   const activeTab = getTabFromQuery(searchParams.get('tab'));
   const typeCopy = getTypeCopy(activeTab);
@@ -131,10 +135,24 @@ export function ProductsPage() {
     };
   }, [scopedProducts]);
 
-  async function handleToggle(id: string, active: boolean) {
+  function handleToggle(id: string, active: boolean) {
+    if (togglingProductId || statusConfirmation) return;
+    const product = products.find(item => item.id === id);
+    if (!product) return;
+    setConfirmationError(null);
+    setStatusConfirmation({ product, active });
+  }
+
+  async function confirmStatusChange() {
+    if (!statusConfirmation || togglingProductId) return;
+    const { product, active } = statusConfirmation;
+    const id = product.id!;
+    setTogglingProductId(id);
+    setConfirmationError(null);
     try {
       await toggleProductActive(id, active);
       await load();
+      setStatusConfirmation(null);
       setToast({
         type: 'success',
         message: active
@@ -146,7 +164,9 @@ export function ProductsPage() {
             : 'Producto desactivado correctamente.',
       });
     } catch (error: any) {
-      setToast({ type: 'error', message: error?.message ?? 'Error al cambiar el estado del artículo.' });
+      setConfirmationError(error?.message ?? 'No se pudo cambiar el estado. Intenta nuevamente.');
+    } finally {
+      setTogglingProductId(null);
     }
   }
 
@@ -350,10 +370,21 @@ export function ProductsPage() {
               onView={handleView}
               onToggleActive={handleToggle}
               viewType={activeTab}
+              busy={Boolean(togglingProductId)}
             />
           </div>
         ) : null}
       </section>
+      {statusConfirmation ? (
+        <ProductStatusDialog
+          product={statusConfirmation.product}
+          active={statusConfirmation.active}
+          busy={Boolean(togglingProductId)}
+          error={confirmationError}
+          onCancel={() => { if (!togglingProductId) setStatusConfirmation(null); }}
+          onConfirm={() => void confirmStatusChange()}
+        />
+      ) : null}
     </div>
   );
 }

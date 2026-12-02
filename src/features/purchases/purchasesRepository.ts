@@ -1,5 +1,8 @@
 import { createLocalId, nowIso } from '@/lib/offline/offlineTypes';
 import { applyPurchaseReceptionToInventory } from '@/lib/offline/localInventoryRepository';
+import { withLocalOrderLock } from '@/lib/offline/localOrderLock';
+import { getWarehouseScope, listWarehouseOrders, saveWarehouseOrder } from '@/lib/offline/localWarehouseRepository';
+import { offlineDb } from '@/lib/offline/db';
 
 const STORAGE_KEY = 'matca-purchase-orders';
 
@@ -57,16 +60,18 @@ export type CreatePurchaseOrderInput = {
   }>;
 };
 
-export function listPurchaseOrders() {
-  return readOrders().sort((left, right) => {
+export async function listPurchaseOrders() {
+  const shared = await listWarehouseOrders<PurchaseOrder>('purchase');
+  const merged = new Map([...readOrders(), ...shared].map(order => [order.id, order]));
+  return [...merged.values()].sort((left, right) => {
     const dateDiff = right.date.localeCompare(left.date);
     if (dateDiff !== 0) return dateDiff;
     return right.createdAt.localeCompare(left.createdAt);
   });
 }
 
-export function getPurchaseOrderById(id: string) {
-  return readOrders().find((order) => order.id === id) ?? null;
+export async function getPurchaseOrderById(id: string) {
+  return (await listPurchaseOrders()).find((order) => order.id === id) ?? null;
 }
 
 export function getNextPurchaseNumber(baseDate = new Date()) {
@@ -75,7 +80,12 @@ export function getNextPurchaseNumber(baseDate = new Date()) {
   return `COMP-${dateToken}-${String(existingCount + 1).padStart(3, '0')}`;
 }
 
-export function createPurchaseOrder(input: CreatePurchaseOrderInput) {
+export async function createPurchaseOrder(input: CreatePurchaseOrderInput) {
+  if (!input.items.length || input.items.some(item => !item.productId || !Number.isFinite(Number(item.quantity))
+    || Number(item.quantity)<=0 || !Number.isFinite(Number(item.unitCost)) || Number(item.unitCost)<0)) {
+    throw new Error('Revisa los productos, cantidades y costos de la compra.');
+  }
+  const scope = await getWarehouseScope();
   const now = nowIso();
   const responsible = input.responsible.trim();
   const items = input.items.map((item) => {
@@ -95,9 +105,10 @@ export function createPurchaseOrder(input: CreatePurchaseOrderInput) {
   const subtotal = items.reduce((total, item) => total + item.subtotal, 0);
   const productCount = items.reduce((total, item) => total + item.quantity, 0);
 
+  const orderId = createLocalId('purchase');
   const order: PurchaseOrder = {
-    id: createLocalId('purchase'),
-    purchaseNumber: getNextPurchaseNumber(new Date(`${input.date}T12:00:00`)),
+    id: orderId,
+    purchaseNumber: `${getNextPurchaseNumber(new Date(`${input.date}T12:00:00`))}-${orderId.slice(0,8).toUpperCase()}`,
     date: input.date,
     responsible,
     supplier: input.supplier.trim(),
@@ -120,13 +131,20 @@ export function createPurchaseOrder(input: CreatePurchaseOrderInput) {
     ],
   };
 
-  writeOrders([order, ...readOrders()]);
+  await saveWarehouseOrder('purchase', order, scope);
   return order;
 }
 
 export async function updatePurchaseOrderStatus(id: string, nextStatus: PurchaseStatus, actor: string) {
-  const orders = readOrders();
-  const currentOrder = orders.find((order) => order.id === id);
+  return withLocalOrderLock(`purchase:${id}`, () => updatePurchaseStatus(id, nextStatus, actor));
+}
+
+async function updatePurchaseStatus(id: string, nextStatus: PurchaseStatus, actor: string) {
+  const scope = await getWarehouseScope();
+  return offlineDb.transaction('rw', [offlineDb.warehouseOrders, offlineDb.warehouseMovements,
+    offlineDb.products, offlineDb.inventory, offlineDb.inventoryApplications, offlineDb.syncQueue], async () => {
+  const stored = await offlineDb.warehouseOrders.get(id);
+  const currentOrder = (stored?.document as PurchaseOrder | undefined) ?? readOrders().find(order => order.id === id);
 
   if (!currentOrder) {
     throw new Error('No existe la compra solicitada.');
@@ -173,12 +191,9 @@ export async function updatePurchaseOrderStatus(id: string, nextStatus: Purchase
     ],
   };
 
-  if (nextStatus === 'received') {
-    // TODO: Generar entrada automática al inventario al recibir la compra.
-  }
-
-  writeOrders(orders.map((order) => (order.id === id ? updatedOrder : order)));
+  await saveWarehouseOrder('purchase', updatedOrder, scope);
   return updatedOrder;
+  });
 }
 
 export function canTransition(currentStatus: PurchaseStatus, nextStatus: PurchaseStatus) {
@@ -206,19 +221,13 @@ function getActionLabel(status: PurchaseStatus) {
 function readOrders(): PurchaseOrder[] {
   if (typeof window === 'undefined') return [];
 
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as Array<Partial<PurchaseOrder>>;
-    return Array.isArray(parsed) ? parsed.map(normalizeOrder) : [];
-  } catch {
-    return [];
+  const raw = window.localStorage.getItem(STORAGE_KEY);
+  if (!raw) return [];
+  const parsed: unknown = JSON.parse(raw);
+  if (!Array.isArray(parsed) || parsed.some(order => !order || typeof order !== 'object' || !order.id)) {
+    throw new Error('No se pueden leer las compras locales. Conserva los datos para su recuperacion.');
   }
-}
-
-function writeOrders(orders: PurchaseOrder[]) {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(STORAGE_KEY, JSON.stringify(orders));
+  return parsed.map(normalizeOrder);
 }
 
 function normalizeOrder(order: Partial<PurchaseOrder>): PurchaseOrder {
@@ -246,7 +255,7 @@ function normalizeOrder(order: Partial<PurchaseOrder>): PurchaseOrder {
 
   return {
     id: String(order.id ?? createLocalId('purchase')),
-    purchaseNumber: String(order.purchaseNumber ?? getNextPurchaseNumber()),
+    purchaseNumber: String(order.purchaseNumber ?? `COMP-${order.id}`),
     date: String(order.date ?? new Date().toISOString().slice(0, 10)),
     responsible,
     supplier: String(order.supplier ?? ''),

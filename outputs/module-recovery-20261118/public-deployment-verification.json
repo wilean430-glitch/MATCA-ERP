@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "origin": "https://matca-erp.vercel.app",
+  "release": "2026.11.18-module.recovery.1",
+  "offlineAssets": 177,
+  "entry": "/assets/index-BrM6tFgY.js",
+  "entrySha256": "4171392f220f59174caf2d46800a9e82015f961cda2d85594b37af2d2b8b278e",
+  "swSha256": "780c1b4f33a625347ba0047561a44fa2dff1a78158eeb558e10d5b2f9cabb086",
+  "authenticatedApi": true,
+  "managerAndFieldRoutes": true,
+  "realFirstSaleMarker": true,
+  "existingPersonalItineraryPreserved": true,
+  "demoArtifactsAbsent": true,
+  "verifiedAt": "2026-11-18T20:21:35.228Z"
+}

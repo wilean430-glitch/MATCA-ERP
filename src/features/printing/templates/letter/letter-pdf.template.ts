@@ -89,8 +89,6 @@ function renderGeneralInfo(pdf: PdfDrawContext, cursor: PdfCursor, layout: Lette
     ['Vendedor', defaultPrintConfig.letter.showSeller ? data.seller.name : undefined],
     data.documentType === 'payment-receipt' ? ['Remision', data.remissionFolio] : null,
     ['Operacion', data.operationFolio],
-    ['Venta', data.saleId],
-    ['Visita', data.visitId],
   ];
   const rows = rawRows.filter((row): row is [string, unknown] => row !== null && hasPdfValue(row[1]));
 

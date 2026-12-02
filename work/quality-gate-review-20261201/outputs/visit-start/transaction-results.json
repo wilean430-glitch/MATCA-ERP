@@ -1,0 +1,26 @@
+{
+  "scope": "Actual local repositories, Dexie and outbox; disposable IndexedDB; network simulated; no hosted mutations",
+  "passed": 20,
+  "results": [
+    "normal route: delayed preparation then atomic journey + visit + real outbox",
+    "combined route: delayed acknowledgement cached outside transaction",
+    "active normal/combined journey continues offline without remote preparation",
+    "lost connection before confirmation leaves no half visit",
+    "response lost after combined start: retry uses same cached journey",
+    "same visit replay keeps one visit and one outbox revision",
+    "concurrent same-id saves are idempotent",
+    "concurrent different ids for same store cannot duplicate active visit",
+    "outbox failure rolls back journey, visit and queue together",
+    "identity change during preparation leaves no visit/outbox",
+    "identity change during commit rolls back every local write",
+    "nested close used by changes/sales is local and atomic",
+    "nested existing active journey permits new local visit without remote call",
+    "nested missing preparation rejects before any network or writes",
+    "preparation guard forbids future remote work inside local transactions",
+    "closed journey between preparation and visit cannot reopen",
+    "closed visit cannot be reopened by stale first-attempt payload",
+    "admin ad-hoc visit preserves the active route",
+    "previous-day journey and foreign operator/route are rejected",
+    "finish journey stays local and works inside closure transaction"
+  ]
+}

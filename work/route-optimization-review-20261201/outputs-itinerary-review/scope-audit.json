@@ -1,0 +1,48 @@
+{
+  "baseline": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\routes-production-release-20261201",
+  "changed": [
+    "src\\features\\prospector\\itineraryModel.ts",
+    "src\\features\\prospector\\itineraryRepository.ts",
+    "src\\features\\prospector\\ProspectorDayMap.tsx",
+    "src\\features\\routes\\combinations\\RouteCombinationAdmin.tsx",
+    "src\\features\\routes\\roadRouteApi.ts",
+    "src\\features\\routes\\roadRouteModel.ts",
+    "src\\pages\\RouteExecutionPage.tsx",
+    "server\\road-routing.js"
+  ],
+  "added": [],
+  "patch": "supabase/patches/itinerary_process_review.sql",
+  "patchSha256": "5d2cff475255a455eb03e2284e18412568be91c4b927af29aaeb3ee0e84c6839",
+  "supabaseApplied": false,
+  "published": false,
+  "realDataChanged": false,
+  "sourceHashes": {
+    "src\\features\\prospector\\itineraryModel.ts": "3221e6e4b74d47dd3d1932af31904fe6ce8815d930bba9387c3e9e316d0233ba",
+    "src\\features\\prospector\\itineraryRepository.ts": "ca4038a88bd2cde1030d0628fdddfe8e887dc3c174b9c10f83cc1d2b20504f23",
+    "src\\features\\prospector\\ProspectorDayMap.tsx": "306918175c26d917c30cd7441fa378a672fc000cb1a991e8b71a7f1bf068f0c6",
+    "src\\features\\routes\\combinations\\RouteCombinationAdmin.tsx": "3ceae5f7ac8679ece426064192afd7f56749dc3e8aae4c54518816407841fdb2",
+    "src\\features\\routes\\roadRouteApi.ts": "15058039478d73fc8cf702772d4fd37618cc64f32f9f850f3319e5d8f874879a",
+    "src\\features\\routes\\roadRouteModel.ts": "5a237789aab4219d53a4b480cff1aac62fe92333f2f360452638e720b131651f",
+    "src\\pages\\RouteExecutionPage.tsx": "da74b52daa29d0c008fd081c327a78c6d6cd7462969bf0bc65987ee3d30870b4",
+    "server\\road-routing.js": "56b3c2b7e534cd602e5a4b83bc30efda44ec7bbbc6c4ba8bf0834af344b8401d"
+  },
+  "readyForReview": true,
+  "reviewUrl": "http://127.0.0.1:4472/?kind=combined&qa_role=seller",
+  "validation": {
+    "typecheckAndBuild": true,
+    "databaseNormalAndCombined": true,
+    "twoProspectistsAndPermissions": true,
+    "staleGpsAndGeometryRejected": true,
+    "secondaryControlsAndExternalCompletion": true,
+    "lostResponseBeforeAndAfterCommit": true,
+    "offlineCacheAndReopen": true,
+    "mobileBrowser390px": true,
+    "limitExplainedBeforeProvider": true,
+    "originalRoadEngineRegression": true
+  },
+  "limitations": [
+    "Calles simuladas en las pruebas; no se hicieron nuevas llamadas al proveedor real con coordenadas de clientes",
+    "No se realizó una jornada real ni bloqueo físico de Android",
+    "Límite de 49 paradas por cálculo; las combinaciones mayores requieren ajustar selección sin recortar automáticamente tiendas"
+  ]
+}

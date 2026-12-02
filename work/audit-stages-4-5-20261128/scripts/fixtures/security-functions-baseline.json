@@ -1,0 +1,1237 @@
+{
+  "capturedAt": "2026-11-26",
+  "tables": [
+    {
+      "table_name": "operator_inventory_stock",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "product_id",
+          "type": "uuid"
+        },
+        {
+          "name": "owner_operator_id",
+          "type": "uuid"
+        },
+        {
+          "name": "custodian_operator_id",
+          "type": "uuid"
+        },
+        {
+          "name": "quantity",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        }
+      ]
+    },
+    {
+      "table_name": "operators",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "code",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "type",
+          "type": "text"
+        },
+        {
+          "name": "responsible",
+          "type": "text"
+        },
+        {
+          "name": "phone",
+          "type": "text"
+        },
+        {
+          "name": "active",
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        }
+      ]
+    },
+    {
+      "table_name": "products",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "category_id",
+          "type": "uuid"
+        },
+        {
+          "name": "sku",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "description",
+          "type": "text"
+        },
+        {
+          "name": "product_family",
+          "type": "text"
+        },
+        {
+          "name": "flavor",
+          "type": "text"
+        },
+        {
+          "name": "presentation",
+          "type": "text"
+        },
+        {
+          "name": "size_grams",
+          "type": "integer"
+        },
+        {
+          "name": "is_sellable",
+          "type": "boolean"
+        },
+        {
+          "name": "is_active",
+          "type": "boolean"
+        },
+        {
+          "name": "minimum_stock",
+          "type": "integer"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "sale_price",
+          "type": "numeric(10,2)"
+        },
+        {
+          "name": "internal_code",
+          "type": "text"
+        },
+        {
+          "name": "barcode",
+          "type": "text"
+        },
+        {
+          "name": "category",
+          "type": "text"
+        },
+        {
+          "name": "brand",
+          "type": "text"
+        },
+        {
+          "name": "unit",
+          "type": "text"
+        },
+        {
+          "name": "weight",
+          "type": "numeric"
+        },
+        {
+          "name": "cost_price",
+          "type": "numeric"
+        },
+        {
+          "name": "iva_percent",
+          "type": "numeric"
+        },
+        {
+          "name": "photo_path",
+          "type": "text"
+        },
+        {
+          "name": "stock_max",
+          "type": "integer"
+        },
+        {
+          "name": "current_stock",
+          "type": "numeric"
+        },
+        {
+          "name": "is_production",
+          "type": "boolean"
+        },
+        {
+          "name": "is_raw_material",
+          "type": "boolean"
+        },
+        {
+          "name": "item_type",
+          "type": "text"
+        },
+        {
+          "name": "owner_operator_id",
+          "type": "uuid"
+        }
+      ]
+    },
+    {
+      "table_name": "roles",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "description",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        }
+      ]
+    },
+    {
+      "table_name": "route_assignments",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "route_id",
+          "type": "uuid"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid"
+        },
+        {
+          "name": "assigned_date",
+          "type": "date"
+        },
+        {
+          "name": "is_active",
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        }
+      ]
+    },
+    {
+      "table_name": "route_executions",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "route_assignment_id",
+          "type": "uuid"
+        },
+        {
+          "name": "route_id",
+          "type": "uuid"
+        },
+        {
+          "name": "seller_id",
+          "type": "uuid"
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "completed_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "current_store_id",
+          "type": "uuid"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "operator_id",
+          "type": "uuid"
+        },
+        {
+          "name": "seller_load_id",
+          "type": "uuid"
+        }
+      ]
+    },
+    {
+      "table_name": "route_stores",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "route_id",
+          "type": "uuid"
+        },
+        {
+          "name": "store_id",
+          "type": "uuid"
+        },
+        {
+          "name": "sequence",
+          "type": "integer"
+        },
+        {
+          "name": "is_active",
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "visit_cycle_start_date",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "table_name": "routes",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "code",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "seller_id",
+          "type": "uuid"
+        },
+        {
+          "name": "supervisor_id",
+          "type": "uuid"
+        },
+        {
+          "name": "is_active",
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "owner_operator_id",
+          "type": "uuid"
+        },
+        {
+          "name": "visit_day",
+          "type": "text"
+        },
+        {
+          "name": "max_stores",
+          "type": "integer"
+        },
+        {
+          "name": "default_seller_id",
+          "type": "uuid"
+        },
+        {
+          "name": "first_visit_date",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "table_name": "sale_items",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "sale_id",
+          "type": "uuid"
+        },
+        {
+          "name": "product_id",
+          "type": "uuid"
+        },
+        {
+          "name": "quantity",
+          "type": "integer"
+        },
+        {
+          "name": "unit_price",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "discount_amount",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "subtotal",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "owner_operator_id",
+          "type": "uuid"
+        },
+        {
+          "name": "custodian_operator_id",
+          "type": "uuid"
+        },
+        {
+          "name": "commercial_agreement_id",
+          "type": "uuid"
+        },
+        {
+          "name": "settlement_status",
+          "type": "text"
+        },
+        {
+          "name": "superseded_by",
+          "type": "uuid"
+        }
+      ]
+    },
+    {
+      "table_name": "sales",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "client_uuid",
+          "type": "uuid"
+        },
+        {
+          "name": "visit_id",
+          "type": "uuid"
+        },
+        {
+          "name": "store_id",
+          "type": "uuid"
+        },
+        {
+          "name": "seller_id",
+          "type": "uuid"
+        },
+        {
+          "name": "sale_number",
+          "type": "bigint"
+        },
+        {
+          "name": "sale_type",
+          "type": "text"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "subtotal",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "discount_total",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "total",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "sold_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "sync_status",
+          "type": "text"
+        },
+        {
+          "name": "idempotency_key",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "seller_operator_id",
+          "type": "uuid"
+        },
+        {
+          "name": "superseded_by",
+          "type": "uuid"
+        },
+        {
+          "name": "seller_flow_remission_printed_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "seller_flow_remission_hash",
+          "type": "text"
+        },
+        {
+          "name": "seller_flow_receipt_printed_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "seller_flow_receipt_print_channel",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "table_name": "seller_loads",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "load_plan_id",
+          "type": "uuid"
+        },
+        {
+          "name": "seller_id",
+          "type": "uuid"
+        },
+        {
+          "name": "route_plan_id",
+          "type": "uuid"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "received_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "started_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "closed_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "operator_id",
+          "type": "uuid"
+        }
+      ]
+    },
+    {
+      "table_name": "store_edit_permission_requests",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "store_id",
+          "type": "uuid"
+        },
+        {
+          "name": "operator_id",
+          "type": "uuid"
+        },
+        {
+          "name": "requested_by",
+          "type": "uuid"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "reason",
+          "type": "text"
+        },
+        {
+          "name": "review_notes",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "reviewed_by",
+          "type": "uuid"
+        },
+        {
+          "name": "reviewed_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "expires_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "consumed_at",
+          "type": "timestamp with time zone"
+        }
+      ]
+    },
+    {
+      "table_name": "store_locations",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "store_id",
+          "type": "uuid"
+        },
+        {
+          "name": "address",
+          "type": "text"
+        },
+        {
+          "name": "reference",
+          "type": "text"
+        },
+        {
+          "name": "latitude",
+          "type": "numeric(10,7)"
+        },
+        {
+          "name": "longitude",
+          "type": "numeric(10,7)"
+        },
+        {
+          "name": "accuracy_meters",
+          "type": "numeric(10,2)"
+        },
+        {
+          "name": "is_primary",
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        }
+      ]
+    },
+    {
+      "table_name": "stores",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "code",
+          "type": "text"
+        },
+        {
+          "name": "name",
+          "type": "text"
+        },
+        {
+          "name": "legal_name",
+          "type": "text"
+        },
+        {
+          "name": "operative_status",
+          "type": "text"
+        },
+        {
+          "name": "priority",
+          "type": "integer"
+        },
+        {
+          "name": "required_visit_frequency_days",
+          "type": "integer"
+        },
+        {
+          "name": "average_weekly_consumption",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "credit_allowed",
+          "type": "boolean"
+        },
+        {
+          "name": "credit_limit",
+          "type": "numeric(12,2)"
+        },
+        {
+          "name": "credit_days",
+          "type": "integer"
+        },
+        {
+          "name": "last_visit_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "converted_from_prospect_id",
+          "type": "uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "commercial_name",
+          "type": "text"
+        },
+        {
+          "name": "responsible",
+          "type": "text"
+        },
+        {
+          "name": "phone",
+          "type": "text"
+        },
+        {
+          "name": "whatsapp",
+          "type": "text"
+        },
+        {
+          "name": "address",
+          "type": "text"
+        },
+        {
+          "name": "reference",
+          "type": "text"
+        },
+        {
+          "name": "visit_day",
+          "type": "text"
+        },
+        {
+          "name": "visit_frequency",
+          "type": "text"
+        },
+        {
+          "name": "store_type",
+          "type": "text"
+        },
+        {
+          "name": "channel",
+          "type": "text"
+        },
+        {
+          "name": "experience",
+          "type": "text"
+        },
+        {
+          "name": "observations",
+          "type": "text"
+        },
+        {
+          "name": "route_id",
+          "type": "uuid"
+        },
+        {
+          "name": "owner_operator_id",
+          "type": "uuid"
+        },
+        {
+          "name": "commercial_status",
+          "type": "text"
+        },
+        {
+          "name": "visit_cycle_start_date",
+          "type": "date"
+        }
+      ]
+    },
+    {
+      "table_name": "user_operator_memberships",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid"
+        },
+        {
+          "name": "operator_id",
+          "type": "uuid"
+        },
+        {
+          "name": "role_label",
+          "type": "text"
+        },
+        {
+          "name": "is_primary",
+          "type": "boolean"
+        },
+        {
+          "name": "active",
+          "type": "boolean"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        }
+      ]
+    },
+    {
+      "table_name": "user_profiles",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid"
+        },
+        {
+          "name": "full_name",
+          "type": "text"
+        },
+        {
+          "name": "phone",
+          "type": "text"
+        },
+        {
+          "name": "is_active",
+          "type": "boolean"
+        },
+        {
+          "name": "last_seen_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "email",
+          "type": "text"
+        },
+        {
+          "name": "avatar_path",
+          "type": "text"
+        },
+        {
+          "name": "display_name",
+          "type": "text"
+        }
+      ]
+    },
+    {
+      "table_name": "user_roles",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "user_id",
+          "type": "uuid"
+        },
+        {
+          "name": "role_id",
+          "type": "uuid"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        }
+      ]
+    },
+    {
+      "table_name": "visits",
+      "columns": [
+        {
+          "name": "id",
+          "type": "uuid"
+        },
+        {
+          "name": "client_uuid",
+          "type": "uuid"
+        },
+        {
+          "name": "visit_number",
+          "type": "bigint"
+        },
+        {
+          "name": "store_id",
+          "type": "uuid"
+        },
+        {
+          "name": "seller_id",
+          "type": "uuid"
+        },
+        {
+          "name": "route_id",
+          "type": "uuid"
+        },
+        {
+          "name": "route_plan_id",
+          "type": "uuid"
+        },
+        {
+          "name": "route_plan_stop_id",
+          "type": "uuid"
+        },
+        {
+          "name": "status",
+          "type": "text"
+        },
+        {
+          "name": "arrival_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "departure_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "arrival_latitude",
+          "type": "numeric(10,7)"
+        },
+        {
+          "name": "arrival_longitude",
+          "type": "numeric(10,7)"
+        },
+        {
+          "name": "departure_latitude",
+          "type": "numeric(10,7)"
+        },
+        {
+          "name": "departure_longitude",
+          "type": "numeric(10,7)"
+        },
+        {
+          "name": "device_id",
+          "type": "text"
+        },
+        {
+          "name": "sync_status",
+          "type": "text"
+        },
+        {
+          "name": "idempotency_key",
+          "type": "text"
+        },
+        {
+          "name": "created_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "updated_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "deleted_at",
+          "type": "timestamp with time zone"
+        },
+        {
+          "name": "operator_id",
+          "type": "uuid"
+        },
+        {
+          "name": "domain_state",
+          "type": "text"
+        },
+        {
+          "name": "final_outcome",
+          "type": "text"
+        },
+        {
+          "name": "no_sale_reason",
+          "type": "text"
+        },
+        {
+          "name": "tendero_ausente_reason",
+          "type": "text"
+        },
+        {
+          "name": "closed_store_photo_id",
+          "type": "text"
+        },
+        {
+          "name": "attempts",
+          "type": "jsonb"
+        }
+      ]
+    }
+  ],
+  "functions": [
+    {
+      "nspname": "public",
+      "proname": "apply_operator_inventory_movement",
+      "args": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.apply_operator_inventory_movement()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\ndeclare\r\n  signed_quantity numeric(12, 2);\r\n  updated_rows integer;\r\nbegin\r\n  if new.quantity <= 0 then\r\n    raise exception 'La cantidad del movimiento multioperador debe ser mayor a cero';\r\n  end if;\r\n\r\n  if new.direction = 'OUT' then\r\n    update public.operator_inventory_stock\r\n    set quantity = quantity - new.quantity,\r\n        updated_at = now()\r\n    where product_id = new.product_id\r\n      and owner_operator_id = new.owner_operator_id\r\n      and custodian_operator_id = new.custodian_operator_id\r\n      and quantity >= new.quantity;\r\n\r\n    get diagnostics updated_rows = row_count;\r\n\r\n    if updated_rows = 0 then\r\n      raise exception 'Inventario insuficiente para movimiento multioperador';\r\n    end if;\r\n\r\n    return new;\r\n  end if;\r\n\r\n  signed_quantity := new.quantity;\r\n\r\n  insert into public.operator_inventory_stock (\r\n    product_id,\r\n    owner_operator_id,\r\n    custodian_operator_id,\r\n    quantity,\r\n    updated_at\r\n  )\r\n  values (\r\n    new.product_id,\r\n    new.owner_operator_id,\r\n    new.custodian_operator_id,\r\n    signed_quantity,\r\n    now()\r\n  )\r\n  on conflict (product_id, owner_operator_id, custodian_operator_id)\r\n  do update set\r\n    quantity = public.operator_inventory_stock.quantity + excluded.quantity,\r\n    updated_at = now();\r\n\r\n  return new;\r\nend;\r\n$function$\n",
+      "proconfig": null,
+      "prosecdef": false,
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "default_operation_operator_fields",
+      "args": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.default_operation_operator_fields()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\ndeclare\r\n  resolved_operator_id uuid;\r\nbegin\r\n  if tg_table_name = 'sales' then\r\n    if new.seller_operator_id is null then\r\n      resolved_operator_id := public.resolve_user_primary_operator_id(new.seller_id);\r\n\r\n      new.seller_operator_id := coalesce(\r\n        resolved_operator_id,\r\n        (select id from public.operators where code = 'MATCA' limit 1)\r\n      );\r\n    end if;\r\n  elsif tg_table_name = 'visits' then\r\n    if new.operator_id is null then\r\n      resolved_operator_id := public.resolve_user_primary_operator_id(new.seller_id);\r\n\r\n      new.operator_id := coalesce(\r\n        resolved_operator_id,\r\n        (select id from public.operators where code = 'MATCA' limit 1)\r\n      );\r\n    end if;\r\n  elsif tg_table_name = 'seller_loads' then\r\n    if new.operator_id is null then\r\n      resolved_operator_id := public.resolve_user_primary_operator_id(new.seller_id);\r\n\r\n      new.operator_id := coalesce(\r\n        resolved_operator_id,\r\n        (select id from public.operators where code = 'MATCA' limit 1)\r\n      );\r\n    end if;\r\n  end if;\r\n\r\n  return new;\r\nend;\r\n$function$\n",
+      "proconfig": null,
+      "prosecdef": false,
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "default_product_owner_operator",
+      "args": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.default_product_owner_operator()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nbegin\r\n  if new.owner_operator_id is null then\r\n    select id into new.owner_operator_id\r\n    from public.operators\r\n    where code = 'MATCA'\r\n    limit 1;\r\n  end if;\r\n\r\n  return new;\r\nend;\r\n$function$\n",
+      "proconfig": null,
+      "prosecdef": false,
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "default_sale_item_operator_fields",
+      "args": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.default_sale_item_operator_fields()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\ndeclare\r\n  product_owner uuid;\r\n  sale_operator uuid;\r\nbegin\r\n  select p.owner_operator_id into product_owner\r\n  from public.products p\r\n  where p.id = new.product_id\r\n  limit 1;\r\n\r\n  select s.seller_operator_id into sale_operator\r\n  from public.sales s\r\n  where s.id = new.sale_id\r\n  limit 1;\r\n\r\n  new.owner_operator_id := coalesce(new.owner_operator_id, product_owner, (select id from public.operators where code = 'MATCA' limit 1));\r\n  new.custodian_operator_id := coalesce(new.custodian_operator_id, sale_operator, new.owner_operator_id);\r\n  new.settlement_status := coalesce(new.settlement_status, 'PENDING');\r\n\r\n  return new;\r\nend;\r\n$function$\n",
+      "proconfig": null,
+      "prosecdef": false,
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "resolve_user_primary_operator_id",
+      "args": "input_user_id uuid",
+      "definition": "CREATE OR REPLACE FUNCTION public.resolve_user_primary_operator_id(input_user_id uuid)\n RETURNS uuid\n LANGUAGE sql\n STABLE\nAS $function$\r\n  select membership.operator_id\r\n  from public.user_operator_memberships membership\r\n  where membership.user_id = input_user_id\r\n    and membership.active = true\r\n  order by membership.is_primary desc, membership.created_at asc\r\n  limit 1\r\n$function$\n",
+      "proconfig": null,
+      "prosecdef": false,
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "set_updated_at",
+      "args": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.set_updated_at()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nbegin\r\n  new.updated_at = now();\r\n  return new;\r\nend;\r\n$function$\n",
+      "proconfig": null,
+      "prosecdef": false,
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "set_user_profile_display_name",
+      "args": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.set_user_profile_display_name()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\nbegin\r\n  if new.display_name is null or btrim(new.display_name) = '' then\r\n    new.display_name := new.full_name;\r\n  end if;\r\n\r\n  return new;\r\nend;\r\n$function$\n",
+      "proconfig": null,
+      "prosecdef": false,
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "validate_route_assignment_operator_membership",
+      "args": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.validate_route_assignment_operator_membership()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\ndeclare\r\n  route_owner_operator_id uuid;\r\nbegin\r\n  if coalesce(new.is_active, true) is not true then\r\n    return new;\r\n  end if;\r\n\r\n  select owner_operator_id\r\n  into route_owner_operator_id\r\n  from public.routes\r\n  where id = new.route_id;\r\n\r\n  if route_owner_operator_id is null then\r\n    raise exception 'Route assignment validation failed: route_id % was not found or has no owner_operator_id.', new.route_id;\r\n  end if;\r\n\r\n  if not exists (\r\n    select 1\r\n    from public.user_operator_memberships membership\r\n    where membership.user_id = new.user_id\r\n      and membership.operator_id = route_owner_operator_id\r\n      and membership.active = true\r\n  ) then\r\n    raise exception 'Route assignment validation failed: seller % does not belong to the route operator.', new.user_id;\r\n  end if;\r\n\r\n  return new;\r\nend;\r\n$function$\n",
+      "proconfig": null,
+      "prosecdef": false,
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "validate_route_store_operator_ownership",
+      "args": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.validate_route_store_operator_ownership()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\r\ndeclare\r\n  route_owner_operator_id uuid;\r\n  store_owner_operator_id uuid;\r\nbegin\r\n  select owner_operator_id\r\n  into route_owner_operator_id\r\n  from public.routes\r\n  where id = new.route_id;\r\n\r\n  if route_owner_operator_id is null then\r\n    raise exception 'Route and store ownership validation failed: route_id % was not found or has no owner_operator_id.', new.route_id;\r\n  end if;\r\n\r\n  select owner_operator_id\r\n  into store_owner_operator_id\r\n  from public.stores\r\n  where id = new.store_id;\r\n\r\n  if store_owner_operator_id is null then\r\n    raise exception 'Route and store ownership validation failed: store_id % was not found or has no owner_operator_id.', new.store_id;\r\n  end if;\r\n\r\n  if route_owner_operator_id is distinct from store_owner_operator_id then\r\n    raise exception 'Route and store belong to different operators';\r\n  end if;\r\n\r\n  return new;\r\nend;\r\n$function$\n",
+      "proconfig": null,
+      "prosecdef": false,
+      "proacl": "{=X/postgres,postgres=X/postgres,anon=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "get_commercial_store_map",
+      "args": "",
+      "definition": "CREATE OR REPLACE FUNCTION public.get_commercial_store_map()\n RETURNS TABLE(store_id uuid, store_code text, store_name text, address text, reference text, latitude numeric, longitude numeric, owner_operator_id uuid, owner_operator_code text, owner_operator_name text, owner_operator_type text, is_own_store boolean)\n LANGUAGE sql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\n  with active_memberships as (\r\n    select membership.operator_id\r\n    from public.user_operator_memberships membership\r\n    where membership.user_id = auth.uid()\r\n      and membership.active = true\r\n  ),\r\n  primary_locations as (\r\n    select distinct on (location.store_id)\r\n      location.store_id,\r\n      location.latitude,\r\n      location.longitude\r\n    from public.store_locations location\r\n    order by location.store_id, coalesce(location.is_primary, false) desc\r\n  )\r\n  select\r\n    store.id as store_id,\r\n    store.code as store_code,\r\n    coalesce(nullif(store.commercial_name, ''), store.name) as store_name,\r\n    store.address,\r\n    store.reference,\r\n    location.latitude,\r\n    location.longitude,\r\n    operator.id as owner_operator_id,\r\n    operator.code as owner_operator_code,\r\n    operator.name as owner_operator_name,\r\n    operator.type as owner_operator_type,\r\n    exists (\r\n      select 1\r\n      from active_memberships membership\r\n      where membership.operator_id = store.owner_operator_id\r\n    ) as is_own_store\r\n  from public.stores store\r\n  join public.operators operator\r\n    on operator.id = store.owner_operator_id\r\n   and operator.active = true\r\n  left join primary_locations location\r\n    on location.store_id = store.id\r\n  where auth.uid() is not null\r\n    and store.deleted_at is null\r\n  order by is_own_store desc, operator.code, store_name;\r\n$function$\n",
+      "proacl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "review_store_edit_permission_request",
+      "args": "target_request_id uuid, allow_edit boolean, review_note text",
+      "definition": "CREATE OR REPLACE FUNCTION public.review_store_edit_permission_request(target_request_id uuid, allow_edit boolean, review_note text DEFAULT NULL::text)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  request_row public.store_edit_permission_requests%rowtype;\r\n  reviewer_is_authorized boolean;\r\nbegin\r\n  select * into request_row\r\n  from public.store_edit_permission_requests\r\n  where id = target_request_id\r\n  for update;\r\n\r\n  if not found or request_row.status <> 'PENDING' then\r\n    raise exception 'La solicitud ya no esta pendiente o no existe.';\r\n  end if;\r\n\r\n  select exists (\r\n    select 1 from public.user_roles ur join public.roles r on r.id = ur.role_id\r\n    join public.user_operator_memberships m on m.user_id = ur.user_id\r\n    where ur.user_id = auth.uid() and ur.deleted_at is null\r\n      and r.name in ('Administrador', 'Supervisor')\r\n      and m.operator_id = request_row.operator_id and m.active = true\r\n  ) into reviewer_is_authorized;\r\n\r\n  if not reviewer_is_authorized then\r\n    raise exception 'Solo administracion o supervision del operador puede resolver esta solicitud.';\r\n  end if;\r\n\r\n  update public.store_edit_permission_requests\r\n  set status = case when allow_edit then 'APPROVED' else 'REJECTED' end,\r\n      reviewed_by = auth.uid(),\r\n      reviewed_at = now(),\r\n      expires_at = case when allow_edit then now() + interval '24 hours' else null end,\r\n      review_notes = nullif(trim(review_note), '')\r\n  where id = target_request_id;\r\nend;\r\n$function$\n",
+      "proacl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "update_store_with_permission",
+      "args": "target_store_id uuid, store_changes jsonb, target_latitude numeric, target_longitude numeric",
+      "definition": "CREATE OR REPLACE FUNCTION public.update_store_with_permission(target_store_id uuid, store_changes jsonb, target_latitude numeric DEFAULT NULL::numeric, target_longitude numeric DEFAULT NULL::numeric)\n RETURNS void\n LANGUAGE plpgsql\n SECURITY DEFINER\n SET search_path TO 'public'\nAS $function$\r\ndeclare\r\n  permission_row public.store_edit_permission_requests%rowtype;\r\n  current_store public.stores%rowtype;\r\n  primary_location_id uuid;\r\nbegin\r\n  select * into permission_row\r\n  from public.store_edit_permission_requests\r\n  where store_id = target_store_id\r\n    and requested_by = auth.uid()\r\n    and status = 'APPROVED'\r\n    and consumed_at is null\r\n    and expires_at > now()\r\n  order by reviewed_at desc\r\n  limit 1\r\n  for update;\r\n\r\n  if not found then\r\n    raise exception 'No tienes una autorizacion vigente para editar esta tienda.';\r\n  end if;\r\n\r\n  if exists (\r\n    select 1 from jsonb_object_keys(coalesce(store_changes, '{}'::jsonb)) as key\r\n    where key not in ('name', 'commercial_name', 'responsible', 'phone', 'address', 'reference')\r\n  ) then\r\n    raise exception 'La solicitud de edicion contiene campos no permitidos.';\r\n  end if;\r\n\r\n  select * into current_store from public.stores where id = target_store_id for update;\r\n  if not found or current_store.owner_operator_id <> permission_row.operator_id then\r\n    raise exception 'La tienda ya no pertenece al operador que autorizo la edicion.';\r\n  end if;\r\n\r\n  if not exists (\r\n    select 1 from public.user_operator_memberships m\r\n    where m.user_id = auth.uid() and m.operator_id = permission_row.operator_id and m.active = true\r\n  ) then\r\n    raise exception 'Ya no perteneces al operador que autorizo la edicion.';\r\n  end if;\r\n\r\n  update public.stores\r\n  set name = coalesce(store_changes->>'name', name),\r\n      commercial_name = coalesce(store_changes->>'commercial_name', commercial_name),\r\n      responsible = case when store_changes ? 'responsible' then nullif(trim(store_changes->>'responsible'), '') else responsible end,\r\n      phone = case when store_changes ? 'phone' then nullif(trim(store_changes->>'phone'), '') else phone end,\r\n      address = case when store_changes ? 'address' then nullif(trim(store_changes->>'address'), '') else address end,\r\n      reference = case when store_changes ? 'reference' then nullif(trim(store_changes->>'reference'), '') else reference end,\r\n      updated_at = now()\r\n  where id = target_store_id;\r\n\r\n  if target_latitude is not null and target_longitude is not null then\r\n    select id into primary_location_id\r\n    from public.store_locations\r\n    where store_id = target_store_id and is_primary = true\r\n    limit 1;\r\n\r\n    if primary_location_id is null then\r\n      insert into public.store_locations(store_id, latitude, longitude, address, reference, is_primary)\r\n      values (target_store_id, target_latitude, target_longitude, store_changes->>'address', store_changes->>'reference', true);\r\n    else\r\n      update public.store_locations\r\n      set latitude = target_latitude,\r\n          longitude = target_longitude,\r\n          address = store_changes->>'address',\r\n          reference = store_changes->>'reference'\r\n      where id = primary_location_id;\r\n    end if;\r\n  end if;\r\n\r\n  update public.store_edit_permission_requests set consumed_at = now() where id = permission_row.id;\r\nend;\r\n$function$\n",
+      "proacl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    },
+    {
+      "nspname": "sync_private",
+      "proname": "has_role",
+      "args": "allowed_names text[]",
+      "definition": "CREATE OR REPLACE FUNCTION sync_private.has_role(allowed_names text[])\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select auth.uid() is not null and exists(select 1 from public.user_profiles up where up.user_id=auth.uid() and up.is_active and up.deleted_at is null)\n    and exists(select 1 from public.user_roles ur join public.roles r on r.id=ur.role_id\n      where ur.user_id=auth.uid() and ur.deleted_at is null and r.deleted_at is null and r.name=any(allowed_names))\n$function$\n",
+      "proacl": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "nspname": "sync_private",
+      "proname": "is_member",
+      "args": "p_operator uuid",
+      "definition": "CREATE OR REPLACE FUNCTION sync_private.is_member(p_operator uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE SECURITY DEFINER\n SET search_path TO ''\nAS $function$\n  select auth.uid() is not null and exists(select 1 from public.user_operator_memberships m\n    join public.operators o on o.id=m.operator_id where m.user_id=auth.uid() and m.active and o.active and m.operator_id=p_operator)\n$function$\n",
+      "proacl": "{postgres=X/postgres,authenticated=X/postgres}"
+    },
+    {
+      "nspname": "public",
+      "proname": "save_fixed_route",
+      "args": "p_route_id uuid, p_user_id uuid, p_changes jsonb",
+      "definition": "CREATE OR REPLACE FUNCTION public.save_fixed_route(p_route_id uuid, p_user_id uuid, p_changes jsonb DEFAULT NULL::jsonb)\n RETURNS jsonb\n LANGUAGE plpgsql\n SET search_path TO 'public', 'pg_temp'\nAS $function$\ndeclare r public.routes; saved public.routes; today date := (now() at time zone 'America/Mexico_City')::date;\nbegin\n  if auth.uid() is null or not sync_private.has_role(array['Administrador','Supervisor']) then raise insufficient_privilege using message='No tienes permiso para editar rutas.'; end if;\n  select * into r from public.routes where id=p_route_id and deleted_at is null for update;\n  if not found or not sync_private.can_supervise(r.owner_operator_id) then raise insufficient_privilege using message='La ruta no está disponible para este operador.'; end if;\n  if p_user_id is not null and not exists(\n    select 1 from public.user_profiles u join public.user_operator_memberships m on m.user_id=u.user_id\n    where u.user_id=p_user_id and u.is_active and u.deleted_at is null and m.active and m.operator_id=r.owner_operator_id\n    and exists(select 1 from public.user_roles ur join public.roles rr on rr.id=ur.role_id where ur.user_id=u.user_id and ur.deleted_at is null and rr.name in('Vendedor','Prospector'))\n  ) then raise check_violation using message='El vendedor debe estar activo y vinculado al operador de la ruta.'; end if;\n  if p_changes is not null then\n    if jsonb_typeof(p_changes)<>'object' or exists(select 1 from jsonb_object_keys(p_changes) k where k not in('code','name','visit_day','max_stores')) then raise check_violation using message='Los cambios de ruta no son válidos.'; end if;\n    if p_changes ? 'code' and nullif(btrim(p_changes->>'code'),'') is null or p_changes ? 'name' and nullif(btrim(p_changes->>'name'),'') is null then raise check_violation using message='Completa código y nombre.'; end if;\n    if p_changes ? 'max_stores' and p_changes->>'max_stores' is not null and (p_changes->>'max_stores')::integer <= 0 then raise check_violation using message='La capacidad debe ser positiva.'; end if;\n    if p_changes ? 'visit_day' and p_changes->>'visit_day' is not null and translate(lower(p_changes->>'visit_day'),'áéíóú','aeiou') not in('lunes','martes','miercoles','jueves','viernes','sabado','domingo') then raise check_violation using message='El día de visita no es válido.'; end if;\n  end if;\n  update public.routes set default_seller_id=p_user_id,\n    code=case when p_changes ? 'code' then btrim(p_changes->>'code') else r.code end,\n    name=case when p_changes ? 'name' then btrim(p_changes->>'name') else r.name end,\n    visit_day=case when p_changes ? 'visit_day' then p_changes->>'visit_day' else r.visit_day end,\n    max_stores=case when p_changes ? 'max_stores' then (p_changes->>'max_stores')::integer else r.max_stores end\n    where id=p_route_id returning * into saved;\n  if not found then raise insufficient_privilege using message='No se confirmó la actualización de la ruta.'; end if;\n  if r.default_seller_id is distinct from p_user_id then\n    update public.route_assignments a set is_active=false where a.route_id=p_route_id and a.is_active and a.assigned_date>=today\n      and a.user_id is distinct from p_user_id\n      and not exists(select 1 from public.route_executions e where e.route_assignment_id=a.id and e.status='active' and e.deleted_at is null);\n  end if;\n  return to_jsonb(saved);\nend $function$\n",
+      "proacl": "{postgres=X/postgres,authenticated=X/postgres,service_role=X/postgres}"
+    }
+  ],
+  "canSupervise": "CREATE OR REPLACE FUNCTION sync_private.can_supervise(operator_uuid uuid)\n RETURNS boolean\n LANGUAGE sql\n STABLE\n SET search_path TO ''\nAS $function$\n  select sync_private.has_role(array['Administrador']) or (sync_private.has_role(array['Supervisor']) and sync_private.is_member(operator_uuid))\n$function$\n"
+}

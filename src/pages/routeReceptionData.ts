@@ -1,14 +1,37 @@
+import { liquidationJourneyPeriod, liquidationPeriodVisits } from '@/domain/routes/liquidationLedger';
 import { offlineDb } from '@/lib/offline/db';
+import { getSyncIdentity, assertSyncIdentity } from '@/lib/offline/syncIdentity';
+import { withLocalReadDeadline } from '@/lib/offline/localReadDeadline';
+import { getLocalInventoryForSeller } from '@/lib/offline/localInventoryRepository';
 import { supabase } from '@/lib/supabase/client';
+import { canonicalCommercialRows, isInJourneyPeriod, businessDateKey } from '@/domain/seller-operation/journeyPeriod';
+import { getSellerJourneys } from '@/lib/offline/localJourneyRepository';
+import { refreshAccessibleSellerActivity } from '@/lib/offline/sharedCommercialData';
+import { confirmedLiquidationMoney, type LiquidationMoney } from '@/domain/routes/liquidationMoney';
+import { getLocalLiquidationMoney } from '@/lib/offline/localLiquidationMoney';
+import { getLocalLiquidationInventory } from '@/lib/offline/localLiquidationInventory';
+import { readLiquidationSnapshot } from '@/domain/routes/liquidationSnapshot';
+import { isTechnicalLiquidationBlock, requiresLiquidationJustification } from '@/domain/routes/liquidationIssues';
+import { getJourneyManifestIssue } from '@/lib/offline/journeyManifest';
 
 export type ReceptionPriority = 'high' | 'medium' | 'low' | 'normal';
-export type ReceptionSyncStatus = 'synced' | 'pending' | 'error';
+export type ReceptionSyncStatus = 'synced' | 'pending' | 'error' | 'local';
 export type ReceptionBucket = 'pending' | 'today' | 'history';
+export type ReceptionIssueSeverity = 'blocking' | 'warning';
+export type ReceptionIssueType = 'cash' | 'inventory' | 'documents' | 'operation' | 'sync';
+
+export type ReceptionIssue = {
+  type: ReceptionIssueType;
+  code: string;
+  message: string;
+  severity: ReceptionIssueSeverity;
+};
 
 export type ProductQuantitySummary = {
   productId: string;
   productName: string;
   quantity: number;
+  receivedQuantity?: number;
   unitPrice: number | null;
 };
 
@@ -29,6 +52,7 @@ export type ReceptionRouteListItem = {
 };
 
 export type RouteReceptionDetail = {
+  operatorId: string;
   routeCode: string;
   routeName: string;
   sellerName: string;
@@ -39,6 +63,9 @@ export type RouteReceptionDetail = {
   date: string | null;
   startedAt: string | null;
   finishedAt: string | null;
+  receivedAt: string | null;
+  closedAt: string | null;
+  isClosed: boolean;
   workedMinutes: number;
   visits: {
     assigned: number;
@@ -49,15 +76,21 @@ export type RouteReceptionDetail = {
   sales: {
     totalSold: number;
     totalCollected: number;
+    receivedCash: number;
     totalPending: number;
     count: number;
     piecesSold: number;
   };
+  money: LiquidationMoney;
   changes: {
     delivered: ProductQuantitySummary[];
     received: ProductQuantitySummary[];
   };
   inventory: ProductQuantitySummary[];
+  inventoryDifferenceValueSnapshot?: number;
+  issues: ReceptionIssue[];
+  blockingIssues: ReceptionIssue[];
+  warnings: ReceptionIssue[];
   observations: string;
 };
 
@@ -77,12 +110,20 @@ const ROUTE_NAME_UNAVAILABLE = 'Nombre de ruta no disponible';
 const SELLER_NAME_UNAVAILABLE = 'Nombre de vendedor no disponible';
 const PRODUCT_NAME_UNAVAILABLE = 'Nombre de producto no disponible';
 
-export async function getRouteReceptionListItems(): Promise<ReceptionRouteListItem[]> {
+export async function getRouteReceptionListItems(options: {operatorId?:string; onWarning?:(message:string)=>void} = {}): Promise<ReceptionRouteListItem[]> {
+  const identity = getSyncIdentity();
+  await withLocalReadDeadline(refreshAccessibleSellerActivity(),30000).catch(error => {
+    options.onWarning?.('No se pudo actualizar. Se muestra la copia guardada; vuelve a intentar antes de confirmar una liquidación.');
+    console.warn('[routeReceptionData] using cached activity', error);
+  });
+  assertSyncIdentity(identity);
   const closures = (await offlineDb.routeClosures.toArray()) as AnyRecord[];
-  const lookups = await getReceptionLookups(closures);
   const executions = (await offlineDb.routeExecutions.toArray()) as AnyRecord[];
+  const sourceClosures = buildReceptionClosureSources(closures, executions).filter(row=>!options.operatorId||row.operator_id===options.operatorId);
+  const lookups = await getReceptionLookups(sourceClosures);
+  assertSyncIdentity(identity);
 
-  return closures.map((closure) => {
+  return sourceClosures.map((closure) => {
     const routeId = readString(closure, ['route_id']);
     const sellerId = readString(closure, ['seller_id']);
     const execution = findExecutionForClosure(closure, executions, routeId, sellerId);
@@ -111,73 +152,113 @@ export async function getRouteReceptionListItems(): Promise<ReceptionRouteListIt
   });
 }
 
-export async function getRouteReceptionDetail(routeClosureId: string): Promise<RouteReceptionDetail | null> {
+export async function getRouteReceptionDetail(routeClosureId: string, localOnly = false): Promise<RouteReceptionDetail | null> {
+  if (!localOnly) await refreshAccessibleSellerActivity().catch(error => console.warn('[routeReceptionData] using cached activity', error));
   const closure = await findClosure(routeClosureId);
   if (!closure) return null;
+  const frozen = readLiquidationSnapshot(closure);
+  const closureIds = [...new Set([routeClosureId, closure.id, closure.local_id, closure.remote_id].filter(Boolean).map(String))];
+  const receipt = await offlineDb.routeReceptions.where('route_closure_id').anyOf(closureIds).first();
+  const receiptIds = receipt ? [...new Set([receipt.id, receipt.local_id, receipt.remote_id].filter(Boolean).map(String))] : [];
+  const receiptItems = receiptIds.length ? await offlineDb.routeReceptionItems.where('route_reception_id').anyOf(receiptIds).toArray() : [];
 
-  const lookups = await getReceptionLookups([closure]);
+  const lookups = await getReceptionLookups([closure], localOnly);
   const routeId = readString(closure, ['route_id']);
   const sellerId = readString(closure, ['seller_id']);
   const executions = (await offlineDb.routeExecutions.toArray()) as AnyRecord[];
   const execution = findExecutionForClosure(closure, executions, routeId, sellerId);
   const assignment = findAssignmentForClosure(closure, lookups.assignments, routeId, sellerId);
-  const visits = await getRouteVisits(routeId, sellerId);
+  const operatorId = getOperatorIdForReception(closure, execution, assignment);
+  const journeyId = readString(closure, ['journey_id']);
+  const journey = journeyId ? (await getSellerJourneys(sellerId)).find(row =>
+    [row.id, row.local_id, row.remote_id].some(id => String(id ?? '') === journeyId)) : null;
+  const moneyPeriod = liquidationJourneyPeriod(closure, execution, journey ?? null);
+  const visitSource = moneyPeriod ? await offlineDb.visits.where('seller_id').equals(sellerId).toArray() : await getRouteVisits(routeId, sellerId);
+  const visits = liquidationPeriodVisits(visitSource as unknown as AnyRecord[], closure, moneyPeriod, operatorId ?? '');
   const visitIds = getIdentitySet(visits);
-  const sales = await getRouteSales(sellerId, visitIds);
+  const moneyContext = await getLocalLiquidationMoney(sellerId, visitIds, moneyPeriod, operatorId);
+  const { sales, payments } = moneyContext;
   const saleIds = getIdentitySet(sales);
-  const [saleItems, payments, changes, inventory, closureItems] = await Promise.all([
+  const [saleItems, changes, inventory, closureItems] = await Promise.all([
     getSaleItems(saleIds),
-    getRoutePayments(sellerId, visitIds),
     getRouteChanges(visitIds),
-    getInventory(sellerId),
+    getInventory(sellerId, operatorId, !localOnly),
     getClosureItems(closure),
   ]);
   const changeIds = getIdentitySet(changes);
   const changeItems = await getChangeItems(changeIds);
-  await enrichProductNames(lookups.productNames, [
+  if (!localOnly) await enrichProductNames(lookups.productNames, [
     ...saleItems,
     ...changeItems,
     ...inventory,
     ...closureItems,
+    ...receiptItems,
   ]);
   const assigned = readNumber(closure, ['assigned_stores', 'total_stores'], visits.length);
   const visited = readNumber(closure, ['visited_stores', 'completed_stores'], countCompletedVisits(visits));
   const pending = readNumber(closure, ['pending_stores'], Math.max(assigned - visited, 0));
-  const totalSold = readNumber(closure, ['total_sold'], sumBy(sales, 'total'));
-  const totalCollected = readNumber(closure, ['total_collected'], sumBy(payments, 'amount'));
-  const piecesSold = readNumber(closure, ['pieces_sold'], sumBy(saleItems, 'quantity'));
-  const salesCount = readNumber(closure, ['sales_count'], sales.length);
-  const startedAt = readString(execution ?? closure, ['started_at', 'startedAt']) || null;
+  const money = confirmedLiquidationMoney(moneyContext.money, closure, receipt as AnyRecord | null);
+  const totalSold = money.salesAmount;
+  const totalCollected = money.registeredPayments;
+  const receivedCash = readNumber(closure, ['daily_closure_received_cash', 'cash_received'],
+    readNumber(receipt, ['cash_received'], money.cashPayments));
+  const piecesSold = frozen?.totals.piecesSold ?? readNumber(closure, ['pieces_sold'], sumBy(saleItems, 'quantity'));
+  const salesCount = frozen?.totals.salesCount ?? readNumber(closure, ['sales_count'], sales.length);
+  const startedAt = moneyPeriod?.started_at || readString(closure, ['started_at', 'startedAt']) || readString(execution, ['started_at']) || null;
   const finishedAt = readString(closure, ['closed_at', 'finished_at', 'completed_at']) || readString(execution, ['completed_at']) || null;
+  const receivedAt = readString(closure, ['received_at']) || readString(receipt, ['received_at']) || null;
+  const closedAt = readString(closure, ['daily_closure_closed_at']) || null;
+  const isClosed = Boolean(closedAt) || readString(closure, ['daily_closure_status']).toLowerCase() === 'closed';
+  const expectedInventory = isClosed ? [] : await getLocalLiquidationInventory(closure);
   const workedMinutes = readNumber(closure, ['worked_minutes'], calculateWorkedMinutes(startedAt, finishedAt));
   const completion = assigned > 0 ? Math.round((visited / assigned) * 100) : 0;
   const syncStatus = getSyncStatus(closure);
+  const issues: ReceptionIssue[] = frozen ? frozen.differences.map(issue => ({...issue,
+    type: issue.type as ReceptionIssueType, severity: requiresLiquidationJustification(issue) || isTechnicalLiquidationBlock(issue) ? 'blocking' : 'warning',
+  })) : buildReceptionIssues({
+    visits,
+    sales,
+    payments,
+    knownSales: moneyContext.knownSales,
+    syncStatus,
+  });
+  const manifestIssue = await getJourneyManifestIssue(closure);
+  if (manifestIssue) issues.push({...manifestIssue,severity:'blocking'});
+  const blockingIssues = issues.filter((issue) => issue.severity === 'blocking');
+  const warnings = issues.filter((issue) => issue.severity === 'warning');
+  const priorityLabel = blockingIssues.length > 0 ? getPriorityLabel(getPriorityFromMinutes(getMinutesSince(finishedAt))) : 'BAJA';
 
   return {
+    operatorId: operatorId ?? '',
     routeCode: getRouteCode(closure, execution, assignment, lookups.routesById),
     routeName: getRouteName(closure, execution, assignment, lookups.routesById),
     sellerName: getSellerName(closure, execution, assignment, lookups.authProfiles, lookups.sellersById),
     status: translateStatus(readString(closure, ['status']) || readString(execution, ['status'])),
     syncStatus,
     syncLabel: getSyncLabel(syncStatus),
-    priority: getPriorityLabel(getPriorityFromMinutes(getMinutesSince(finishedAt))).toLowerCase() === 'alta' ? 'Alta' : getPriorityLabel(getPriorityFromMinutes(getMinutesSince(finishedAt))).toLowerCase() === 'media' ? 'Media' : 'Baja',
+    priority: priorityLabel === 'ALTA' ? 'Alta' : priorityLabel === 'MEDIA' ? 'Media' : 'Baja',
     date: finishedAt ?? readString(closure, ['created_at']) ?? null,
     startedAt,
     finishedAt,
+    receivedAt,
+    closedAt,
+    isClosed,
     workedMinutes,
     visits: {
-      assigned,
-      visited,
-      pending,
-      completion,
+      assigned: frozen?.visits?.assigned ?? assigned,
+      visited: frozen?.visits?.visited ?? visited,
+      pending: frozen?.visits?.pending ?? pending,
+      completion: frozen?.visits ? (frozen.visits.assigned ? Math.round(100*frozen.visits.visited/frozen.visits.assigned) : 0) : completion,
     },
     sales: {
       totalSold,
       totalCollected,
-      totalPending: Math.max(totalSold - totalCollected, 0),
+      receivedCash,
+      totalPending: money.pendingCollections,
       count: salesCount,
       piecesSold,
     },
+    money,
     changes: {
       delivered: summarizeProductQuantities(
         changeItems.filter((item) => readString(item, ['direction']) === 'delivered'),
@@ -190,8 +271,21 @@ export async function getRouteReceptionDetail(routeClosureId: string): Promise<R
         lookups.productPrices,
       ),
     },
-    inventory: summarizeProductQuantities(closureItems.length > 0 ? closureItems : inventory, lookups.productNames, lookups.productPrices),
-    observations: readString(closure, ['observations', 'notes', 'comment']),
+    inventoryDifferenceValueSnapshot: frozen?.totals.inventoryDifferenceValue,
+    inventory: frozen ? frozen.merchandise.expectedFinalStock.map(item => ({...item, unitPrice:null,
+      receivedQuantity:frozen.merchandise.finalStock.find(row => row.productId === item.productId)?.quantity ?? 0,
+    })) : receiptItems.length ? receiptItems.map(item => ({
+      productId: String(item.product_id), productName: lookups.productNames.get(String(item.product_id)) ?? PRODUCT_NAME_UNAVAILABLE,
+      unitPrice: lookups.productPrices.get(String(item.product_id)) ?? null,
+      quantity: Number(item.expected_quantity), receivedQuantity: Number(item.received_quantity),
+    })) : isClosed ? summarizeProductQuantities(closureItems, lookups.productNames, lookups.productPrices)
+      : expectedInventory.map(item => ({ ...item,
+        productName: lookups.productNames.get(item.productId) ?? PRODUCT_NAME_UNAVAILABLE,
+        unitPrice: lookups.productPrices.get(item.productId) ?? null })),
+    issues,
+    blockingIssues,
+    warnings,
+    observations: readString(receipt, ['notes']) || readString(closure, ['observations', 'notes', 'comment']),
   };
 }
 
@@ -238,7 +332,7 @@ export function formatMoney(value: number) {
   return value.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
 }
 
-async function getReceptionLookups(seedRecords: AnyRecord[]): Promise<ReceptionLookups> {
+async function getReceptionLookups(seedRecords: AnyRecord[], localOnly = false): Promise<ReceptionLookups> {
   const [assignments, authProfiles, productLookup] = await Promise.all([
     offlineDb.routeAssignments.toArray() as Promise<AnyRecord[]>,
     offlineDb.authProfiles.toArray() as Promise<AnyRecord[]>,
@@ -246,7 +340,8 @@ async function getReceptionLookups(seedRecords: AnyRecord[]): Promise<ReceptionL
   ]);
   const routeIds = getUniqueValues([...seedRecords, ...assignments], ['route_id']);
   const sellerIds = getUniqueValues([...seedRecords, ...assignments], ['seller_id', 'user_id']);
-  const [routesById, sellersById] = await Promise.all([getRemoteRoutesById(routeIds), getRemoteSellersById(sellerIds)]);
+  const [routesById, sellersById] = localOnly ? [new Map<string,AnyRecord>(),new Map<string,AnyRecord>()]
+    : await Promise.all([getRemoteRoutesById(routeIds), getRemoteSellersById(sellerIds)]);
 
   return {
     assignments,
@@ -336,8 +431,84 @@ async function findClosure(routeClosureId: string) {
   const direct = await offlineDb.routeClosures.get(routeClosureId);
   if (direct) return direct as AnyRecord;
 
-  const closures = (await offlineDb.routeClosures.toArray()) as AnyRecord[];
-  return closures.find((closure) => [closure.local_id, closure.id, closure.remote_id].some((value) => String(value ?? '') === routeClosureId)) ?? null;
+  const [closures, executions] = await Promise.all([
+    offlineDb.routeClosures.toArray() as Promise<AnyRecord[]>,
+    offlineDb.routeExecutions.toArray() as Promise<AnyRecord[]>,
+  ]);
+  const closure = closures.find((current) => [current.local_id, current.id, current.remote_id].some((value) => String(value ?? '') === routeClosureId));
+  if (closure) return closure;
+
+  const completedExecution = executions.find((execution) =>
+    String(execution.status ?? '').toLowerCase() === 'completed' &&
+    [execution.local_id, execution.id, execution.remote_id].some((value) => String(value ?? '') === routeClosureId),
+  );
+
+  return completedExecution ? buildVirtualReceptionClosure(completedExecution) : null;
+}
+
+function buildReceptionClosureSources(closures: AnyRecord[], executions: AnyRecord[]) {
+  const closureExecutionIds = new Set(closures.map((closure) => readString(closure, ['route_execution_id'])).filter(Boolean));
+  const virtualClosures = executions
+    .filter((execution) => String(execution.status ?? '').toLowerCase() === 'completed')
+    .filter((execution) => !closureExecutionIds.has(readString(execution, ['id', 'local_id', 'remote_id'])))
+    .map(buildVirtualReceptionClosure);
+
+  return dedupeReceptionClosureSources([...closures, ...virtualClosures]);
+}
+
+function dedupeReceptionClosureSources(closures: AnyRecord[]) {
+  const byBusinessKey = new Map<string, AnyRecord>();
+
+  for (const closure of closures) {
+    const key = getReceptionClosureBusinessKey(closure);
+    const existing = byBusinessKey.get(key);
+    if (!existing || getRecordTimestamp(closure) >= getRecordTimestamp(existing)) {
+      byBusinessKey.set(key, closure);
+    }
+  }
+
+  return [...byBusinessKey.values()];
+}
+
+function getReceptionClosureBusinessKey(closure: AnyRecord) {
+  const executionId = readString(closure, ['route_execution_id']);
+  if (executionId) return `execution:${executionId}`;
+
+  return [
+    'route',
+    readString(closure, ['route_id']),
+    readString(closure, ['seller_id']),
+    readString(closure, ['operator_id']),
+    readString(closure, ['closed_at', 'created_at']).slice(0, 10),
+  ].join(':');
+}
+
+function getRecordTimestamp(record: AnyRecord) {
+  const value = readString(record, ['daily_closure_closed_at', 'received_at', 'closed_at', 'updated_at', 'created_at']);
+  const timestamp = Date.parse(value);
+  return Number.isFinite(timestamp) ? timestamp : 0;
+}
+
+function buildVirtualReceptionClosure(execution: AnyRecord): AnyRecord {
+  const completedAt = readString(execution, ['completed_at']) || new Date().toISOString();
+  const executionId = readString(execution, ['id', 'local_id', 'remote_id']);
+  return {
+    id: executionId,
+    local_id: executionId,
+    remote_id: null,
+    route_id: readString(execution, ['route_id']),
+    route_execution_id: executionId,
+    seller_load_id: readString(execution, ['seller_load_id']) || null,
+    seller_id: readString(execution, ['seller_id']),
+    operator_id: readString(execution, ['operator_id']) || null,
+    status: 'closed',
+    reception_status: 'pending',
+    closed_at: completedAt,
+    created_at: completedAt,
+    updated_at: completedAt,
+    sync_status: readString(execution, ['sync_status'], 'pending'),
+    is_virtual_reception_closure: true,
+  };
 }
 
 function findExecutionForClosure(closure: AnyRecord, executions: AnyRecord[], routeId: string, sellerId: string) {
@@ -362,21 +533,9 @@ async function getRouteVisits(routeId: string, sellerId: string) {
   return rows.filter((visit) => readString(visit, ['route_id']) === routeId);
 }
 
-async function getRouteSales(sellerId: string, visitIds: Set<string>) {
-  if (!sellerId) return [] as AnyRecord[];
-  const rows = (await offlineDb.sales.where('seller_id').equals(sellerId).toArray()) as AnyRecord[];
-  return rows.filter((sale) => visitIds.has(readString(sale, ['visit_id'])));
-}
-
 async function getSaleItems(saleIds: Set<string>) {
   const rows = (await offlineDb.saleItems.toArray()) as AnyRecord[];
-  return rows.filter((item) => saleIds.has(readString(item, ['sale_id'])));
-}
-
-async function getRoutePayments(sellerId: string, visitIds: Set<string>) {
-  if (!sellerId) return [] as AnyRecord[];
-  const rows = (await offlineDb.payments.where('seller_id').equals(sellerId).toArray()) as AnyRecord[];
-  return rows.filter((payment) => visitIds.has(readString(payment, ['visit_id'])));
+  return canonicalCommercialRows(rows).filter((item) => saleIds.has(readString(item, ['sale_id'])));
 }
 
 async function getRouteChanges(visitIds: Set<string>) {
@@ -389,15 +548,36 @@ async function getChangeItems(changeIds: Set<string>) {
   return rows.filter((item) => changeIds.has(readString(item, ['change_id'])));
 }
 
-async function getInventory(sellerId: string) {
+function getOperatorIdForReception(closure: AnyRecord, execution: AnyRecord | null, assignment: AnyRecord | null) {
+  const route = readNestedRecord(assignment, 'routes') ?? readNestedRecord(closure, 'routes') ?? readNestedRecord(execution, 'routes');
+  return readString(closure, ['operator_id']) || readString(execution, ['operator_id']) || readString(route, ['owner_operator_id']) || null;
+}
+
+async function getInventory(sellerId: string, operatorId?: string | null, reconcile = true) {
   if (!sellerId) return [] as AnyRecord[];
-  return (await offlineDb.inventory.where('seller_id').equals(sellerId).toArray()) as AnyRecord[];
+  return (await getLocalInventoryForSeller(sellerId, operatorId, reconcile)) as AnyRecord[];
 }
 
 async function getClosureItems(closure: AnyRecord) {
   const closureIds = getIdentitySet([closure]);
   const rows = (await offlineDb.routeClosureItems.toArray()) as AnyRecord[];
-  return rows.filter((item) => closureIds.has(readString(item, ['route_closure_id'])));
+  return dedupeProductRowsByLatest(rows.filter((item) => closureIds.has(readString(item, ['route_closure_id']))));
+}
+
+function dedupeProductRowsByLatest(rows: AnyRecord[]) {
+  const byProduct = new Map<string, AnyRecord>();
+
+  for (const row of rows) {
+    const productId = readString(row, ['product_id']);
+    if (!productId) continue;
+
+    const existing = byProduct.get(productId);
+    if (!existing || getRecordTimestamp(row) >= getRecordTimestamp(existing)) {
+      byProduct.set(productId, row);
+    }
+  }
+
+  return [...byProduct.values()];
 }
 
 function getRecordId(record: AnyRecord) {
@@ -486,20 +666,13 @@ function getSellerName(closure: AnyRecord, execution: AnyRecord | null, assignme
 }
 
 function getReceptionBucket(record: AnyRecord): ReceptionBucket {
-  const receivedAt = readString(record, ['received_at']);
-  const status = readString(record, ['reception_status', 'status']).toLowerCase();
-  if (receivedAt) return isToday(receivedAt) ? 'today' : 'history';
-  return status === 'received' || status === 'received_with_differences' ? 'today' : 'pending';
+  const closedAt = readString(record, ['daily_closure_closed_at']);
+  if (closedAt) return isToday(closedAt) ? 'today' : 'history';
+  return readString(record, ['daily_closure_status']).toLowerCase() === 'closed' ? 'today' : 'pending';
 }
 
 function isToday(dateValue: string) {
-  const date = new Date(dateValue);
-  const today = new Date();
-  return (
-    date.getFullYear() === today.getFullYear() &&
-    date.getMonth() === today.getMonth() &&
-    date.getDate() === today.getDate()
-  );
+  return Boolean(businessDateKey(dateValue)) && businessDateKey(dateValue) === businessDateKey();
 }
 
 function getMinutesSince(dateValue: string | null) {
@@ -523,6 +696,8 @@ function getPriorityLabel(priority: ReceptionPriority) {
 }
 
 function getSyncStatus(record: AnyRecord): ReceptionSyncStatus {
+  if (isLocalOnlyClosure(record)) return 'local';
+
   const status = readString(record, ['sync_status']).toLowerCase();
   if (status === 'synced') return 'synced';
   if (status === 'error') return 'error';
@@ -531,8 +706,124 @@ function getSyncStatus(record: AnyRecord): ReceptionSyncStatus {
 
 function getSyncLabel(status: ReceptionSyncStatus) {
   if (status === 'synced') return 'Sincronizada';
-  if (status === 'error') return 'Error de sincronización';
-  return 'Pendiente de sincronización';
+  if (status === 'local') return 'Guardada localmente';
+  if (status === 'error') return 'Error de sincronizacion';
+  return 'Pendiente de sincronizacion';
+}
+
+function buildReceptionIssues(input: {
+  visits: AnyRecord[];
+  sales: AnyRecord[];
+  payments: AnyRecord[];
+  knownSales?: AnyRecord[];
+  syncStatus: ReceptionSyncStatus;
+}): ReceptionIssue[] {
+  const issues: ReceptionIssue[] = [];
+  const pendingVisits = input.visits.filter((visit) => !isFinishedReceptionVisit(visit));
+  const documentStats = calculateReceptionDocumentStats(input.sales, input.payments);
+
+  if (pendingVisits.length > 0) {
+    issues.push({
+      type: 'operation',
+      code: 'PENDING_VISITS',
+      message: `${pendingVisits.length} visitas siguen sin finalizar.`,
+      severity: 'blocking',
+    });
+  }
+
+  if (documentStats.missingRemissions > 0) {
+    issues.push({
+      type: 'documents',
+      code: 'MISSING_REMISSIONS',
+      message: `${documentStats.missingRemissions} remisiones aun sin confirmacion de impresion sincronizada.`,
+      severity: 'warning',
+    });
+  }
+
+  if (documentStats.missingReceipts > 0) {
+    issues.push({
+      type: 'documents',
+      code: 'MISSING_RECEIPTS',
+      message: `Faltan ${documentStats.missingReceipts} recibos de cobro.`,
+      severity: 'warning',
+    });
+  }
+
+  const saleVisitIds = new Set((input.knownSales ?? input.sales).map((sale) => readString(sale, ['visit_id'])).filter(Boolean));
+  const paymentsWithoutSale = input.payments.filter((payment) => !saleVisitIds.has(readString(payment, ['visit_id'])));
+  if (paymentsWithoutSale.length > 0) {
+    issues.push({
+      type: 'operation',
+      code: 'PAYMENT_WITHOUT_SALE',
+      message: `${paymentsWithoutSale.length} cobros no tienen venta asociada en esta ruta.`,
+      severity: 'blocking',
+    });
+  }
+
+  if (input.syncStatus === 'error') {
+    issues.push({
+      type: 'sync',
+      code: 'SYNC_ERROR',
+      message: 'Hay un error tecnico de sincronizacion. No bloquea el cierre operativo.',
+      severity: 'warning',
+    });
+  }
+
+  if (input.syncStatus === 'pending' || input.syncStatus === 'local') {
+    issues.push({
+      type: 'sync',
+      code: input.syncStatus === 'local' ? 'LOCAL_ONLY' : 'SYNC_PENDING',
+      message: input.syncStatus === 'local' ? 'La liquidacion esta guardada localmente y se sincronizara despues.' : 'Hay informacion pendiente de sincronizar.',
+      severity: 'warning',
+    });
+  }
+
+  return issues;
+}
+
+function calculateReceptionDocumentStats(sales: AnyRecord[], payments: AnyRecord[]) {
+  const remissionCount = sales.filter(hasPrintedRemission).length;
+  const salesWithPrintedReceipt = new Set(
+    sales
+      .filter(hasPrintedReceipt)
+      .map((sale) => readString(sale, ['visit_id']))
+      .filter(Boolean),
+  );
+  const receiptsCount = payments.filter((payment) => hasPrintedReceipt(payment) || Boolean(payment.paid_at) || salesWithPrintedReceipt.has(readString(payment, ['visit_id']))).length;
+
+  return {
+    missingRemissions: Math.max(sales.length - remissionCount, 0),
+    missingReceipts: Math.max(payments.length - receiptsCount, 0),
+  };
+}
+
+function hasPrintedRemission(record: AnyRecord) {
+  return Boolean(
+    record.seller_flow_remission_printed_at ??
+      record.remission_printed_at ??
+      record.remission_generated_at ??
+      record.seller_flow_remission_hash ??
+      record.remission_hash ??
+      record.remission_number,
+  );
+}
+
+function hasPrintedReceipt(record: AnyRecord) {
+  return Boolean(
+    record.seller_flow_receipt_printed_at ??
+      record.receipt_printed_at ??
+      record.receipt_generated_at ??
+      record.seller_flow_receipt_hash ??
+      record.receipt_hash ??
+      record.receipt_number,
+  );
+}
+
+function isLocalOnlyClosure(record: AnyRecord) {
+  return Boolean(record.is_virtual_reception_closure || record.is_virtual_daily_closure) ||
+    !looksLikeUuid(readString(record, ['route_id'])) ||
+    !looksLikeUuid(readString(record, ['route_execution_id'])) ||
+    !looksLikeUuid(readString(record, ['seller_id']));
 }
 
 function translateStatus(status: string) {
@@ -545,7 +836,18 @@ function translateStatus(status: string) {
 }
 
 function countCompletedVisits(visits: AnyRecord[]) {
-  return visits.filter((visit) => ['cerrada', 'completed', 'closed', 'completada'].includes(readString(visit, ['status']).toLowerCase())).length;
+  return visits.filter(isFinishedReceptionVisit).length;
+}
+
+function isFinishedReceptionVisit(visit: AnyRecord) {
+  const status = readString(visit, ['status']).toLowerCase();
+  const outcome = readString(visit, ['outcome', 'final_outcome', 'finalOutcome', 'result']).toUpperCase();
+  const state = readString(visit, ['state', 'visit_state', 'visitState']).toUpperCase();
+
+  return ['cerrada', 'completed', 'closed', 'completada', 'finalizada', 'venta_realizada', 'sin_venta', 'tienda_cerrada', 'no_estaba_tendero'].includes(status) ||
+    ['VENTA_REALIZADA', 'SIN_VENTA', 'TIENDA_CERRADA', 'NO_ESTABA_TENDERO'].includes(outcome) ||
+    ['CERRADA', 'COMPLETED', 'CLOSED', 'COMPLETADA', 'FINALIZADA'].includes(state) ||
+    Boolean(visit.departure_at ?? visit.finished_at ?? visit.completed_at);
 }
 
 function summarizeProductQuantities(rows: AnyRecord[], productNames: Map<string, string>, productPrices: Map<string, number>) {

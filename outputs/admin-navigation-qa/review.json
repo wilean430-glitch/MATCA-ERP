@@ -1,0 +1,25 @@
+{
+  "date": "2026-11-03",
+  "status": "local-review-only",
+  "deploymentAllowed": false,
+  "preview": "http://127.0.0.1:4310/",
+  "previewScope": "Real navigation and overview components; fictional counts and explanatory destination placeholders. No authentication or business API calls.",
+  "baseline": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\sale-item-removal-release-20261102",
+  "source": "C:\\Users\\Leonardo\\Documents\\Codex\\2026-06-01\\quiero-dise-ar-la-arquitectura-y\\work\\admin-navigation-preview-20261103",
+  "checks": [
+    "Full TypeScript and Vite build passed",
+    "Browser 1440,390,320: accordion, route alias, query links, reload, keyboard focus, Escape and no horizontal overflow passed"
+  ],
+  "files": {
+    "src/config/navigation.ts": "f23ea000769a6845e4a0e26c712969135fd2d686448d047adb07f6f1054c68f7",
+    "src/components/layout/RoleNavigation.tsx": "559b52f822f093f1d3f37b9916218ddb88c83fbbcbfa1c002740e85108a9915b",
+    "src/components/layout/AppShell.tsx": "328fbc0ae353e5ac43b2d6eb5a4db8e50fcd8167e96c9f4cb3d94c03eda0121a",
+    "src/components/layout/AdminNavigation.tsx": "645545e3bee46a3b4cb2edb6f570ca485ecf69d9029b5d4deb4fd0391bdc0dd7",
+    "src/components/layout/admin-navigation.css": "bca7130baa760bff26955e2b65d158de3a65d2667a16761b5620ff069fe5908f",
+    "src/features/production/StaffAdmin.tsx": "9dd97ee6ab1d5e35384df4d395584d0bdbbfe2cc5263bf75983c37b7a3181ab2",
+    "src/pages/RoutesPage.tsx": "38c142bfdcc4fd3023a0e6361b004cbef6d74ceff74f4daad464b4df807cec69",
+    "src/pages/RoleHomePage.tsx": "6547190e667a4ff5b5c07a903b98df09734be0ac817d263be75f242bc59e2b67",
+    "src/pages/AdminOverview.tsx": "29f3a6345b54d789d702005cbf1a1fe6e5859f1480017a1c5109acdb6eec4f95",
+    "src/pages/admin-home.css": "dacc1372d937e43aa51016b8c0776f609eb23f3063fa291b74d95299a407ab74"
+  }
+}

@@ -1,0 +1,13 @@
+.route-removal-dialog { width: min(460px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); box-sizing: border-box; overflow: auto; border: 1px solid #cbd5e1; border-radius: 8px; padding: 20px; color: #17212b; background: #fff; }
+.route-removal-dialog::backdrop { background: rgb(0 0 0 / 45%); }
+.route-removal-dialog header, .route-removal-dialog footer { display: flex; align-items: center; gap: 12px; }
+.route-removal-dialog header { justify-content: space-between; }
+.route-removal-dialog h2 { font-size: 20px; margin: 0; }
+.route-removal-name { display: block; margin-top: 16px; overflow-wrap: anywhere; }
+.route-removal-dialog p { line-height: 1.5; overflow-wrap: anywhere; }
+.route-removal-dialog [role=status] { display: flex; align-items: center; gap: 8px; }
+.route-removal-dialog footer { justify-content: flex-end; flex-wrap: wrap; margin-top: 20px; }
+.route-removal-dialog footer button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; max-width: 100%; white-space: normal; }
+.route-removal-error { color: #b91c1c; }
+.route-removal-confirm { background: #b91c1c; color: #fff; padding: 8px 12px; border: 0; border-radius: 6px; cursor: pointer; }
+.route-removal-confirm:disabled { opacity: .6; cursor: wait; }

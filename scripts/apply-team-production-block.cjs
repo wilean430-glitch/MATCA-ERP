@@ -1,0 +1,13 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),path=require('node:path');
+const base='work/production-reads-review-20261107/',stage='work/team-production-block-review-20261107/',read=p=>fs.readFileSync(p,'utf8').replaceAll('\r','');
+const copies=['src/features/production/staffApi.ts','src/features/production/StaffWorkspace.tsx','src/features/team/teamApi.ts','src/lib/pwa/registerPwa.ts','public/sw.js'];
+for(const file of copies)assert.equal(read(file),read(base+file),'Concurrent changes: '+file);
+for(const file of ['src/features/team/useTeamDirectory.ts','src/features/team/teamProjection.ts'])assert.ok(!fs.existsSync(file),'Already exists: '+file);
+const ui=read('src/pages/TeamPage.tsx');assert.ok(ui.includes('const [data, setData]')&&ui.includes('section === \'pagos\''),'Unexpected Team state');
+const admin=read('src/features/production/StaffAdmin.tsx');assert.ok(admin.includes('embedded')&&admin.includes('const selected = data?.staff.find'),'Unexpected StaffAdmin state');
+for(const file of copies)fs.writeFileSync(file,read(stage+file));
+for(const file of ['src/features/team/useTeamDirectory.ts','src/features/team/teamProjection.ts'])fs.writeFileSync(file,read(stage+file));
+require(path.resolve('outputs/team-production-block-review-20261107/transform-functions.cjs')).team('src/pages/TeamPage.tsx');
+require(path.resolve('outputs/team-production-block-review-20261107/admin-transform.cjs'))('src/features/production/StaffAdmin.tsx');
+for(const token of ['ReviewNotice','section === \'pagos\'','embedded','ProspectistManagementPage'])assert.ok(read('src/pages/TeamPage.tsx').includes(token),'Lost local Team feature');
+console.log('Combined local block mirrored; preserved existing Team detail/embedded pay and commissions. No publication or database change.');

@@ -1,0 +1,10 @@
+{
+  "passed": true,
+  "scopedArguments": true,
+  "fullCompatibility": true,
+  "onlyMissingFunctionFallback": true,
+  "permissionAndMalformedFailClosed": true,
+  "paymentRetryMarkerPreserved": true,
+  "lateAccountSwitchRejected": true,
+  "productionWrites": 0
+}

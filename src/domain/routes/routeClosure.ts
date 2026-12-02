@@ -1,3 +1,4 @@
+import { liquidationJourneyPeriod, liquidationPeriodVisits } from '@/domain/routes/liquidationLedger';
 import {
   calculateRouteProgress,
   getActiveSellerRouteExecutionOfflineFirst,
@@ -13,6 +14,18 @@ import { getLocalInventoryForSeller } from '@/lib/offline/localInventoryReposito
 import { getCachedRouteAssignmentForRoute, saveLocalRouteExecution } from '@/lib/offline/localRouteRepository';
 import { createLocalId, nowIso } from '@/lib/offline/offlineTypes';
 import { processSyncQueue } from '@/lib/offline/syncProcessor';
+import { canonicalCommercialRows, isInJourneyPeriod, latestJourney } from '@/domain/seller-operation/journeyPeriod';
+import { finishSellerJourney, getSellerJourneys } from '@/lib/offline/localJourneyRepository';
+import { registerLocalRouteReception, registerAndCloseLocalRouteReception } from '@/lib/offline/localRouteReceptionRepository';
+import type { RegisterRouteReceptionInput } from '@/domain/routes/routeReceptionTypes';
+import { confirmedLiquidationMoney, liquidationCashDifference, type LiquidationMoney } from '@/domain/routes/liquidationMoney';
+import { getLocalLiquidationMoney } from '@/lib/offline/localLiquidationMoney';
+import { getLocalLiquidationInventory } from '@/lib/offline/localLiquidationInventory';
+import { getLocalLiquidationLedger } from '@/lib/offline/localLiquidationLedger';
+import { validateLiquidationCounts } from '@/domain/routes/liquidationInventory';
+import { isTechnicalLiquidationBlock, requiresLiquidationJustification } from '@/domain/routes/liquidationIssues';
+import { readLiquidationSnapshot } from '@/domain/routes/liquidationSnapshot';
+import { buildJourneyManifest, getJourneyManifestIssue, journeyManifestTables } from '@/lib/offline/journeyManifest';
 
 export type ProductQuantitySummary = {
   productId: string;
@@ -91,6 +104,7 @@ export type DailyClosureCandidate = {
     pending: number;
   };
   merchandise: {
+    stockBasis?: 'received-load-v1' | 'audited-seller-ledger-v1';
     loadDelivered: ProductQuantitySummary[];
     sold: ProductQuantitySummary[];
     changesDelivered: ProductQuantitySummary[];
@@ -100,7 +114,7 @@ export type DailyClosureCandidate = {
     differences: DailyClosureDifference[];
     reconciliationPercent: number;
   };
-  money: {
+  money: LiquidationMoney & {
     expectedCash: number;
     registeredPayments: number;
     credits: number;
@@ -142,24 +156,30 @@ export type CloseDailyClosureInput = {
   };
 };
 
-export async function getSellerRouteClosureDraft(sellerId: string): Promise<SellerRouteClosureDraft | null> {
-  const execution = await getActiveExecutionForClosure(sellerId);
+export async function getSellerRouteClosureDraft(sellerId: string, operatorId?: string | null): Promise<SellerRouteClosureDraft | null> {
+  const execution = await getActiveExecutionForClosure(sellerId, operatorId);
   if (!execution || execution.status !== 'active') return null;
 
-  const [assignment, stops, visits] = await Promise.all([
-    getAssignmentForExecution(sellerId, execution.route_id),
+  const [assignment, stops, allVisits] = await Promise.all([
+    getAssignmentForExecution(sellerId, execution.route_id, operatorId ?? execution.operator_id ?? null),
     getRouteStopsOfflineFirst(execution.route_id),
     getRouteVisitsOfflineFirst(execution.route_id, sellerId),
   ]);
+  const visits = allVisits.filter(visit => isInJourneyPeriod(visit.arrival_at ?? visit.created_at, {
+    seller_id: sellerId, started_at: execution.started_at ?? '', status: 'active',
+  }));
   const productNames = await getProductNameMap();
-  const routeVisitIds = getRouteVisitIdentitySet(visits);
-  const routeSaleRows = await getRouteSales(sellerId, routeVisitIds);
+  const journey = latestJourney(await getSellerJourneys(sellerId));
+  const journeyVisits = journey ? (await offlineDb.visits.where('seller_id').equals(sellerId).toArray())
+    .filter(visit => isInJourneyPeriod(String(visit.arrival_at ?? visit.created_at ?? ''), journey)) : visits;
+  const routeVisitIds = getRecordIdentitySet(journeyVisits as unknown as Record<string, unknown>[]);
+  const moneyContext = await getLocalLiquidationMoney(sellerId, routeVisitIds, journey, operatorId ?? execution.operator_id);
+  const routeSaleRows = moneyContext.sales;
   const routeSaleIds = getRecordIdentitySet(routeSaleRows);
-  const [saleItems, payments, changes, inventory] = await Promise.all([
+  const [saleItems, changes, inventory] = await Promise.all([
     getRouteSaleItems(routeSaleIds),
-    getRoutePayments(sellerId, routeVisitIds),
     getRouteChanges(routeVisitIds),
-    getLocalInventoryForSeller(sellerId),
+    getLocalInventoryForSeller(sellerId, operatorId ?? execution.operator_id ?? null),
   ]);
   const changeIds = getRecordIdentitySet(changes);
   const changeItems = await getRouteChangeItems(changeIds);
@@ -176,8 +196,8 @@ export async function getSellerRouteClosureDraft(sellerId: string): Promise<Sell
     workedMinutes: getWorkedMinutes(execution.started_at, now),
     sales: {
       count: routeSaleRows.length,
-      totalSold: sumBy(routeSaleRows, 'total'),
-      totalCollected: sumBy(payments, 'amount'),
+      totalSold: moneyContext.money.salesAmount,
+      totalCollected: moneyContext.money.registeredPayments,
       piecesSold: sumBy(saleItems, 'quantity'),
     },
     changes: {
@@ -194,20 +214,24 @@ export async function finalizeSellerRoute(draft: SellerRouteClosureDraft, observ
   }
 
   const closedAt = nowIso();
-  const resolvedRoutePlanId = draft.assignment?.route_id ?? draft.execution?.route_id;
+  const journey = latestJourney(await getSellerJourneys(draft.execution.seller_id));
+  const load = await offlineDb.routeLoads.get(String(draft.execution.seller_load_id ?? ''));
+  // Fixed routes can operate without a daily plan. A route ID is not a plan ID.
+  const resolvedRoutePlanId = load?.route_plan_id ?? null;
+  const operatorId = draft.assignment?.routes?.owner_operator_id ?? draft.execution.operator_id ?? null;
   const sellerLoadId = await getSellerLoadIdForClosure(draft, String(resolvedRoutePlanId ?? ''), draft.execution.seller_id);
-
-  if (!sellerLoadId) {
-    throw new Error('No se encontro la carga del vendedor para esta ruta. No se puede cerrar la ruta sin seller_load_id.');
-  }
 
   const routeClosurePayload = {
     route_id: draft.execution.route_id,
     route_plan_id: resolvedRoutePlanId,
+    journey_id: journey?.id ?? null,
     route_execution_id: draft.execution.id,
-    seller_load_id: sellerLoadId,
+    seller_load_id: sellerLoadId ?? null,
     seller_id: draft.execution.seller_id,
+    operator_id: operatorId,
     status: 'closed',
+    started_at: journey?.started_at ?? draft.startedAt ?? closedAt,
+    submitted_at: closedAt,
     closed_at: closedAt,
     observations: observations.trim() || null,
     assigned_stores: draft.progress.totalStores,
@@ -221,13 +245,26 @@ export async function finalizeSellerRoute(draft: SellerRouteClosureDraft, observ
     updated_at: closedAt,
   };
 
-  const routeClosure = await saveLocalRouteClosure(routeClosurePayload);
+  const routeClosure = await offlineDb.transaction('rw', [offlineDb.routeClosures, offlineDb.routeClosureItems, offlineDb.routeExecutions, offlineDb.sellerJourneys, ...journeyManifestTables], async () => {
+  const existing = await offlineDb.routeClosures.where('route_execution_id').equals(draft.execution.id).first();
+  if (existing) {
+    // Repeating a completed close must preserve its original timestamp and totals.
+    const execution = await offlineDb.routeExecutions.get(draft.execution.id);
+    if (execution?.status === 'completed') return existing;
+  }
+  const syncManifest = await buildJourneyManifest(routeClosurePayload);
+  if (syncManifest.visits.some(visit => !['cerrada', 'completada'].includes(String(visit[2])) || visit[3] !== 'FINALIZADA')) {
+    throw new Error('Hay visitas iniciadas sin finalizar. Termina esas visitas antes de cerrar la jornada; tus datos siguen guardados.');
+  }
+  const closure = await saveLocalRouteClosure({ ...routeClosurePayload, sync_manifest: syncManifest });
 
   for (const item of draft.inventory.filter((current) => current.quantity !== 0)) {
     await saveLocalRouteClosureItem({
-      route_closure_id: routeClosure.id,
+      route_closure_id: closure.id,
       product_id: item.productId,
       quantity: item.quantity,
+      expected_quantity: item.quantity,
+      counted_quantity: null,
       created_at: closedAt,
       updated_at: closedAt,
     });
@@ -240,12 +277,15 @@ export async function finalizeSellerRoute(draft: SellerRouteClosureDraft, observ
     current_store_id: null,
     status: 'completed',
   });
+  await finishSellerJourney(draft.execution.seller_id, closedAt, journey?.id);
+  return closure;
+  });
 
   void processSyncQueue();
   return routeClosure;
 }
 
-export async function getDailyClosureCandidatesForSupervisor(): Promise<DailyClosureCandidate[]> {
+export async function getDailyClosureCandidatesForSupervisor(closureId?: string, localOnly = false): Promise<DailyClosureCandidate[]> {
   const [closures, executions] = await Promise.all([
     offlineDb.routeClosures.toArray() as Promise<Array<Record<string, unknown>>>,
     offlineDb.routeExecutions.toArray() as Promise<Array<Record<string, unknown>>>,
@@ -258,22 +298,57 @@ export async function getDailyClosureCandidatesForSupervisor(): Promise<DailyClo
     if (executionId) closureByExecutionId.set(executionId, closure);
   }
 
-  const sourceClosures = [
-    ...closures,
+  const sourceClosures = dedupeDailyClosureSources([
+    ...canonicalCommercialRows(closures),
     ...closedExecutions
-      .filter((execution) => !closureByExecutionId.has(readString(execution, ['id', 'local_id', 'remote_id'])))
+      .filter((execution) => ![execution.id, execution.local_id, execution.remote_id].some(id => id && closureByExecutionId.has(String(id))))
       .map((execution) => buildVirtualClosureFromExecution(execution)),
-  ];
+  ]);
 
-  const candidates = await Promise.all(sourceClosures.map((closure) => buildDailyClosureCandidate(closure, executions)));
+  const selected = closureId ? sourceClosures.filter(closure =>
+    [closure.id, closure.local_id, closure.remote_id].some(id => id && String(id) === closureId)) : sourceClosures;
+  const candidates = await Promise.all(selected.map((closure) => buildDailyClosureCandidate(closure, executions, localOnly)));
   return candidates
     .filter((candidate): candidate is DailyClosureCandidate => Boolean(candidate))
     .sort((left, right) => getSortTimestamp(right.finishedAt ?? right.closedAt) - getSortTimestamp(left.finishedAt ?? left.closedAt));
 }
 
-export async function closeDailyClosure(input: CloseDailyClosureInput): Promise<DailyClosureCandidate> {
-  const candidates = await getDailyClosureCandidatesForSupervisor();
-  const current = candidates.find((candidate) => candidate.closureId === input.closureId);
+function dedupeDailyClosureSources(closures: Array<Record<string, unknown>>) {
+  const byBusinessKey = new Map<string, Record<string, unknown>>();
+
+  for (const closure of closures) {
+    const key = getDailyClosureBusinessKey(closure);
+    const existing = byBusinessKey.get(key);
+    if (!existing || getSortTimestamp(readString(closure, ['daily_closure_closed_at', 'received_at', 'closed_at', 'updated_at', 'created_at'])) >= getSortTimestamp(readString(existing, ['daily_closure_closed_at', 'received_at', 'closed_at', 'updated_at', 'created_at']))) {
+      byBusinessKey.set(key, closure);
+    }
+  }
+
+  return [...byBusinessKey.values()];
+}
+
+function getDailyClosureBusinessKey(closure: Record<string, unknown>) {
+  const executionId = readString(closure, ['route_execution_id']);
+  if (executionId) return `execution:${executionId}`;
+
+  return [
+    'route',
+    readString(closure, ['route_id']),
+    readString(closure, ['seller_id']),
+    readString(closure, ['operator_id']),
+    readString(closure, ['closed_at', 'created_at']).slice(0, 10),
+  ].join(':');
+}
+
+export async function closeDailyClosure(input: CloseDailyClosureInput, reception?: RegisterRouteReceptionInput): Promise<DailyClosureCandidate> {
+  if (!Number.isFinite(input.receivedCash) || input.receivedCash < 0) throw new Error('El dinero recibido no es valido.');
+  liquidationCashDifference(0, input.receivedCash);
+  if (reception && (reception.route_closure_id !== input.closureId || reception.supervisor_id !== input.supervisorId
+    || reception.cash_received !== input.receivedCash)) throw new Error('La recepcion no coincide con el cierre financiero.');
+  // Closing uses the complete local snapshot already reviewed in the wizard.
+  // Network refresh and unrelated historical journeys must not delay this write.
+  const candidates = await getDailyClosureCandidatesForSupervisor(input.closureId, true);
+  const current = candidates[0];
   if (!current) {
     throw new Error('No fue posible calcular la liquidacion de la ruta.');
   }
@@ -289,30 +364,83 @@ export async function closeDailyClosure(input: CloseDailyClosureInput): Promise<
   };
 
   if (current.status === 'closed') {
+    if (current.money.receivedCash !== input.receivedCash) throw new Error('La liquidacion ya fue cerrada con otro importe.');
+    if (reception) await registerLocalRouteReception(reception);
     return current;
   }
+  const technicalIssues = current.differences.filter(isTechnicalLiquidationBlock);
+  if (technicalIssues.length) throw new Error(`Falta revisar datos antes de cerrar: ${technicalIssues.map(issue => issue.message).join(' ')} Sincroniza y revisa el origen; una observacion no sustituye los datos faltantes.`);
 
-  const hasBlockingDifferences = current.differences.length > 0 || input.receivedCash !== current.money.expectedCash;
-  const justification = normalizeClosureJustification(input, current, hasBlockingDifferences);
+  if (reception && liquidationCashDifference(current.money.expectedCash, reception.cash_expected) !== 0) {
+    throw new Error('El efectivo esperado cambio desde que abriste la liquidacion. Revisa el desglose actualizado antes de cerrar; no se guardo otro importe.');
+  }
+  if (Number(baseClosure.total_sold ?? 0) > 0 && current.totals.salesCount === 0) {
+    throw new Error('Falta descargar las ventas de esta jornada. Sincroniza antes de confirmar el dinero; no se trato como una jornada sin ventas.');
+  }
+
+  const expectedStock = await getLocalLiquidationInventory(baseClosure);
+  if (reception) validateLiquidationCounts(expectedStock, reception.items);
+  if (current.merchandise.loadDelivered.length) {
+    const computed = new Map(current.merchandise.expectedFinalStock.map(row => [row.productId, row.quantity]));
+    if (expectedStock.some(row => row.quantity !== (computed.get(row.productId) ?? 0))
+      || current.merchandise.expectedFinalStock.some(row => row.quantity !== (expectedStock.find(item => item.productId === row.productId)?.quantity ?? 0))) {
+      throw new Error('La carga, las ventas y el cierre no coinciden. Sincroniza y revisa el inventario esperado; una observacion no sustituye los datos faltantes.');
+    }
+  }
+  const finalStock = reception ? reception.items.map(item => ({
+    productId: item.product_id,
+    productName: current.merchandise.finalStock.find(row => row.productId === item.product_id)?.productName
+      ?? current.merchandise.expectedFinalStock.find(row => row.productId === item.product_id)?.productName ?? item.product_id,
+    quantity: item.received_quantity,
+  })) : current.merchandise.finalStock;
+  const productPrices = (await getProductLookupForClosure()).prices;
+  const expectedFinalStock = expectedStock.map(row => ({ ...row,
+    productName: current.merchandise.expectedFinalStock.find(item => item.productId === row.productId)?.productName
+      ?? finalStock.find(item => item.productId === row.productId)?.productName ?? row.productId }));
+  const inventoryDifferences = calculateInventoryDifferences(expectedFinalStock, finalStock, productPrices);
+  const merchandise = { ...current.merchandise, expectedFinalStock, finalStock, differences: inventoryDifferences,
+    reconciliationPercent: calculateInventoryPercent(current.merchandise.loadDelivered, inventoryDifferences) };
+  const totals = { ...current.totals,
+    inventoryDifferenceUnits: inventoryDifferences.reduce((sum, row) => sum + Math.abs(row.quantityDifference ?? 0), 0),
+    inventoryDifferenceValue: inventoryDifferences.reduce((sum, row) => sum + Math.abs(row.estimatedValue ?? 0), 0),
+    overallReconciliationPercent: Math.round((merchandise.reconciliationPercent
+      + calculateMoneyPercent(current.money.expectedCash, input.receivedCash) + current.documents.reconciliationPercent) / 3),
+  };
+  const effectiveDifferences = [
+    ...current.differences.filter((difference) => difference.type !== 'cash' && difference.type !== 'inventory'),
+    ...inventoryDifferences,
+    ...calculateCashDifferences(current.money.expectedCash, input.receivedCash),
+  ];
+  const blockingDifferences = getBlockingClosureDifferences(effectiveDifferences);
+  const hasBlockingDifferences = blockingDifferences.length > 0;
+  const justification = normalizeClosureJustification(input, { ...current, totals }, hasBlockingDifferences);
   if (hasBlockingDifferences && !justification) {
     throw new Error('Para cerrar con diferencias es obligatorio registrar una justificacion.');
   }
+  if (!reception) throw new Error('Falta el conteo fisico. Abre la liquidacion y revisa todos los productos antes de cerrar.');
 
   const now = nowIso();
   const snapshot = {
+    journeyManifest: baseClosure.sync_manifest ?? null,
+    identity: {closureId:current.closureId, routeExecutionId:current.routeExecutionId, routeId:current.routeId,
+      routeLabel:current.routeLabel, sellerId:current.sellerId, sellerName:current.sellerName,
+      startedAt:current.startedAt, finishedAt:current.finishedAt},
+    visits: current.visits,
+    issuePolicy: 'separated-v1',
+    inventoryContract: 'physical-count-v2',
     generatedAt: now,
     receivedCash: input.receivedCash,
-    merchandise: current.merchandise,
+    merchandise,
     money: {
       ...current.money,
       receivedCash: input.receivedCash,
-      difference: input.receivedCash - current.money.expectedCash,
+      difference: liquidationCashDifference(current.money.expectedCash, input.receivedCash),
       reconciliationPercent: calculateMoneyPercent(current.money.expectedCash, input.receivedCash),
     },
     documents: current.documents,
-    differences: current.differences,
+    differences: effectiveDifferences,
     investigations: current.investigations,
-    totals: current.totals,
+    totals,
     closedBy: {
       userId: input.supervisorId,
       userName: input.supervisorName,
@@ -320,7 +448,7 @@ export async function closeDailyClosure(input: CloseDailyClosureInput): Promise<
     justification,
   };
 
-  await saveLocalRouteClosure({
+  const closePayload = {
     ...baseClosure,
     id: current.closureId,
     operational_closure_status: 'closed',
@@ -329,43 +457,60 @@ export async function closeDailyClosure(input: CloseDailyClosureInput): Promise<
     daily_closure_closed_by: input.supervisorId,
     daily_closure_closed_by_name: input.supervisorName,
     daily_closure_received_cash: input.receivedCash,
-    daily_closure_cash_difference: input.receivedCash - current.money.expectedCash,
+    daily_closure_cash_difference: liquidationCashDifference(current.money.expectedCash, input.receivedCash),
     daily_closure_justification: justification,
     daily_closure_snapshot: snapshot,
     status: 'closed',
     updated_at: now,
-  });
+  };
+  await registerAndCloseLocalRouteReception(reception, closePayload);
 
-  void processSyncQueue();
-  const updated = await getDailyClosureCandidatesForSupervisor();
-  return updated.find((candidate) => candidate.closureId === input.closureId) ?? current;
+  void processSyncQueue().catch(error => console.warn('[routeClosure] saved locally; sync pending', error));
+  return {
+    ...current, status: 'closed', closedAt: now, syncStatus: 'pending', justification,
+    merchandise, totals,
+    money: snapshot.money, differences: effectiveDifferences,
+  };
 }
 
-async function buildDailyClosureCandidate(closure: Record<string, unknown>, executions: Array<Record<string, unknown>>): Promise<DailyClosureCandidate | null> {
+async function buildDailyClosureCandidate(closure: Record<string, unknown>, executions: Array<Record<string, unknown>>, localOnly = false): Promise<DailyClosureCandidate | null> {
   const routeId = readString(closure, ['route_id']);
   const sellerId = readString(closure, ['seller_id']);
   if (!routeId || !sellerId) return null;
+  const frozen = readLiquidationSnapshot(closure);
+  const identity = (closure.daily_closure_snapshot as {identity?: Partial<DailyClosureCandidate>} | undefined)?.identity;
+  if (frozen && identity?.closureId && identity.routeId === routeId && identity.sellerId === sellerId && frozen.visits) {
+    return {...identity, ...frozen, status:'closed', closedAt:String(closure.daily_closure_closed_at ?? ''),
+      syncStatus:String(closure.sync_status ?? 'pending')} as DailyClosureCandidate;
+  }
 
   const execution = findExecutionForDailyClosure(closure, executions, routeId, sellerId);
-  const [assignments, stops, visits, productLookup, authProfiles, routeLoads, routeReceptions, closureItems] = await Promise.all([
+  const [assignments, stops, routeVisits, productLookup, authProfiles, routeLoads, routeReceptions, closureItems] = await Promise.all([
     offlineDb.routeAssignments.toArray() as Promise<Array<Record<string, unknown>>>,
-    getRouteStopsOfflineFirst(routeId).catch(() => []),
-    getRouteVisitsOfflineFirst(routeId, sellerId).catch(() => []),
+    getRouteStopsOfflineFirst(routeId, new Date(String(execution?.started_at ?? closure.started_at ?? Date.now())), localOnly).catch(() => []),
+    getRouteVisitsOfflineFirst(routeId, sellerId, localOnly).catch(() => []),
     getProductLookupForClosure(),
     offlineDb.authProfiles.toArray() as Promise<Array<Record<string, unknown>>>,
     offlineDb.routeLoads.where('seller_id').equals(sellerId).toArray() as Promise<Array<Record<string, unknown>>>,
-    offlineDb.routeReceptions.where('route_closure_id').equals(readString(closure, ['id', 'local_id', 'remote_id'])).toArray() as Promise<Array<Record<string, unknown>>>,
+    getRouteReceptionsForClosure(closure),
     getClosureItemsForClosure(closure),
   ]);
+  const journeyId = readString(closure, ['journey_id']);
+  const journey = journeyId ? (await getSellerJourneys(sellerId)).find(row =>
+    [row.id, row.local_id, row.remote_id].some(id => String(id ?? '') === journeyId)) : null;
+  const operatorId = readString(closure, ['operator_id']) || readString(execution, ['operator_id']);
+  const moneyPeriod = liquidationJourneyPeriod(closure, execution, journey ?? null);
+  const visitSource = moneyPeriod ? await offlineDb.visits.where('seller_id').equals(sellerId).toArray() : routeVisits;
+  const visits = liquidationPeriodVisits(visitSource as unknown as Array<Record<string,unknown>>, closure, moneyPeriod, operatorId) as unknown as RouteVisit[];
   const assignment = findAssignmentForDailyClosure(closure, assignments, routeId, sellerId);
   const visitIds = getRouteVisitIdentitySet(visits);
-  const sales = await getRouteSales(sellerId, visitIds);
+  const moneyContext = await getLocalLiquidationMoney(sellerId, visitIds, moneyPeriod, operatorId);
+  const { sales, payments } = moneyContext;
   const saleIds = getRecordIdentitySet(sales);
-  const [saleItems, payments, changes, inventory, syncQueue] = await Promise.all([
+  const [saleItems, changes, inventory, syncQueue] = await Promise.all([
     getRouteSaleItems(saleIds),
-    getRoutePayments(sellerId, visitIds),
     getRouteChanges(visitIds),
-    getLocalInventoryForSeller(sellerId),
+    getLocalInventoryForSeller(sellerId, operatorId, !localOnly),
     offlineDb.syncQueue.toArray(),
   ]);
   const changeIds = getRecordIdentitySet(changes);
@@ -377,8 +522,12 @@ async function buildDailyClosureCandidate(closure: Record<string, unknown>, exec
   );
   const productNames = productLookup.names;
   const productPrices = productLookup.prices;
-  const finalStockSource = closureItems.length > 0 ? closureItems : (inventory as unknown as Array<Record<string, unknown>>);
-  const loadDelivered = summarizeProductQuantitiesWithPrice(routeLoadItems, productNames, productPrices, ['quantity', 'loaded_quantity', 'planned_quantity']);
+  const lastReception = routeReceptions.sort((left, right) => getSortTimestamp(readString(right, ['received_at'])) - getSortTimestamp(readString(left, ['received_at'])))[0] ?? null;
+  const routeReceptionItems = lastReception ? await getRouteReceptionItemsForReception(lastReception) : [];
+  const finalStockSource = routeReceptionItems.length > 0 ? routeReceptionItems : closureItems.length > 0 ? closureItems : (inventory as unknown as Array<Record<string, unknown>>);
+  let loadDelivered = summarizeProductQuantitiesWithPrice(routeLoadItems, productNames, productPrices, ['received_quantity', 'loaded_quantity', 'quantity', 'planned_quantity', 'expected_quantity']);
+  const adjustedLedger = !frozen ? await getLocalLiquidationLedger(closure, visitIds) : null;
+  if (adjustedLedger) loadDelivered = adjustedLedger.available.map(row => ({...row,productName:productNames.get(row.productId)??row.productId}));
   const sold = summarizeProductQuantitiesWithPrice(saleItems, productNames, productPrices, ['quantity']);
   const changesDelivered = summarizeProductQuantitiesWithPrice(
     changeItems.filter((item) => readString(item, ['direction']) === 'delivered'),
@@ -392,23 +541,28 @@ async function buildDailyClosureCandidate(closure: Record<string, unknown>, exec
     productPrices,
     ['quantity'],
   );
-  const finalStock = summarizeProductQuantitiesWithPrice(finalStockSource, productNames, productPrices, ['quantity', 'remaining_quantity']);
+  const finalStock = summarizeProductQuantitiesWithPrice(finalStockSource, productNames, productPrices, ['received_quantity', 'quantity', 'remaining_quantity', 'expected_quantity']);
   const expectedFinalStock = calculateExpectedFinalStock(loadDelivered, sold, changesDelivered, changesReceived);
-  const inventoryDifferences = calculateInventoryDifferences(expectedFinalStock, finalStock, productPrices);
-  const salesTotal = sumBy(sales, 'total');
-  const registeredPayments = sumBy(payments, 'amount');
-  const credits = calculateCreditAmount(sales, payments);
-  const expectedCash = Math.max(salesTotal - credits, 0);
-  const lastReception = routeReceptions.sort((left, right) => getSortTimestamp(readString(right, ['received_at'])) - getSortTimestamp(readString(left, ['received_at'])))[0] ?? null;
-  const receivedCash = readNumber(lastReception, ['cash_received'], readNumber(closure, ['daily_closure_received_cash'], registeredPayments));
-  const moneyDifference = receivedCash - expectedCash;
+  const ledgerMismatch = adjustedLedger && [...new Set([...expectedFinalStock.map(row=>row.productId),...adjustedLedger.expected.map(row=>row.productId)])]
+    .some(id=>(expectedFinalStock.find(row=>row.productId===id)?.quantity??0)!==(adjustedLedger.expected.find(row=>row.productId===id)?.quantity??0));
+  const inventoryDifferences = hasBalancedReceptionInventory(routeReceptionItems)
+    ? []
+    : calculateInventoryDifferences(expectedFinalStock, finalStock, productPrices);
+  const money = confirmedLiquidationMoney(moneyContext.money, closure, lastReception);
+  const salesTotal = money.salesAmount;
+  const { registeredPayments, credits, expectedCash } = money;
+  const receivedCash = readNumber(lastReception, ['cash_received'], readNumber(closure, ['daily_closure_received_cash'], money.cashPayments));
+  const moneyDifference = liquidationCashDifference(expectedCash, receivedCash);
   const documentStats = calculateDocumentStats(sales, payments);
-  const operationalDifferences = calculateOperationalDifferences(visits, documentStats, sales, payments, applicableLoads);
+  const operationalDifferences = calculateOperationalDifferences(visits, documentStats, moneyContext.knownSales, payments, applicableLoads);
   const differences = [
     ...inventoryDifferences,
     ...calculateCashDifferences(expectedCash, receivedCash),
     ...operationalDifferences,
   ];
+  const manifestIssue = await getJourneyManifestIssue(closure);
+  if (manifestIssue) differences.push(manifestIssue);
+  if (ledgerMismatch) differences.push({type:'sync',code:'JOURNEY_DATA_INCOMPLETE',message:'Las ventas o cambios de esta jornada no coinciden con sus movimientos de inventario. Actualiza el equipo y revisa los registros; no se sustituyeron cantidades.'});
   const investigations = buildInvestigations({
     syncQueue,
     sales,
@@ -436,7 +590,7 @@ async function buildDailyClosureCandidate(closure: Record<string, unknown>, exec
     sellerId,
     sellerName: getSellerNameForDailyClosure(closure, assignment, authProfiles),
     status,
-    startedAt: readString(execution, ['started_at']) || null,
+    startedAt: moneyPeriod?.started_at || readString(closure, ['started_at']) || readString(execution, ['started_at']) || null,
     finishedAt: readString(closure, ['closed_at', 'finished_at']) || readString(execution, ['completed_at']) || null,
     closedAt: readString(closure, ['daily_closure_closed_at']) || null,
     syncStatus: readString(closure, ['sync_status'], 'pending'),
@@ -446,6 +600,7 @@ async function buildDailyClosureCandidate(closure: Record<string, unknown>, exec
       pending: pendingStores,
     },
     merchandise: {
+      stockBasis: adjustedLedger?.basis ?? 'received-load-v1',
       loadDelivered,
       sold,
       changesDelivered,
@@ -456,10 +611,11 @@ async function buildDailyClosureCandidate(closure: Record<string, unknown>, exec
       reconciliationPercent: merchandisePercent,
     },
     money: {
+      ...money,
       expectedCash,
       registeredPayments,
       credits,
-      pendingCollections: Math.max(salesTotal - registeredPayments - credits, 0),
+      pendingCollections: money.pendingCollections,
       receivedCash,
       difference: moneyDifference,
       reconciliationPercent: moneyPercent,
@@ -478,6 +634,7 @@ async function buildDailyClosureCandidate(closure: Record<string, unknown>, exec
     differences,
     investigations,
     justification: readClosureJustification(closure),
+    ...frozen,
   };
 }
 
@@ -488,7 +645,9 @@ async function getSellerLoadIdForClosure(draft: SellerRouteClosureDraft, routePl
   const assignmentSellerLoadId = readStringField(draft.assignment, 'seller_load_id');
   if (assignmentSellerLoadId) return assignmentSellerLoadId;
 
-  return resolveSellerLoadId(routePlanId, sellerId);
+  if (routePlanId) return resolveSellerLoadId(routePlanId, sellerId);
+  const loads = await offlineDb.routeLoads.where('seller_id').equals(sellerId).toArray();
+  return loads.find(load => !load.deleted_at && load.status !== 'cancelada' && load.status !== 'cerrada')?.id as string | undefined ?? null;
 }
 
 function readStringField(record: unknown, field: string) {
@@ -498,15 +657,19 @@ function readStringField(record: unknown, field: string) {
   return typeof value === 'string' && value.trim() ? value : null;
 }
 
-async function getActiveExecutionForClosure(sellerId: string) {
-  return getActiveSellerRouteExecutionOfflineFirst(sellerId);
+async function getActiveExecutionForClosure(sellerId: string, operatorId?: string | null) {
+  return getActiveSellerRouteExecutionOfflineFirst(sellerId, operatorId ?? null);
 }
 
-async function getAssignmentForExecution(sellerId: string, routeId: string) {
-  const activeAssignment = await getRouteAssignmentOfflineFirst(sellerId).catch(() => null);
+async function getAssignmentForExecution(sellerId: string, routeId: string, operatorId?: string | null) {
+  const activeAssignment = await getRouteAssignmentOfflineFirst(sellerId, operatorId ?? null).catch(() => null);
   if (activeAssignment?.route_id === routeId) return activeAssignment;
 
-  return (await getCachedRouteAssignmentForRoute(sellerId, routeId)) as unknown as RouteAssignment | null;
+  return (await getCachedRouteAssignmentForRoute(
+    sellerId,
+    routeId,
+    operatorId ? [operatorId] : [],
+  )) as unknown as RouteAssignment | null;
 }
 
 async function getProductNameMap() {
@@ -514,19 +677,9 @@ async function getProductNameMap() {
   return new Map(products.map((product) => [String(product.id ?? product.local_id), String(product.name ?? product.code ?? product.id ?? 'Producto')]));
 }
 
-async function getRouteSales(sellerId: string, visitIds: Set<string>) {
-  const rows = (await offlineDb.sales.where('seller_id').equals(sellerId).toArray()) as Array<Record<string, unknown>>;
-  return rows.filter((sale) => visitIds.has(String(sale.visit_id ?? '')));
-}
-
 async function getRouteSaleItems(saleIds: Set<string>) {
   const rows = (await offlineDb.saleItems.toArray()) as Array<Record<string, unknown>>;
-  return rows.filter((item) => saleIds.has(String(item.sale_id ?? '')));
-}
-
-async function getRoutePayments(sellerId: string, visitIds: Set<string>) {
-  const rows = (await offlineDb.payments.where('seller_id').equals(sellerId).toArray()) as Array<Record<string, unknown>>;
-  return rows.filter((payment) => visitIds.has(String(payment.visit_id ?? '')));
+  return canonicalCommercialRows(rows).filter((item) => saleIds.has(String(item.sale_id ?? '')));
 }
 
 async function getRouteChanges(visitIds: Set<string>) {
@@ -594,6 +747,7 @@ function buildVirtualClosureFromExecution(execution: Record<string, unknown>) {
     route_execution_id: readString(execution, ['id', 'local_id', 'remote_id']),
     seller_load_id: readString(execution, ['seller_load_id']) || null,
     seller_id: readString(execution, ['seller_id']),
+    operator_id: readString(execution, ['operator_id']) || null,
     status: 'closed',
     closed_at: completedAt,
     created_at: completedAt,
@@ -649,7 +803,51 @@ async function getProductLookupForClosure() {
 async function getClosureItemsForClosure(closure: Record<string, unknown>) {
   const closureIds = getRecordIdentitySet([closure]);
   const items = await offlineDb.routeClosureItems.toArray() as Array<Record<string, unknown>>;
-  return items.filter((item) => closureIds.has(readString(item, ['route_closure_id'])));
+  return dedupeProductRowsByLatest(items.filter((item) => closureIds.has(readString(item, ['route_closure_id']))));
+}
+
+async function getRouteReceptionsForClosure(closure: Record<string, unknown>) {
+  const closureIds = getRecordIdentitySet([closure]);
+  const receptionId = readString(closure, ['reception_id']);
+  const receptions = await offlineDb.routeReceptions.toArray() as Array<Record<string, unknown>>;
+
+  return receptions.filter((reception) => {
+    const receptionClosureId = readString(reception, ['route_closure_id']);
+    if (closureIds.has(receptionClosureId)) return true;
+    if (!receptionId) return false;
+
+    return [reception.id, reception.local_id, reception.remote_id].some((value) => value && String(value) === receptionId);
+  });
+}
+
+async function getRouteReceptionItemsForReception(reception: Record<string, unknown>) {
+  const receptionIds = getRecordIdentitySet([reception]);
+  const items = await offlineDb.routeReceptionItems.toArray() as Array<Record<string, unknown>>;
+  return dedupeProductRowsByLatest(items.filter((item) => receptionIds.has(readString(item, ['route_reception_id']))));
+}
+
+function dedupeProductRowsByLatest(rows: Array<Record<string, unknown>>) {
+  const byProduct = new Map<string, Record<string, unknown>>();
+
+  for (const row of rows) {
+    const productId = readString(row, ['product_id']);
+    if (!productId) continue;
+
+    const existing = byProduct.get(productId);
+    if (!existing || getSortTimestamp(readString(row, ['updated_at', 'updated_offline_at', 'created_at', 'created_offline_at'])) >= getSortTimestamp(readString(existing, ['updated_at', 'updated_offline_at', 'created_at', 'created_offline_at']))) {
+      byProduct.set(productId, row);
+    }
+  }
+
+  return [...byProduct.values()];
+}
+
+function hasBalancedReceptionInventory(receptionItems: Array<Record<string, unknown>>) {
+  return receptionItems.length > 0 && receptionItems.every((item) => {
+    const expected = readNumber(item, ['expected_quantity']);
+    const received = readNumber(item, ['received_quantity']);
+    return expected === received;
+  });
 }
 
 function filterRouteLoadsForClosure(
@@ -659,7 +857,7 @@ function filterRouteLoadsForClosure(
   execution: Record<string, unknown> | null,
 ) {
   const sellerLoadId = readString(closure, ['seller_load_id']) || readString(execution, ['seller_load_id']);
-  return routeLoads.filter((load) => {
+  const activeLoads = routeLoads.filter((load) => {
     const status = readString(load, ['status']).toLowerCase();
     if (status === 'cancelled' || status === 'canceled' || status === 'cancelada') return false;
     if (sellerLoadId && [load.id, load.local_id, load.remote_id].some((value) => value && String(value) === sellerLoadId)) return true;
@@ -667,6 +865,19 @@ function filterRouteLoadsForClosure(
     const loadRouteId = readString(load, ['route_plan_id', 'route_id', 'load_plan_id']);
     return loadRouteId === routeId;
   });
+  if (sellerLoadId) return activeLoads.filter((load) => [load.id, load.local_id, load.remote_id].some((value) => value && String(value) === sellerLoadId));
+
+  const closureTime = getSortTimestamp(readString(closure, ['closed_at', 'finished_at', 'completed_at', 'created_at']));
+  const operatorId = readString(closure, ['operator_id']) || readString(execution, ['operator_id']);
+  const candidates = activeLoads
+    .filter((load) => !operatorId || !readString(load, ['operator_id']) || readString(load, ['operator_id']) === operatorId)
+    .filter((load) => {
+      const loadTime = getSortTimestamp(readString(load, ['received_at', 'loaded_at', 'updated_at', 'created_at', 'updated_offline_at', 'created_offline_at']));
+      return closureTime <= 0 || loadTime <= closureTime;
+    })
+    .sort((left, right) => getSortTimestamp(readString(right, ['received_at', 'loaded_at', 'updated_at', 'created_at', 'updated_offline_at', 'created_offline_at'])) - getSortTimestamp(readString(left, ['received_at', 'loaded_at', 'updated_at', 'created_at', 'updated_offline_at', 'created_offline_at'])));
+
+  return candidates.slice(0, 1);
 }
 
 function summarizeProductQuantitiesWithPrice(
@@ -757,7 +968,7 @@ function calculateInventoryDifferences(expectedFinalStock: ProductQuantitySummar
 }
 
 function calculateCashDifferences(expectedCash: number, receivedCash: number): DailyClosureDifference[] {
-  const difference = receivedCash - expectedCash;
+  const difference = liquidationCashDifference(expectedCash, receivedCash);
   if (difference === 0) return [];
 
   return [{
@@ -769,8 +980,16 @@ function calculateCashDifferences(expectedCash: number, receivedCash: number): D
 }
 
 function calculateDocumentStats(sales: Array<Record<string, unknown>>, payments: Array<Record<string, unknown>>) {
-  const remissionCount = sales.filter((sale) => Boolean(sale.seller_flow_remission_printed_at ?? sale.remission_printed_at ?? sale.remission_generated_at)).length;
-  const receiptsCount = payments.filter((payment) => Boolean(payment.seller_flow_receipt_printed_at ?? payment.receipt_printed_at ?? payment.paid_at)).length;
+  const remissionCount = sales.filter(hasPrintedRemission).length;
+  const salesWithPrintedReceipt = new Set(
+    sales
+      .filter(hasPrintedReceipt)
+      .map((sale) => readString(sale, ['visit_id']))
+      .filter(Boolean),
+  );
+  const receiptsCount = payments.filter((payment) =>
+    hasPrintedReceipt(payment) || Boolean(payment.paid_at) || salesWithPrintedReceipt.has(readString(payment, ['visit_id'])),
+  ).length;
   const requiredReceipts = payments.length;
   const missingRemissions = Math.max(sales.length - remissionCount, 0);
   const missingReceipts = Math.max(requiredReceipts - receiptsCount, 0);
@@ -786,6 +1005,28 @@ function calculateDocumentStats(sales: Array<Record<string, unknown>>, payments:
   };
 }
 
+function hasPrintedRemission(record: Record<string, unknown>) {
+  return Boolean(
+    record.seller_flow_remission_printed_at ??
+      record.remission_printed_at ??
+      record.remission_generated_at ??
+      record.seller_flow_remission_hash ??
+      record.remission_hash ??
+      record.remission_number,
+  );
+}
+
+function hasPrintedReceipt(record: Record<string, unknown>) {
+  return Boolean(
+    record.seller_flow_receipt_printed_at ??
+      record.receipt_printed_at ??
+      record.receipt_generated_at ??
+      record.seller_flow_receipt_hash ??
+      record.receipt_hash ??
+      record.receipt_number,
+  );
+}
+
 function calculateOperationalDifferences(
   visits: RouteVisit[],
   documentStats: DailyClosureCandidate['documents'],
@@ -794,7 +1035,7 @@ function calculateOperationalDifferences(
   routeLoads: Array<Record<string, unknown>>,
 ): DailyClosureDifference[] {
   const differences: DailyClosureDifference[] = [];
-  const pendingVisits = visits.filter((visit) => !['cerrada', 'completed', 'closed', 'completada', 'finalizada'].includes(String(visit.status ?? '').toLowerCase()));
+  const pendingVisits = visits.filter((visit) => !isFinishedRouteVisit(visit));
   if (pendingVisits.length > 0) {
     differences.push({
       type: 'operation',
@@ -807,7 +1048,7 @@ function calculateOperationalDifferences(
     differences.push({
       type: 'documents',
       code: 'MISSING_REMISSIONS',
-      message: `Faltan ${documentStats.missingRemissions} remisiones impresas o registradas.`,
+      message: `${documentStats.missingRemissions} remisiones aun sin confirmacion de impresion sincronizada.`,
       quantityDifference: documentStats.missingRemissions,
     });
   }
@@ -883,7 +1124,7 @@ function buildInvestigations(input: {
     });
   }
 
-  const remissionWithoutPayment = input.sales.filter((sale) => Boolean(sale.seller_flow_remission_printed_at ?? sale.remission_printed_at) && !input.payments.some((payment) => readString(payment, ['visit_id']) === readString(sale, ['visit_id'])));
+  const remissionWithoutPayment = input.sales.filter((sale) => hasPrintedRemission(sale) && !input.payments.some((payment) => readString(payment, ['visit_id']) === readString(sale, ['visit_id'])));
   if (remissionWithoutPayment.length > 0) {
     investigations.push({
       cause: 'Remision sin cobro',
@@ -923,9 +1164,14 @@ function buildInvestigations(input: {
 function getDailyClosureStatus(closure: Record<string, unknown>, differences: DailyClosureDifference[]): DailyClosureStatus {
   const status = readString(closure, ['daily_closure_status', 'operational_closure_status']).toLowerCase();
   if (status === 'closed' || readString(closure, ['daily_closure_closed_at'])) return 'closed';
+  if (differences.some(isTechnicalLiquidationBlock)) return 'with_differences';
   const hasJustification = Boolean(readClosureJustification(closure));
-  if (differences.length > 0 && !hasJustification) return 'with_differences';
+  if (getBlockingClosureDifferences(differences).length > 0 && !hasJustification) return 'with_differences';
   return 'ready_to_close';
+}
+
+function getBlockingClosureDifferences(differences: DailyClosureDifference[]) {
+  return differences.filter(requiresLiquidationJustification);
 }
 
 function normalizeClosureJustification(input: CloseDailyClosureInput, current: DailyClosureCandidate, hasBlockingDifferences: boolean): DailyClosureJustification | null {
@@ -941,7 +1187,7 @@ function normalizeClosureJustification(input: CloseDailyClosureInput, current: D
     userName: input.supervisorName,
     createdAt: nowIso(),
     quantityDifference: current.totals.inventoryDifferenceUnits,
-    amountDifference: input.receivedCash - current.money.expectedCash,
+    amountDifference: liquidationCashDifference(current.money.expectedCash, input.receivedCash),
   };
 }
 
@@ -960,19 +1206,6 @@ function readClosureJustification(closure: Record<string, unknown>): DailyClosur
     quantityDifference: readNumber(closure, ['daily_closure_justification_quantity']),
     amountDifference: readNumber(closure, ['daily_closure_justification_amount']),
   };
-}
-
-function calculateCreditAmount(sales: Array<Record<string, unknown>>, payments: Array<Record<string, unknown>>) {
-  const creditSales = sales.filter((sale) => {
-    const saleType = readString(sale, ['sale_type', 'payment_type', 'seller_payment_type']).toLowerCase();
-    const status = readString(sale, ['status']).toLowerCase();
-    return saleType.includes('credito') || saleType.includes('credit') || status.includes('credito') || status.includes('credit');
-  });
-  if (creditSales.length > 0) return sumBy(creditSales, 'total');
-
-  const saleTotal = sumBy(sales, 'total');
-  const paidTotal = sumBy(payments, 'amount');
-  return Math.max(saleTotal - paidTotal, 0);
 }
 
 function calculateInventoryPercent(loadDelivered: ProductQuantitySummary[], differences: DailyClosureDifference[]) {
@@ -1019,7 +1252,18 @@ function getSellerNameForDailyClosure(closure: Record<string, unknown>, assignme
 }
 
 function countCompletedVisits(visits: RouteVisit[]) {
-  return visits.filter((visit) => ['cerrada', 'completed', 'closed', 'completada', 'finalizada'].includes(String(visit.status ?? '').toLowerCase())).length;
+  return visits.filter(isFinishedRouteVisit).length;
+}
+
+function isFinishedRouteVisit(visit: RouteVisit | Record<string, unknown>) {
+  const status = readString(visit as Record<string, unknown>, ['status']).toLowerCase();
+  const outcome = readString(visit as Record<string, unknown>, ['outcome', 'final_outcome', 'finalOutcome', 'result']).toUpperCase();
+  const state = readString(visit as Record<string, unknown>, ['state', 'visit_state', 'visitState']).toUpperCase();
+
+  return ['cerrada', 'completed', 'closed', 'completada', 'finalizada', 'venta_realizada', 'sin_venta', 'tienda_cerrada', 'no_estaba_tendero'].includes(status) ||
+    ['VENTA_REALIZADA', 'SIN_VENTA', 'TIENDA_CERRADA', 'NO_ESTABA_TENDERO'].includes(outcome) ||
+    ['CERRADA', 'COMPLETED', 'CLOSED', 'COMPLETADA', 'FINALIZADA'].includes(state) ||
+    Boolean((visit as Record<string, unknown>).departure_at ?? (visit as Record<string, unknown>).finished_at ?? (visit as Record<string, unknown>).completed_at);
 }
 
 function getQuantity(rows: ProductQuantitySummary[], productId: string) {

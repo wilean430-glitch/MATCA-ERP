@@ -1,0 +1,22 @@
+{
+  "passed": true,
+  "widths": [
+    390,
+    1280
+  ],
+  "actualComponents": [
+    "JourneyControlPanel",
+    "RoutePreviewMap",
+    "useDailyRoutePlan"
+  ],
+  "scenarios": [
+    "closed",
+    "open visit",
+    "write failure",
+    "mixed weekly eligibility",
+    "confirm retains geometry"
+  ],
+  "backendRequestsAllowed": false,
+  "realOperations": 0,
+  "preview": "http://127.0.0.1:50517"
+}

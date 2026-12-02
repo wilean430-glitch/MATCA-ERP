@@ -1,0 +1,81 @@
+{
+  "status": "Ready for local user review",
+  "published": false,
+  "productionWrites": false,
+  "ui": "One featured stop, two primary actions, compact stop picker; map retained",
+  "selection": "Per actor and plan; preserved across reload; no automatic route reorder or lost skipped stops",
+  "completion": "Saving result advances to first pending; trial stops and nonexistent businesses do not remain pending",
+  "history": "Nonexistent marker hidden, source and contact history retained",
+  "followup": "Declined contact may explicitly schedule 30/60/90 days or no date",
+  "tests": {
+    "model": {
+      "passed": true,
+      "checks": [
+        "first pending stop",
+        "manual jump preserves prior pending stops and original order",
+        "automatic advance after outcome",
+        "decline with 60-day explicit followup returns when due",
+        "nonexistent marker hidden without deleting history",
+        "future plan does not start early",
+        "invalid followup rejected",
+        "responsible unchanged"
+      ],
+      "productionWrites": false
+    },
+    "browser": {
+      "passed": true,
+      "widths": [
+        320,
+        390,
+        1280
+      ],
+      "twoPrimaryActions": true,
+      "compactPicker": true,
+      "mapAndRoadPreserved": true,
+      "manualSelectionSurvivesReload": true,
+      "previousStopsRemainPending": true,
+      "automaticAdvance": true,
+      "declineFollowup": true,
+      "missingMarkerHiddenHistoryRetained": true,
+      "nameOpensDetails": true,
+      "firstSaleFormRetained": true,
+      "noPageErrors": true,
+      "productionWrites": false
+    },
+    "firstSale": {
+      "passed": true,
+      "widths": [
+        320,
+        390,
+        1280
+      ],
+      "editableRealDenue": true,
+      "interestNoTrial": true,
+      "actualVisitPage": true,
+      "cancelAndRetrySameStore": true,
+      "paidButUnclosedNoTrial": true,
+      "closedPaidSaleStartsTrial": true,
+      "onePaymentOneProspect": true,
+      "isolatedInventory": true,
+      "noSupabaseRequests": true,
+      "noPageErrors": true
+    }
+  },
+  "typecheckPassed": true,
+  "scope": [
+    "src/features/denue/DenueFieldRoute.tsx",
+    "src/features/denue/fieldRoute.ts",
+    "src/features/denue/DenueMap.tsx",
+    "src/features/denue/model.ts",
+    "src/features/denue/denue.css",
+    "src/pages/DenuePage.tsx"
+  ],
+  "hashes": {
+    "src/features/denue/DenueFieldRoute.tsx": "9ac65163380b994c76a6433bffa16efceca58044c47558ed4168f8bb4f198e3f",
+    "src/features/denue/fieldRoute.ts": "7fa9662060702fa63c7accc5056ae850ef8e8402a98d6ca61f35fb3bac90348f",
+    "src/features/denue/DenueMap.tsx": "8108d937c25deb2eec648ad847e40bca61a313d13bb170d9c2c1128261ba07a3",
+    "src/features/denue/model.ts": "8e79aa9b82d97a3d50033e45d260ec30f0cf8ba04bf43e756d3f1f02d1246ed5",
+    "src/features/denue/denue.css": "8d2493db849cc717664b90cccf519c16835325147b25da2331e8458a2c05755f",
+    "src/pages/DenuePage.tsx": "35b211e0fb260528cfcadb7b4e1735b2a76f0486850e11f27bf5672f1cebd6f6"
+  }
+}

@@ -1,0 +1,41 @@
+import React,{useState,useEffect}from'react';
+import{createRoot}from'react-dom/client';
+import{DeliveryPlanningPage}from'@/features/loads/DeliveryPlanningPage';
+import{WorkerDeliveries}from'@/features/loads/WorkerDeliveries';
+
+import{setSyncIdentity}from'@/lib/offline/syncIdentity';
+import'@/features/loads/deliveries.css';
+setSyncIdentity('admin');
+window.demo={deliveries:[],calls:[],warehouse:{p0:200,p1:160,p2:180,p3:120,p4:200,p5:130},vehicle:{p0:5,p1:3,p2:0,p3:2,p4:8,p5:1},failOnce:false,
+products:['Papa natural','Papa picante','Papa jalapeño','Papa queso','Platanito natural','Platanito chilito limón'].map((name,i)=>({id:'p'+i,name,sku:'QA'+i,owner_operator_id:'op',is_active:true,is_sellable:true,item_type:'PRODUCTO_TERMINADO',is_raw_material:false}))};
+window.demoRpc=async(action,input)=>{
+ const demo=window.demo;demo.calls.push({action,input:structuredClone(input)});
+ let d=demo.deliveries.find(d=>d.id===input.id);const now=new Date().toISOString();
+ if(action==='prepare'){
+   if(!d){d={id:input.id,seller_id:'cicero',operator_id:'op',created_at:now,status:'pendiente_recepcion',received_at:null,delivery_review:{revision:1,state:'pending',events:[{action:'prepared',actor:'admin',at:now}]},items:input.items.map(i=>({id:i.id,product_id:i.productId,name:demo.products.find(p=>p.id===i.productId).name,expected_quantity:i.quantity}))};demo.deliveries.unshift(d);}
+ }else if(action!=='list'){
+   if(!d)return{error:{message:'Entrega no encontrada'}};
+   if(d.delivery_review.revision!==input.revision)return{error:{message:'La entrega cambió. Vuelve a revisarla.'}};
+   if(action==='report'){d.delivery_review.state='difference';d.delivery_review.note=input.note;d.delivery_review.events.push({action:'difference',actor:'cicero',at:now,note:input.note});}
+   if(action==='correct'){d.items=input.items.map(i=>({id:crypto.randomUUID(),product_id:i.productId,name:demo.products.find(p=>p.id===i.productId).name,expected_quantity:i.quantity}));d.delivery_review.state='pending';d.delivery_review.note='';d.delivery_review.revision++;d.delivery_review.events.push({action:'corrected',actor:'admin',at:now});}
+   if((action==='receive'||action==='exception')&&d.delivery_review.state!=='received'){
+     if(d.delivery_review.state!=='pending')return{error:{message:'Hay una diferencia pendiente'}};
+     if(d.items.some(i=>demo.warehouse[i.product_id]<i.expected_quantity))return{error:{message:'No hay suficientes piezas en bodega'}};
+     for(const i of d.items){demo.warehouse[i.product_id]-=i.expected_quantity;demo.vehicle[i.product_id]+=i.expected_quantity;}
+     d.received_at=now;d.delivery_review.state='received';d.delivery_review.receivedAt=now;d.delivery_review.receiptKind=action;d.delivery_review.receiver=action==='exception'?'admin':'cicero';
+     d.delivery_review.events.push({action,actor:d.delivery_review.receiver,at:now,note:input.note});
+   }
+ }
+ window.dispatchEvent(new Event('demo-changed'));
+ if(demo.failOnce&&action==='prepare'){demo.failOnce=false;return{error:{message:'Se perdió la respuesta; comprueba el mismo envío.'}};}
+ return{data:{deliveries:structuredClone(demo.deliveries)},error:null};
+};
+function App(){const[tab,setTab]=useState('admin'),[tick,setTick]=useState(0);useEffect(()=>{window.dispatchEvent(new Event('online'))},[tab]);useEffect(()=>{const f=()=>setTick(t=>t+1);window.addEventListener('demo-changed',f);return()=>window.removeEventListener('demo-changed',f)},[]);
+return <><style>{`body{margin:0;background:#f3f6f7;font-family:Arial,sans-serif;color:#142c36}button,input,select,textarea{font-family:inherit}*{box-sizing:border-box}.review-top{padding:18px 24px;background:#203039;color:#fff;display:flex;gap:12px;align-items:center;flex-wrap:wrap}.review-top strong{color:#65dfbc}.review-tabs{padding:16px 24px;display:flex;gap:10px;flex-wrap:wrap}.review-tabs button{min-height:44px;border:1px solid #bacece;border-radius:12px;padding:10px 18px;color:#14564f;background:white}.review-tabs button[aria-pressed=true]{background:#087e73;color:white}.worker-demo{max-width:520px;margin:0 auto;padding:16px}.worker-head{background:#203039;color:#fff;padding:20px;border-radius:16px 16px 0 0;margin-bottom:16px}.worker-head strong{color:#65dfbc}.warehouse-demo{margin:16px 24px;padding:14px;background:#e5f3ef;border-radius:12px;font-size:14px}`}</style>
+<header className="review-top"><strong>MATCA</strong><span>Revisión de Cargas · Datos de ejemplo · No mueve mercancía real</span></header>
+<nav className="review-tabs" aria-label="Panel para revisar"><button aria-pressed={tab==='admin'} onClick={()=>setTab('admin')}>Tu panel</button><button aria-pressed={tab==='worker'} onClick={()=>setTab('worker')}>Inventario de Cicero</button></nav>
+<p className="warehouse-demo" data-testid="warehouse">Bodega de ejemplo: {window.demo.products.map(p=>p.name+' '+window.demo.warehouse[p.id]).join(' · ')}</p>
+<div hidden={tab!=='admin'}><DeliveryPlanningPage/></div>
+<div hidden={tab!=='worker'} className="worker-demo"><header className="worker-head"><strong>MATCA</strong><h2>Cicero · Inventario</h2></header><WorkerDeliveries sellerId="cicero" operatorId="op"/>
+<section className="delivery-card"><div className="delivery-total"><span>En tu vehículo ahora</span><strong data-testid="vehicle-total">{Object.values(window.demo.vehicle).reduce((a,b)=>a+b,0)} piezas</strong></div><table className="delivery-table"><thead><tr><th>Producto</th><th>Piezas</th></tr></thead><tbody>{window.demo.products.map(p=><tr key={p.id}><td>{p.name}</td><td>{window.demo.vehicle[p.id]}</td></tr>)}</tbody></table></section></div></>}
+createRoot(document.getElementById('root')).render(<App/>);

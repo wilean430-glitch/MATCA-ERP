@@ -1,6 +1,9 @@
 import { getProducts } from '@/domain/products/productsApi';
 import { supabase } from '@/lib/supabase/client';
 import { offlineDb } from '@/lib/offline/db';
+import { readRemotePages } from '@/lib/offline/readRemotePages';
+import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
+import { getWarehouseScope } from '@/lib/offline/localWarehouseRepository';
 
 type DataRow = Record<string, unknown>;
 
@@ -128,6 +131,11 @@ const SURPLUS_THRESHOLD = 5;
 const TREND_THRESHOLD_PERCENT = 5;
 
 export async function loadPlanningDashboardData(): Promise<PlanningDashboardData> {
+  const identity=getSyncIdentity();
+  const profile=identity.userId ? await offlineDb.authProfiles.get(identity.userId) : null;
+  assertSyncIdentity(identity);
+  const productionOnly=profile?.roles.includes('Produccion') && !profile.roles.includes('Administrador');
+  const productionDemand=productionOnly ? await fetchProductionDemand() : null;
   const historyEnd = new Date();
   const historyStart = new Date(historyEnd);
   historyStart.setDate(historyStart.getDate() - HISTORY_DAYS);
@@ -178,14 +186,19 @@ export async function loadPlanningDashboardData(): Promise<PlanningDashboardData
   const productMap = buildProductMap(products as unknown as DataRow[]);
   const routeMap = buildNameMap(routesResult.rows, 'Ruta');
   const storeMap = buildNameMap(storesResult.rows, 'Tienda');
+  for (const row of productionDemand?.rows ?? []) {
+    if (row.route_id && row.route_name) routeMap.set(String(row.route_id),String(row.route_name));
+    if (row.store_id && row.store_name) storeMap.set(String(row.store_id),String(row.store_name));
+  }
   const visitsById = new Map(visitsResult.rows.map((visit) => [getId(visit), visit]));
   const salesById = new Map(salesResult.rows.map((sale) => [getId(sale), sale]));
   const changesById = new Map(changesResult.rows.map((change) => [getId(change), change]));
 
-  const demand = [
+  const demand = (productionDemand ? productionDemand.rows.map(row=>({productId:String(row.product_id),routeId:String(row.route_id ?? 'sin-ruta'),
+    storeId:String(row.store_id ?? 'sin-tienda'),date:String(row.date),quantity:Number(row.quantity),kind:String(row.kind) as DemandRecord['kind']})) : [
     ...buildSaleDemand(saleItemsResult.rows, salesById, visitsById),
     ...buildChangeDemand(changeItemsResult.rows, changesById, visitsById),
-  ].filter((record) => {
+  ]).filter((record) => {
     const time = new Date(record.date).getTime();
     return Number.isFinite(time) && time >= historyStart.getTime() && time <= historyEnd.getTime();
   });
@@ -251,14 +264,37 @@ export async function loadPlanningDashboardData(): Promise<PlanningDashboardData
   };
 }
 
-async function fetchRows(tableName: string, localTable: string | null): Promise<{ rows: DataRow[]; source: 'supabase' | 'indexeddb' }> {
+export async function fetchProductionDemand(): Promise<{rows:DataRow[];source:'supabase'|'indexeddb'}> {
+  const scope=await getWarehouseScope();
+  const cached=async()=>{
+    const profile=await offlineDb.authProfiles.get(scope.identity.userId!);
+    assertSyncIdentity(scope.identity);
+    if (profile?.planningDemand?.operatorId!==scope.operatorId) throw new Error('No hay una copia de demanda para este operador. Conectate para descargarla.');
+    return {rows:profile.planningDemand.rows,source:'indexeddb' as const};
+  };
+  if (typeof navigator!=='undefined' && !navigator.onLine) return cached();
   try {
-    const { data, error } = await supabase.from(tableName).select('*').limit(5000);
-    if (error) throw error;
-    return { rows: asRows(data), source: 'supabase' };
+    const rows=asRows(await readRemotePages((from,to)=>supabase.rpc('get_production_demand',{p_operator:scope.operatorId,p_offset:from,p_limit:to-from+1})));
+    assertSyncIdentity(scope.identity);
+    await offlineDb.authProfiles.update(scope.identity.userId!,{planningDemand:{operatorId:scope.operatorId,rows}});
+    assertSyncIdentity(scope.identity);
+    return {rows,source:'supabase'};
   } catch {
+    assertSyncIdentity(scope.identity);
+    return cached();
+  }
+}
+
+async function fetchRows(tableName: string, localTable: string | null): Promise<{ rows: DataRow[]; source: 'supabase' | 'indexeddb' }> {
+  const identity = getSyncIdentity();
+  try {
+    const rows = await readRemotePages((from, to) => supabase.from(tableName).select('*').order('id').range(from, to));
+    return { rows: asRows(rows), source: 'supabase' };
+  } catch {
+    assertSyncIdentity(identity);
     if (!localTable) return { rows: [], source: 'indexeddb' };
     const rows = await offlineDb.table(localTable).toArray().catch(() => []);
+    assertSyncIdentity(identity);
     return { rows: asRows(rows), source: 'indexeddb' };
   }
 }

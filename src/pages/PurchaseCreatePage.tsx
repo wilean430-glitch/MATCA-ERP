@@ -128,7 +128,7 @@ export function PurchaseCreatePage() {
 
     setSaving(true);
     try {
-      createPurchaseOrder({
+      await createPurchaseOrder({
         date: form.date,
         responsible: form.responsible,
         supplier: form.supplier,

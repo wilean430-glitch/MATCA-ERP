@@ -1,0 +1,52 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
+async function run(){const{PGlite}=await import('@electric-sql/pglite'),db=new PGlite();
+ const admin=randomUUID(),seller=randomUUID(),other=randomUUID(),op=randomUUID(),foreign=randomUUID(),route=randomUUID();
+ try{
+ await db.exec(`create role anon;create role authenticated;create schema auth;create schema sync_private;
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('test.actor',true),'')::uuid$$;
+ create function sync_private.has_role(text[]) returns boolean language sql stable as $$select auth.uid()='${admin}'::uuid and 'Administrador'=any($1)$$;
+ create function sync_private.is_member(uuid) returns boolean language sql stable as $$select auth.uid()='${admin}'::uuid and $1='${op}'::uuid$$;
+ create function sync_private.can_supervise(uuid) returns boolean language sql stable as $$select auth.uid()='${admin}'::uuid$$;
+ create table user_profiles(user_id uuid,display_name text,full_name text,is_active boolean,deleted_at timestamptz);
+ create table roles(id uuid,name text,deleted_at timestamptz);create table user_roles(user_id uuid,role_id uuid,deleted_at timestamptz);
+ create table operators(id uuid,active boolean);create table user_operator_memberships(user_id uuid,operator_id uuid,active boolean);
+ create table prospector_day_itineraries(route_id uuid,seller_id uuid,operator_id uuid,work_date date,store_ids uuid[],updated_at timestamptz);
+ create table route_daily_orders(route_id uuid,seller_id uuid,operator_id uuid,work_date date,stop_ids uuid[],enabled boolean);
+ create table routes(id uuid,name text,owner_operator_id uuid,deleted_at timestamptz);
+ create table route_stores(id uuid,route_id uuid,store_id uuid,is_active boolean,deleted_at timestamptz);
+ create table stores(id uuid,name text,deleted_at timestamptz);
+ create table store_locations(id uuid,store_id uuid,latitude numeric,longitude numeric,deleted_at timestamptz);
+ insert into routes values('${route}','Active fixed route','${op}',null),('${foreign}','Foreign route','${foreign}',null);
+ insert into stores values('${seller}','Active shop',null);
+ insert into route_stores values('${route}','${route}','${seller}',true,null);
+ insert into store_locations values('${route}','${seller}',20.9,-89.6,null);
+ create function pull_sync_delta(jsonb,boolean,boolean) returns jsonb language sql stable as $$select jsonb_build_object('snapshotAt','2026-10-20T18:00:00Z','changes',jsonb_build_array(jsonb_build_object('table','seller_journeys','id','j','row',jsonb_build_object('id','j','seller_id','${seller}','operator_id','${op}','route_id','${route}','started_at','2026-10-20T17:00:00Z','status','active')),jsonb_build_object('table','prospects','id','p','row',jsonb_build_object('id','p')),jsonb_build_object('table','stores','id','s','row',jsonb_build_object('id','s'))))$$;
+ create function list_sync_device_health() returns jsonb language sql stable as $$select '{"devices":[]}'::jsonb$$;
+ insert into user_profiles values('${seller}','Prospector QA','QA',true,null),('${other}','Foreign','Foreign',true,null);
+ insert into roles values('${route}','Prospector',null);insert into user_roles values('${seller}','${route}',null),('${other}','${route}',null);
+ insert into operators values('${op}',true),('${foreign}',true);
+ insert into user_operator_memberships values('${seller}','${op}',true),('${other}','${foreign}',true);
+ insert into prospector_day_itineraries values('${route}','${seller}','${op}','2026-10-20','{}',now()),('${route}','${seller}','${op}','2026-10-19','{}',now()),('${route}','${seller}','${foreign}','2026-10-20','{}',now()),('${route}','${other}','${foreign}','2026-10-20','{}',now());
+ insert into route_daily_orders values('${route}','${seller}','${op}','2026-10-20','{}',true);
+ grant usage on schema public,auth,sync_private to authenticated;grant select on all tables in schema public to authenticated;`);
+ const sql=fs.readFileSync('supabase/migrations/20261026230723_monitor_active_route.sql','utf8');await db.exec(sql);await db.exec(sql);
+ const actor=async id=>{await db.exec('reset role');await db.query("select set_config('test.actor',$1,false)",[id??'']);await db.exec('set role authenticated');};
+ await actor(admin);const result=(await db.query('select operational_monitor_snapshot($1) r',[admin])).rows[0].r;
+ assert.equal(result.routePlanningProtocol,1);assert.equal(result.workers.length,1);assert.equal(result.rows.length,8);
+ assert.equal(result.rows.filter(e=>e.table==='prospector_day_itineraries').length,1);assert.equal(result.rows.filter(e=>e.table==='route_daily_orders').length,1);
+ assert.ok(result.rows.some(e=>e.table==='prospects'));assert.ok(result.rows.every(e=>e.row.id===e.id));
+ assert.equal(result.rows.filter(e=>e.table==='routes').length,1);
+ assert.equal(result.rows.find(e=>e.table==='routes').row.id,route);
+ assert.equal(result.rows.filter(e=>e.table==='route_stores').length,1);
+ assert.equal(result.rows.find(e=>e.table==='stores'&&e.id===seller).row.store_locations.length,1);
+ assert.equal(new Set(result.rows.map(e=>e.table+':'+e.id)).size,result.rows.length);
+ await assert.rejects(db.query('select operational_monitor_snapshot($1)',[seller]),{code:'42501'});
+ await actor(seller);await assert.rejects(db.query('select operational_monitor_snapshot($1)',[seller]),{code:'42501'});
+ await actor('');await assert.rejects(db.query('select operational_monitor_snapshot($1)',[admin]),{code:'42501'});
+ await db.exec('reset role');const def=(await db.query("select provolatile,prosecdef from pg_proc where proname='operational_monitor_snapshot'")).rows[0];assert.equal(def.provolatile,'s');assert.equal(def.prosecdef,false);
+ assert.equal((await db.query('select count(*)::int n from prospector_day_itineraries')).rows[0].n,4);
+ console.log('PASS: active fixed route without assignment, scoped route/stop/location catalog, unique snapshot rows; real read-only STABLE/INVOKER monitoring snapshot, same-day confirmed orders, common operator/worker boundaries, prospects, complete row IDs, permission denial and migration replay.');
+ }finally{await db.close();}}
+run().catch(e=>{console.error(e);process.exitCode=1;});
+
+

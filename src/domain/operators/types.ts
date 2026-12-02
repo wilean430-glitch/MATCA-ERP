@@ -20,7 +20,7 @@ export type SettlementStatus = (typeof settlementStatuses)[number];
 export type OperatorMovementType = (typeof operatorMovementTypes)[number];
 
 export const OperatorSchema = z.object({
-  id: z.string().uuid().optional(),
+  id: z.guid().optional(),
   code: z.string().trim().min(1, 'Codigo obligatorio'),
   name: z.string().trim().min(1, 'Nombre obligatorio'),
   type: z.enum(operatorTypes).default('PARTNER'),
@@ -32,9 +32,9 @@ export const OperatorSchema = z.object({
 });
 
 export const OperatorProductSchema = z.object({
-  id: z.string().uuid().optional(),
-  operator_id: z.string().uuid(),
-  product_id: z.string().uuid(),
+  id: z.guid().optional(),
+  operator_id: z.guid(),
+  product_id: z.guid(),
   can_sell: z.boolean().default(true),
   can_load: z.boolean().default(true),
   active: z.boolean().default(true),
@@ -43,10 +43,10 @@ export const OperatorProductSchema = z.object({
 });
 
 export const CommercialAgreementSchema = z.object({
-  id: z.string().uuid().optional(),
-  owner_operator_id: z.string().uuid(),
-  seller_operator_id: z.string().uuid(),
-  product_id: z.string().uuid().nullable().optional(),
+  id: z.guid().optional(),
+  owner_operator_id: z.guid(),
+  seller_operator_id: z.guid(),
+  product_id: z.guid().nullable().optional(),
   rule_type: z.enum(agreementRuleTypes),
   rule_value: z.number().nonnegative(),
   active: z.boolean().default(true),

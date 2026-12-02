@@ -1,0 +1,9 @@
+{
+  "passed": true,
+  "checks": [
+    "burst refresh coalesced",
+    "same DOM while pending",
+    "temporary failure keeps view",
+    "retry recovers"
+  ]
+}

@@ -1,0 +1,58 @@
+const fs=require('node:fs'),assert=require('node:assert/strict'),{randomUUID}=require('node:crypto');
+async function run(){
+ const {PGlite}=await import('@electric-sql/pglite'),db=new PGlite();
+ const admin=randomUUID(),seller=randomUUID(),other=randomUUID(),op=randomUUID(),route=randomUUID(),storeIds=Array.from({length:5},randomUUID);
+ try{
+  const baseline=fs.readFileSync('scripts/test-prospector-itinerary-postgres.cjs','utf8');
+  const setup=baseline.slice(baseline.indexOf(' await db.exec(`'),baseline.indexOf(' const actor='));
+  await new (Object.getPrototypeOf(async function(){}).constructor)('db','fs','randomUUID','admin','seller','other','op','route','storeIds',setup)(db,fs,randomUUID,admin,seller,other,op,route,storeIds);
+  await db.exec(`alter table visits add column final_outcome text; alter table stores add column code text;
+    alter table routes add column name text; alter table user_profiles add column display_name text,add column full_name text;
+    create table store_locations(id uuid,store_id uuid,deleted_at timestamptz);
+    grant select on store_locations to authenticated;`);
+  const trial=fs.readFileSync('supabase/migrations/20261020201208_prospect_trial_review.sql','utf8');
+  await db.exec(trial.slice(trial.indexOf('create or replace function sync_private.guard_prospect_trial_review()'),trial.indexOf('drop trigger if exists guard_prospect_trial_review')));
+  await db.exec(fs.readFileSync('supabase/migrations/20261103230432_visit_recovery_requests.sql','utf8'));
+  const dates=(await db.query("select ((clock_timestamp() at time zone 'America/Mexico_City')::date-1)::text yesterday,((clock_timestamp() at time zone 'America/Mexico_City')::date)::text tomorrow")).rows[0];
+  const days=['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];const weekday=d=>days[new Date(d+'T12:00:00Z').getUTCDay()];
+  const target=randomUUID(); await db.query('update routes set visit_day=$1 where id=$2',[weekday(dates.yesterday),route]);
+  await db.query('insert into routes(id,owner_operator_id,default_seller_id,visit_day,is_active,name) values($1,$2,$3,$4,true,$5)',[target,op,seller,weekday(dates.tomorrow),'Ruta de recuperación']);
+  const actor=async(id)=>{await db.exec('reset role');await db.query("select set_config('test.actor',$1,false)",[id??'']);await db.exec('set role authenticated');};
+  const source={seller_id:seller,operator_id:op,store_id:storeIds[0],source_route_id:route,source_date:dates.yesterday,source_visit_id:null,reason:'not_reached',proposed_date:dates.tomorrow,note:'Pendiente autorizado para prueba local'};
+  const request=async(p=source)=>(await db.query('select to_jsonb(public.request_visit_recovery($1::jsonb)) r',[JSON.stringify(p)])).rows[0].r;
+  const review=async(r,decision='approved',date=dates.tomorrow,rt=target)=>(await db.query('select to_jsonb(public.review_visit_recovery($1,$2,$3,$4,$5,$6)) r',[r.id,r.revision,decision,date,rt,'Revisión local'])).rows[0].r;
+  await actor(seller); const r=await request(); assert.equal(r.created_by,seller);assert.equal(r.status,'pending');
+  assert.equal((await request()).id,r.id,'idempotent retry');
+  assert.equal(Number((await db.query('select count(*) n from visit_recoveries')).rows[0].n),1);
+  await assert.rejects(review(r),{code:'PT409'},'prospector cannot approve');
+  await assert.rejects(request({...source,store_id:storeIds[1],seller_id:other}),{code:'42501'});
+  await actor(other);assert.equal((await db.query('select * from visit_recoveries')).rows.length,0);await assert.rejects(request(),{code:'42501'});
+  await actor(admin); await assert.rejects(review(r,'approved',dates.tomorrow,route),{code:'23514'},'wrong weekday rejected');
+  const approved=await review(r);assert.equal(approved.revision,2);assert.equal(approved.reviewed_by,admin);
+  await assert.rejects(review(r),{code:'PT409'},'stale revision');
+  await assert.rejects(db.query('update visit_recoveries set seller_id=$1 where id=$2',[admin,r.id]),{code:'23514'});
+  await assert.rejects(db.query('delete from visit_recoveries where id=$1',[r.id]),{code:'42501'});
+  await assert.rejects(db.query('insert into visit_recovery_audit(recovery_id,operator_id,actor_id,confirmed_value) values($1,$2,$3,$4)',[r.id,op,admin,'{}']),{code:'42501'});
+  const snapshot=(await db.query('select public.visit_recovery_snapshot() r')).rows[0].r; assert.equal(snapshot.actor_id,admin);assert.equal(snapshot.requests.length,1);assert.equal(snapshot.requests[0].store.id,storeIds[0]);
+  await actor(seller); const due=(await db.query('select * from sync_private.prospector_day_stores($1,$2,$3)',[target,seller,dates.tomorrow])).rows;
+  assert.equal(due.filter(d=>d.store_id===storeIds[0]).length,1,'extra stop exists only on approved date');
+  assert.equal((await db.query('select * from sync_private.prospector_day_stores($1,$2,$3)',[target,seller,dates.yesterday])).rows.some(d=>d.store_id===storeIds[0]),false);
+  await db.exec('reset role');
+  const closed=randomUUID(); await db.query("insert into visits(id,seller_id,operator_id,store_id,route_id,status,arrival_at,departure_at,created_at,final_outcome) values($1,$2,$3,$4,$5,'cerrada',($6::date+time '12:00') at time zone 'America/Mexico_City',($6::date+time '12:10') at time zone 'America/Mexico_City',clock_timestamp(),'TIENDA_CERRADA')",[closed,seller,op,storeIds[1],route,dates.yesterday]);
+  await actor(seller); const failed=await request({...source,store_id:storeIds[1],reason:'temporarily_closed',source_visit_id:closed}); assert.ok(failed.id);
+  await db.exec('reset role');const absent=randomUUID();await db.query("insert into visits(id,seller_id,operator_id,store_id,route_id,status,arrival_at,departure_at,created_at,final_outcome) values($1,$2,$3,$4,$5,'cerrada',($6::date+time '12:00') at time zone 'America/Mexico_City',($6::date+time '12:10') at time zone 'America/Mexico_City',clock_timestamp(),'NO_ESTABA_TENDERO')",[absent,seller,op,storeIds[2],route,dates.yesterday]);
+  await actor(seller);assert.ok((await request({...source,store_id:storeIds[2],reason:'shopkeeper_absent',source_visit_id:absent})).id);
+  await assert.rejects(request({...source,store_id:storeIds[1],source_date:dates.tomorrow}),{code:'23514'});
+  await db.exec('reset role');await db.query("update visits set final_outcome='VENTA_REALIZADA' where id=$1",[closed]);
+  await actor(seller);assert.equal((await request({...source,store_id:storeIds[1],reason:'temporarily_closed',source_visit_id:closed})).id,failed.id,'an acknowledged request is not recreated on retry');
+  const completed=randomUUID(); await db.exec('reset role');await db.query("insert into visits(id,seller_id,operator_id,store_id,route_id,status,arrival_at,departure_at,created_at,final_outcome) values($1,$2,$3,$4,$5,'cerrada',clock_timestamp(),clock_timestamp(),clock_timestamp(),'TIENDA_CERRADA')",[completed,seller,op,storeIds[0],target]);
+  await actor(admin);assert.equal((await db.query('select sync_private.recovery_completed_visit(r) v from visit_recoveries r where id=$1',[r.id])).rows[0].v,null,'closed facade is not attended');
+  await db.exec('reset role');await db.query("update visits set final_outcome='SIN_VENTA' where id=$1",[completed]);
+  await actor(admin);assert.equal((await db.query('select sync_private.recovery_completed_visit(r) v from visit_recoveries r where id=$1',[r.id])).rows[0].v,completed);
+  await assert.rejects(review(approved,'cancelled',null,null),{code:'PT409'},'completed visit cannot be moved or cancelled');
+  await db.exec('reset role');const original=(await db.query('select sequence from route_stores order by sequence')).rows.map(r=>r.sequence);assert.deepEqual(original,[1,2,3],'fixed route untouched');
+  assert.equal((await db.query("select count(*) n from pg_proc where pronamespace='public'::regnamespace and proname in ('visit_recovery_snapshot','request_visit_recovery','review_visit_recovery') and prosecdef")).rows[0].n,0);
+  console.log('PASS recovery database: scoped RLS, no privilege elevation, idempotency, CAS, immutable audit, source validation, date-specific calendar, no duplicate stop, closed attempt exclusion, history retained.');
+ }finally{await db.close();}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});

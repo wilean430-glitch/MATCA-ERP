@@ -1,0 +1,15 @@
+{
+  "passed": true,
+  "origin": "https://matca-pcbgw7xmh-matca-erp.vercel.app",
+  "release": "2026.11.18-denue.persistence.1",
+  "offlineAssets": 178,
+  "entry": "/assets/index-DlG40Ghr.js",
+  "entrySha256": "f0788ee1593a1e5130fbcbd643dc3726d311472b26c196232282427aaf327212",
+  "swSha256": "9052d327b606e5fc97a6cfd710f233a5261e1008123f3a2ef775fd3acd1bd980",
+  "authenticatedApi": true,
+  "managerAndFieldRoutes": true,
+  "realFirstSaleMarker": true,
+  "existingPersonalItineraryPreserved": true,
+  "demoArtifactsAbsent": true,
+  "verifiedAt": "2026-11-18T21:21:00.647Z"
+}

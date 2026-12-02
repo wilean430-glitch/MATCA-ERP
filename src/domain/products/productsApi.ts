@@ -1,7 +1,6 @@
 import { supabase } from '@/lib/supabase/client';
 import { Product, ProductCreate, ProductUpdate } from './types';
-import { cacheProducts, getCachedProducts } from '@/lib/offline/localInventoryRepository';
-import { enqueueOfflineOperation } from '@/lib/offline/sync-engine';
+import { cacheProducts, getCachedProducts, savePendingProduct } from '@/lib/offline/localInventoryRepository';
 import { createLocalId } from '@/lib/offline/offlineTypes';
 
 function normalizeNullableText(value: unknown) {
@@ -72,7 +71,12 @@ export async function getProducts(): Promise<Product[]> {
         // swallow cache errors
         console.warn('cacheProducts failed', e);
       }
-      return data as Product[];
+      const cached = await getCachedProducts();
+      const pending = new Map(cached.filter(row => ['pending', 'syncing', 'error', 'waiting_for_dependency'].includes(String(row.sync_status))).map(row => [String(row.id ?? row.local_id), row]));
+      const visible = data.map(row => pending.get(String(row.id)) ?? row);
+      // Keep newly created offline products visible while their first upload is pending.
+      for (const row of pending.values()) if (!row.remote_id && !visible.some(item => String(item.id) === String(row.id))) visible.push(row);
+      return visible as unknown as Product[];
     }
     return [];
   } catch (err) {
@@ -109,31 +113,23 @@ export async function getProductById(id: string): Promise<Product | null> {
 
 export async function createProduct(payload: ProductCreate) {
   const now = new Date().toISOString();
+  const localId = String((payload as Record<string, unknown>).id ?? createLocalId('product'));
   const final = normalizeProductPayload({
     ...payload,
+    id: localId,
     created_at: (payload as any).created_at ?? now,
     updated_at: now,
   } as Record<string, unknown>);
 
-  const { data, error } = await supabase.from('products').insert(final).select();
+  if (!navigator.onLine && Number(final.current_stock)>0) throw new Error('Conectate para registrar las existencias iniciales en bodega. El formulario se conserva.');
+  const result = navigator.onLine ? await supabase.rpc('save_product_with_inventory', { p_product: final, p_expected_version: null }) : null;
+  const data = result?.data ? [result.data] : null;
+  const error = result?.error ?? (!navigator.onLine ? {code:'OFFLINE',message:'Sin conexion'} : null);
+  if (error && error.code !== 'OFFLINE') throw new Error(error.code==='23505' ? 'Ya existe un producto con ese SKU. Buscalo y editalo; no se creo otra copia.' : error.message);
   if (error) {
     // enqueue offline operation and return a local simulated result instead of throwing
-    const localId = String((payload as any).id ?? createLocalId('product'));
     const simulated = { ...(final as Record<string, unknown>), id: localId, remote_id: null };
-    await enqueueOfflineOperation({
-      localId,
-      entityName: 'product',
-      tableName: 'products',
-      operation: 'upsert',
-      payload: simulated,
-    });
-    try {
-      // cache simulated product locally
-      // @ts-ignore
-      await cacheProducts([simulated]);
-    } catch (e) {
-      console.warn('cacheProducts failed', e);
-    }
+    await savePendingProduct(simulated, 'upsert', simulated);
     return [(simulated as unknown) as Product];
   }
 
@@ -150,28 +146,47 @@ export async function createProduct(payload: ProductCreate) {
   return data as Product[];
 }
 
-export async function updateProduct(id: string, payload: ProductUpdate) {
-  const normalizedPayload = normalizeProductPayload({ ...payload, updated_at: new Date().toISOString() });
+export async function updateProduct(id: string, payload: ProductUpdate, expectedVersion?: string | null) {
+  const provided = Object.fromEntries(Object.entries(payload).filter(([, value]) => value !== undefined));
+  const normalized = normalizeProductPayload({ ...provided, updated_at: new Date().toISOString() });
+  const fields = new Set([...Object.keys(provided), 'updated_at']);
+  if ('item_type' in provided || 'is_raw_material' in provided) {
+    fields.add('item_type');
+    fields.add('is_raw_material');
+    fields.add('is_sellable');
+  }
+  const normalizedPayload = Object.fromEntries(Object.entries(normalized).filter(([field]) => fields.has(field)));
+  if ('current_stock' in normalizedPayload) {
+    if (!navigator.onLine) throw new Error('Conectate para actualizar el conteo fisico de bodega. No se cambio solo el catalogo.');
+    const existing = await getProductById(id);
+    if (!existing) throw new Error('No se encontro el producto para confirmar sus existencias.');
+    const {data,error}=await supabase.rpc('save_product_with_inventory',{p_product:{...normalizedPayload,id},p_expected_version:expectedVersion ?? (existing as Product & {updated_at?:string}).updated_at});
+    if(error) throw new Error(error.code==='PT409' ? 'El producto cambio desde que abriste el formulario. Actualiza y vuelve a guardar.' : error.message);
+    if(!data?.id) throw new Error('El servidor no confirmo el producto y su inventario. Revisa antes de reintentar.');
+    await cacheProducts([data]);return [data as Product];
+  }
+  for (const field of ['name', 'sku']) {
+    if (field in normalizedPayload && !String(normalizedPayload[field]).trim()) {
+      throw new Error('El nombre y SKU del producto no pueden quedar vacios.');
+    }
+  }
+  const pending = (await getCachedProducts()).find(row => String(row.id ?? row.local_id) === id && ['pending', 'syncing', 'error', 'waiting_for_dependency'].includes(String(row.sync_status)));
+  if (pending) {
+    const simulated = { ...pending, ...normalizedPayload, id };
+    await savePendingProduct(simulated, 'update', { ...normalizedPayload, id });
+    return [simulated as unknown as Product];
+  }
   const { data, error } = await supabase.from('products').update(normalizedPayload).eq('id', id).select();
   if (error) {
-    // enqueue offline operation and return simulated local result
+    const existing = await getProductById(id);
+    if (!existing) throw error;
     const localId = String((payload as any).id ?? id ?? createLocalId('product'));
-    const simulated = { ...(normalizedPayload as Record<string, unknown>), id: localId };
-    await enqueueOfflineOperation({
-      localId,
-      entityName: 'product',
-      tableName: 'products',
-      operation: 'upsert',
-      payload: simulated,
-    });
-    try {
-      // @ts-ignore
-      await cacheProducts([simulated]);
-    } catch (e) {
-      console.warn('cacheProducts failed', e);
-    }
+    const simulated = { ...existing, ...normalizedPayload, id: localId };
+    await savePendingProduct(simulated, 'update', { ...normalizedPayload, id: localId });
     return [(simulated as unknown) as Product];
   }
+
+  if (!data?.length) throw new Error('No se encontro el producto o no tienes permiso para modificarlo.');
 
   if (data) {
     try {

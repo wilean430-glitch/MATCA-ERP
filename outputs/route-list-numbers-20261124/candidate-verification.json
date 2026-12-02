@@ -1,0 +1,13 @@
+{
+  "passed": true,
+  "origin": "https://matca-5f2n18s2k-matca-erp.vercel.app",
+  "release": "2026.11.24-route.list.numbers.1",
+  "routeAsset": "/assets/RoutesPage-BdD2gKGu.js",
+  "routeSha256": "3badfd8775af6ddf76674b485ca311362c87aeca886e70f646f5b1a1c9a9de2a",
+  "entry": "/assets/index-C1xKk7DZ.js",
+  "entrySha256": "4b8db803279ccbc3010bd23dc6cd851d9291d26d226618c9b632e20e2f3b41c8",
+  "swSha256": "82a479542fa3b50c1b352faaef9e2fd44cd4cd3d83eaffa1395bf34d2e2e7390",
+  "offlineAssets": 178,
+  "actualListNumberingVerified": true,
+  "verifiedAt": "2026-11-24T20:03:51.605Z"
+}

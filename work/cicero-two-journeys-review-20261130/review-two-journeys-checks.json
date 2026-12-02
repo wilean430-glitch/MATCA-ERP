@@ -1,0 +1,34 @@
+{
+  "status": "READY_FOR_REVIEW_NOT_APPLIED",
+  "published": false,
+  "supabaseApplied": false,
+  "baseline": "2026.11.30-liquidation.historical.reconciliation.1",
+  "checks": {
+    "recoveryPostgres": 25,
+    "priorHistoricalPostgres": 21,
+    "domainPassed": true,
+    "detailScreenPassed": true,
+    "browserWidths": [
+      320,
+      390,
+      1280
+    ],
+    "workerViewPassed": true,
+    "typecheckPassed": true,
+    "buildPassed": true
+  },
+  "sourceHashes": {
+    "src/domain/routes/recoveredJourney.ts": "d6a35ef62532ab066e85d517cc22e6af5f5e472c94288a8bc97aaec32d4c71f1",
+    "src/features/liquidations/recoveredJourneys.ts": "c27243a73da5eef491e2a88e4722f0590b8c29afa0c32c3104e81c7712379818",
+    "src/features/liquidations/RecoveredJourneyReceipt.tsx": "7a6d82d58182bc3585745715e6068a48c72affd2941c798b3f7ea30a1ae9757f",
+    "src/features/journeys/JourneyControlPanel.tsx": "da0749e3b067ddf4952d6fb0e66292b0867f9ab75679f8d869fa938f9bf9a9f4",
+    "src/pages/routeReceptionData.ts": "d49fd7a89616ef6cc78677e40a6001800462033ad311e5986d7f84bc9196572a",
+    "src/pages/RouteReceptionPage.tsx": "aa451b9c83fca9399faebdad94787c754a7764a840cdb0e6d87637e15614cabd",
+    "src/pages/RouteReceptionDetailPage.tsx": "a11f6a8f45602dc642b868ea226233ba019c2b124370f72a7b72fbd8ca6f14f6",
+    "supabase/patches/recover_journeys_without_closure.sql": "f2113fc2b3fdb902856c518a41d7fbd389b9baf712d88d26f2dcffb4f671e388",
+    "supabase/patches/guard_recovered_journey_history.sql": "e4e04201c2af9879caba2a9e0ec68525f71c711edac616600217001cd3bb5bb0",
+    "scripts/cicero-two-journeys-review.json": "8399f26bccaf76f979d0892d9007eced262d38e032cc608cea66f50f7ba8ab88",
+    "scripts/apply-two-journeys-ONLY-AFTER-APPROVAL.sql": "26175887789c8674001373eadabb46944b30e6b9dc17ae4bda0dd2d7fcaab221"
+  },
+  "dateSemanticsCorrection": "receivedAt remains null for recovered summaries: physical delivery date is unknown; administrative recording date is shown separately in detail."
+}

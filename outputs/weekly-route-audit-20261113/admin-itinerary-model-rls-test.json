@@ -1,0 +1,12 @@
+{
+  "passed": true,
+  "orderedStops": 36,
+  "excludesAngelitos": true,
+  "previousVisitsDoNotSkip": true,
+  "localPendingCloseCounts": true,
+  "resumesOpenVisit": true,
+  "noRouteSellerFlow": true,
+  "ownerOnlyRead": true,
+  "noClientWrites": true,
+  "noAnonymousRead": true
+}

@@ -1,0 +1,168 @@
+{
+  "fecha": "2026-12-01",
+  "modo": "Auditoría y propuesta; sin cambios en código de aplicación, registros alojados, migraciones ni publicación.",
+  "alcance": [
+    "rutas normales",
+    "combinaciones temporales",
+    "distintos prospectistas",
+    "permisos",
+    "GPS",
+    "servicio por calles",
+    "propuesta",
+    "confirmación",
+    "lectura posterior",
+    "fallos de red"
+  ],
+  "evidencia": "audit-results.json y audit-process.cjs; funciones actuales de Supabase guardadas como SQL de solo lectura. La reparación de políticas se probó exclusivamente en una base local descartable.",
+  "hallazgos": [
+    {
+      "id": "F0",
+      "prioridad": 1,
+      "explicacion": "El permiso de guardar/leer aún consulta la asignación permanente anterior. Calcular una combinación puede funcionar y guardarla fallar.",
+      "afecta": [
+        "public.prospector_day_itineraries políticas itinerary_read/insert/update",
+        "public.prospector_route_controls política control_read"
+      ],
+      "propuesta": "Reenlazar las cuatro políticas al permiso vigente, conservando identidad, rol, operador y fecha. Verificar lecturas y escrituras aisladas por persona."
+    },
+    {
+      "id": "F1",
+      "prioridad": 1,
+      "explicacion": "Se puede guardar un dibujo incompleto que el cliente no aceptará al recuperarlo.",
+      "afecta": [
+        "sync_private.guard_road_geometry",
+        "src/features/routes/roadRouteModel.ts::validRoadRoute"
+      ],
+      "propuesta": "Validación coherente de versión, coordenadas, paradas, tramos, métricas y límites; rechazar datos inválidos antes de guardar."
+    },
+    {
+      "id": "F2",
+      "prioridad": 1,
+      "explicacion": "Un cambio de coordenadas entre calcular y guardar no se comprueba al confirmar.",
+      "afecta": [
+        "sync_private.road_route_context",
+        "sync_private.guard_road_geometry",
+        "sync_private.guard_prospector_itinerary"
+      ],
+      "propuesta": "Comparar al confirmar el conjunto vigente de tiendas, GPS y bloqueos; pedir revisar la lista actualizada si hubo cambios, sin borrar el recorrido previo."
+    },
+    {
+      "id": "F3",
+      "prioridad": 2,
+      "explicacion": "La combinación consulta controles de optimización de la ruta principal, no los de todas las rutas que contiene.",
+      "afecta": [
+        "sync_private.road_route_context",
+        "sync_private.guard_prospector_itinerary",
+        "src/features/prospector/itineraryRepository.ts::readItineraryControl"
+      ],
+      "propuesta": "Unificar la regla de controles de las rutas fuente; recomendar respetar bloqueos explícitos y paradas fijadas de todas las fuentes presentes. No ampliar permisos de una ruta secundaria silenciosamente."
+    },
+    {
+      "id": "F4",
+      "prioridad": 2,
+      "explicacion": "Una tienda completada por otra persona después de confirmar la combinación figura terminada, pero el optimizador la trata como pendiente.",
+      "afecta": [
+        "sync_private.combination_value",
+        "sync_private.road_route_context",
+        "src/features/prospector/itineraryModel.ts::protectedStores"
+      ],
+      "propuesta": "Utilizar una misma definición de completada/en curso/fijada y mantener esas tiendas protegidas en cálculo, propuesta, guardado y reapertura. No alterar su historial."
+    },
+    {
+      "id": "F5",
+      "prioridad": 3,
+      "explicacion": "El motor admite 49 paradas; el creador de combinaciones puede reunir más.",
+      "afecta": [
+        "server/road-routing.js::validateRequest",
+        "src/features/routes/combinations/RouteCombinationAdmin.tsx",
+        "sync_private.route_combination_preview"
+      ],
+      "propuesta": "Mostrar el límite antes de solicitar GPS/servicio; ofrecer dividir un recorrido grande en bloques manteniendo todas las tiendas. El cálculo por bloques requiere una decisión explícita y pruebas del proveedor; nunca recortar silenciosamente."
+    },
+    {
+      "id": "F6",
+      "prioridad": 1,
+      "explicacion": "La recuperación de una respuesta perdida solo funciona para algunos tipos de error. Si la promesa de red lanza una excepción, no se consulta si el guardado ya se completó.",
+      "afecta": [
+        "src/features/prospector/itineraryRepository.ts::confirmProspectorItinerary"
+      ],
+      "propuesta": "Capturar ambas clases de fallo, consultar confirmación autoritativa y comprobar el contenido completo antes de reintentar, conservando revisión y cuenta."
+    },
+    {
+      "id": "F7",
+      "prioridad": 2,
+      "explicacion": "El acuse de guardado compara el momento del cálculo, pero no todos los datos del dibujo.",
+      "afecta": [
+        "src/features/prospector/itineraryRepository.ts::confirmProspectorItinerary.matches"
+      ],
+      "propuesta": "Comparar un contenido normalizado o huella de alcance, revisión, tiendas, coordenadas y geometría; no considerar la hora una prueba suficiente."
+    }
+  ],
+  "etapas": [
+    {
+      "numero": 1,
+      "nombre": "Permisos y contrato único",
+      "trabajo": [
+        "Corregir lectura/guardado de combinaciones",
+        "Unificar coordenadas y estados usados por cálculo/confirmación",
+        "Validar geometría y cambios de catálogo antes de persistir",
+        "Definir y respetar controles de fuentes"
+      ],
+      "supabase": "Sí: parche de políticas y funciones; sin cambiar relaciones de ventas, cobros, inventario, tiendas o rutas permanentes.",
+      "pruebas": [
+        "normal y combinada sin asignación permanente",
+        "dos prospectistas y cuenta ajena",
+        "operador distinto, fecha distinta y permiso desactivado",
+        "GPS de tienda y de prospecto",
+        "coordenadas cambiadas durante la propuesta"
+      ]
+    },
+    {
+      "numero": 2,
+      "nombre": "Guardado y recuperación confiables",
+      "trabajo": [
+        "Confirmación con revisión y prueba completa de lo guardado",
+        "Recuperación de respuesta perdida tanto estructurada como excepción",
+        "Conservar último recorrido confirmado si falla algo",
+        "Mensajes con causa y acción concreta",
+        "Manejo explícito del límite de paradas"
+      ],
+      "supabase": "La corrección mínima no necesita tablas nuevas. Si se opta por recibos duraderos de confirmación mediante RPC, proponer su alcance antes; no es obligatorio para diagnosticar ni para el arreglo inicial.",
+      "pruebas": [
+        "corte antes y después del commit",
+        "reintento idéntico",
+        "dos dispositivos con revisiones distintas",
+        "cache antigua y cambio de identidad",
+        "mismo orden con dibujo nuevo"
+      ]
+    },
+    {
+      "numero": 3,
+      "nombre": "Prueba completa antes de publicar",
+      "trabajo": [
+        "En una versión candidata: cargar → calcular → revisar → confirmar → guardar → cerrar → abrir → continuar",
+        "Comparar Monitoreo y celular",
+        "Prueba Android con pantalla bloqueada y reconexión",
+        "No publicar hasta revisión del usuario"
+      ],
+      "pruebas": [
+        "rutas normales y combinadas",
+        "visita a mitad de recorrido y fuera del orden",
+        "parada cerrada/fijada/terminada",
+        "sin GPS y proveedor fallando",
+        "día siguiente, sin señal y cambio de cuenta"
+      ]
+    }
+  ],
+  "proteccion": {
+    "datos": "No reescribir ni eliminar ventas, cobros, inventario o visitas. Mantener asignaciones y calendarios permanentes, exclusiones por fecha e historial.",
+    "permisos": "No desactivar RLS ni usar credenciales privilegiadas en el teléfono. Probar denegación de cuenta/operador ajenos.",
+    "compatibilidad": "Mantener formatos existentes y transición compatible con teléfonos en una versión anterior; no limpiar IndexedDB para ocultar el problema.",
+    "riesgos": "Cambiar políticas afecta lecturas y guardado; reforzar validación puede detectar dibujos antiguos inválidos. Preservar su orden y solicitar recálculo con explicación, sin borrar el registro."
+  },
+  "limitesDeLaRevision": [
+    "Servicio externo de calles simulado de forma controlada en los ensayos del motor; no se usaron ubicaciones reales en llamadas nuevas al proveedor.",
+    "No se realizó una jornada real en Android ni se ingresó al perfil real de Cicero.",
+    "La copia local demuestra fallos concretos y propuestas; no garantiza ausencia absoluta de fallos futuros."
+  ]
+}
