@@ -1,5 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),vm=require('node:vm'),ts=require('typescript'),crypto=require('node:crypto');
-const file='work/production-reads-review-20261107/src/features/production/staffApi.ts';
+fs.mkdirSync('outputs/production-reads-review-20261107',{recursive:true});
+const file='src/features/production/staffApi.ts';
 const saved=new Map(),calls=[];let actor='worker',mode='normal',confirmed=[];
 const storage={get length(){return saved.size},key:i=>[...saved.keys()][i]??null,getItem:k=>saved.get(k)??null,setItem:(k,v)=>saved.set(k,v),removeItem:k=>saved.delete(k)};
 const snapshot=(view,args)=>({actor_id:actor,view,task_id:args?.p_task??null,worker_id:args?.p_worker??null,staff:[],tasks:[],products:[],weeks:[],payments:view==='pay'||view==='full'?confirmed.map(id=>({id})):[],requests:[]});

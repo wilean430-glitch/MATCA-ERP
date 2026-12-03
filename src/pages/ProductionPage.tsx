@@ -4,15 +4,12 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import ProductionTable from '@/features/production/ProductionTable';
 import { listProductionOrders, type ProductionOrder, type ProductionOrderStatus } from '@/features/production/productionRepository';
 import { productionStatusOptions } from '@/features/production/productionStatus';
-import { useAuth } from '@/app/providers/AuthProvider';
-import { StaffWorkspace } from '@/features/production/StaffWorkspace';
-import { StaffAdmin } from '@/features/production/StaffAdmin';
+import { ConnectedProductionPage } from '@/features/production/connected/ConnectedProduction';
 
 type ToastState = { type: 'success' | 'error'; message: string };
 
 export function ProductionPage() {
-  const { roles } = useAuth();
-  return roles.includes('Produccion') && !roles.includes('Administrador') && !roles.includes('Supervisor') ? <StaffWorkspace /> : <StaffAdmin mode="orders" />;
+  return <ConnectedProductionPage />;
 }
 
 export function ProductionLegacyPage() {

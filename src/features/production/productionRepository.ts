@@ -4,6 +4,8 @@ import { applyProductionCompletionToInventory } from '@/lib/offline/localInvento
 import { withLocalOrderLock } from '@/lib/offline/localOrderLock';
 import { getWarehouseScope, listWarehouseOrders, saveWarehouseOrder } from '@/lib/offline/localWarehouseRepository';
 import { offlineDb } from '@/lib/offline/db';
+import { assertWarehouseOrderBoundary, assertWarehouseProductBoundary } from '@/lib/offline/warehouseOrderBoundary';
+import { assertSyncIdentity } from '@/lib/offline/syncIdentity';
 
 const STORAGE_KEY = 'matca-production-orders';
 
@@ -45,8 +47,10 @@ export type CreateProductionOrderInput = {
 };
 
 export async function listProductionOrders() {
+  const scope = await getWarehouseScope();
   const shared = await listWarehouseOrders<ProductionOrder>('production');
-  const merged = new Map([...readOrders(), ...shared].map(order => [order.id, order]));
+  assertSyncIdentity(scope.identity);
+  const merged = new Map([...(scope.admin ? readOrders() : []), ...shared].map(order => [order.id, order]));
   return [...merged.values()].sort((left, right) => {
     const dateDiff = right.date.localeCompare(left.date);
     if (dateDiff !== 0) return dateDiff;
@@ -108,6 +112,7 @@ async function updateProductionStatus(id: string, nextStatus: ProductionOrderSta
   return offlineDb.transaction('rw', [offlineDb.warehouseOrders, offlineDb.warehouseMovements,
     offlineDb.products, offlineDb.inventory, offlineDb.inventoryApplications, offlineDb.syncQueue], async () => {
   const stored = await offlineDb.warehouseOrders.get(id);
+  const operatorId = assertWarehouseOrderBoundary(stored, id, 'production', scope);
   const currentOrder = (stored?.document as ProductionOrder | undefined) ?? readOrders().find(order => order.id === id);
 
   if (!currentOrder) {
@@ -125,6 +130,10 @@ async function updateProductionStatus(id: string, nextStatus: ProductionOrderSta
     if (!recipe) {
       throw new Error('No se puede finalizar: el producto no tiene una receta activa configurada.');
     }
+    if (recipe.ingredients.some(ingredient => !ingredient.rawMaterialId || !Number.isFinite(Number(ingredient.quantity)) || Number(ingredient.quantity) <= 0)) {
+      throw new Error('La receta contiene cantidades no válidas. Corrígela antes de finalizar; no se cambió inventario.');
+    }
+    await assertWarehouseProductBoundary([currentOrder.productId, ...recipe.ingredients.map(item => item.rawMaterialId)], operatorId);
 
     const inventoryResult = await applyProductionCompletionToInventory({
       productionId: currentOrder.id,

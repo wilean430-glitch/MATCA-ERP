@@ -5,7 +5,7 @@ import {createRequire} from 'node:module';
 import {createServer} from './compiled-browser-fixture.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require('C:/Users/Leonardo/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
-const sourceRoot=path.resolve('work/production-reads-review-20261107');
+const sourceRoot=path.resolve();
 const output='outputs/production-reads-review-20261107/regression';
 const main=`import React,{useState}from'react';import{createRoot}from'react-dom/client';import{MemoryRouter}from'react-router-dom';import{useArrivalDetection}from'@/features/seller/route-execution/useArrivalDetection';import{StaffWorkspace,useStaffWorkspace}from'@/features/production/StaffWorkspace';import{CommercialMapPage}from'@/pages/CommercialMapPage';import{QaAuthContext}from'@/app/providers/AuthProvider';import{setSyncIdentity}from'@/lib/offline/syncIdentity';import'@/styles/globals.css';
 window.qa={reads:[],hold:false,actor:'a',version:'Inicial',mapMounts:0,arrivals:0};

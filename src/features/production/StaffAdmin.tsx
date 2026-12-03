@@ -6,7 +6,7 @@ import { useAuth } from '@/app/providers/AuthProvider';
 import { productionAreas, staffDate, staffMoney, type ProductionArea, type TaskInput } from './staffApi';
 import { StaffFeedback, useStaffWorkspace } from './StaffWorkspace';
 
-export function StaffAdmin({ mode = 'orders', worker, section, embedded = false }: { mode?: 'orders' | 'team'; worker?: string; section?: 'team' | 'payments'; embedded?: boolean }) {
+export function StaffAdmin({ mode = 'orders', worker, section, embedded = false, excludePackCreation = false }: { mode?: 'orders' | 'team'; worker?: string; section?: 'team' | 'payments'; embedded?: boolean; excludePackCreation?: boolean }) {
   const [params, setParams] = useSearchParams();
   const tab = section ?? (mode === 'orders' ? 'tasks' : params.get('tab') === 'payments' ? 'payments' : 'team');
   const workspace = useStaffWorkspace(tab === 'tasks' ? 'orders' : tab === 'payments' ? 'pay' : 'team', undefined, worker);
@@ -33,6 +33,7 @@ export function StaffAdmin({ mode = 'orders', worker, section, embedded = false 
   const balanceByWorker=useMemo(()=>{const totals=new Map<string,number>();for(const week of data?.weeks??[])totals.set(week.worker_id,(totals.get(week.worker_id)??0)+Number(week.pending));return totals;},[data?.weeks]);
   const pageScope=JSON.stringify([data?.actor_id,tab,workerId]);
   const paymentPage=useListPage(data?.payments??[],pageScope);
+  const salaryHistoryPage=useListPage(data?.weeks??[],pageScope);
   const reversedTasks=useMemo(()=>data?.tasks.slice().reverse()??[],[data?.tasks]);
   const taskPage=useListPage(reversedTasks,pageScope);
   const balancePage=useListPage(data?.staff??[],pageScope);
@@ -40,14 +41,18 @@ export function StaffAdmin({ mode = 'orders', worker, section, embedded = false 
   const requests=useMemo(()=>data?.requests.filter(r=>requestStatus==='all'||r.status===requestStatus)??[],[data?.requests,requestStatus]);
   const requestPage=useListPage(requests,pageScope+requestStatus);
   const selected = peopleById.get(workerId);
+  useEffect(() => {
+    if (excludePackCreation && selected?.area === 'pack') { setWorkerId(''); setProductId(''); }
+  }, [excludePackCreation, selected?.area]);
   useEffect(() => { if (selected?.area) setArea(selected.area); }, [workerId, selected?.area]);
   const operatorId = selected?.operator_id ?? currentOperator?.id ?? data?.default_operator_id ?? '';
   const products = data?.products.filter(p => p.operator_id === operatorId) ?? [];
   const eligibleOutputs = products.filter(p => selected?.area === 'pack' ? p.sellable : !p.sellable);
-  const workers = <select required value={workerId} onChange={e => { setWorkerId(e.target.value); setProductId(''); setConfirmPayment(false); }}><option value="">Seleccionar persona</option>{data?.staff.map(s => <option key={s.user_id} value={s.user_id}>{s.name}{s.area ? ` · ${productionAreas[s.area]}` : ' · Sin área'}</option>)}</select>;
+  const workers = <select required value={workerId} onChange={e => { setWorkerId(e.target.value); setProductId(''); setConfirmPayment(false); }}><option value="">Seleccionar persona</option>{data?.staff.filter(s => !excludePackCreation || s.area !== 'pack').map(s => <option key={s.user_id} value={s.user_id}>{s.name}{s.area ? ` · ${productionAreas[s.area]}` : ' · Sin área'}</option>)}</select>;
   const weekBalance = data?.weeks.find(w => w.worker_id === workerId && w.week === (payWeek || data.week));
   async function create(e: FormEvent) {
     e.preventDefault();
+    if (excludePackCreation && selected?.area === 'pack') return;
     await run({ action: 'create', worker_id: workerId, product_id: productId, target: Number(target), due_date: date || data?.today, inputs, instructions }, () => { setNewOrder(false); setTarget(''); setInputs([{ product_id: '', quantity: 1 }]); });
   }
   function submitPayment(e: FormEvent) { e.preventDefault(); setConfirmPayment(true); }
@@ -82,6 +87,7 @@ export function StaffAdmin({ mode = 'orders', worker, section, embedded = false 
         {confirmPayment ? <div className="staff-notice">¿Confirmas que entregaste {staffMoney(Number(amount))} a {selected?.name}?<div className="staff-actions"><button className="button-secondary" type="button" disabled={busy} onClick={() => setConfirmPayment(false)}>Volver</button><button className="button-primary" type="button" disabled={busy} onClick={() => void run({ action: 'payment', worker_id: workerId, week: payWeek || data.week, amount: Number(amount), kind, note }, () => { setConfirmPayment(false); setAmount(''); setNote(''); })}><Check size={16} /> Confirmar entrega</button></div></div> : <button className="button-primary" disabled={busy || !weekBalance}><Wallet size={16} /> Revisar pago</button>}
       </form>
       <section className="staff-section"><h2>Solicitudes de adelanto</h2><label>Mostrar solicitudes<select aria-label="Filtrar solicitudes" value={requestStatus} onChange={e=>setRequestStatus(e.target.value)}><option value="all">Todas</option><option value="pending">Pendientes</option><option value="paid">Entregadas</option><option value="rejected">Rechazadas</option></select></label>{!requests.length && <p className="staff-empty">No hay solicitudes.</p>}{requestPage.visible.map(r => <div className="staff-request" key={r.id}><div className="staff-between"><strong>{peopleById.get(r.worker_id)?.name}</strong><span>{staffMoney(Number(r.amount))}</span></div><p className="staff-muted">Semana del {staffDate(r.week)} · {r.status === 'pending' ? 'Pendiente' : r.status === 'paid' ? 'Entregada' : 'Rechazada'}</p><p>{r.note}</p>{r.status === 'pending' && <div className="staff-actions"><button className="button-secondary" disabled={busy} onClick={() => { if(window.confirm('¿Rechazar esta solicitud?')) void run({ action: 'reject', worker_id: r.worker_id, week: r.week, request_id: r.id }); }}>Rechazar</button><button className="button-primary" disabled={busy} onClick={() => { if(window.confirm(`¿Confirmas que ya entregaste ${staffMoney(Number(r.amount))}?`)) void run({ action: 'payment', worker_id: r.worker_id, week: r.week, request_id: r.id, amount: Number(r.amount), kind: 'advance', note: r.note }); }}>Registrar entrega</button></div>}</div>)}<ListPagination pagination={requestPage} label="Paginación de solicitudes"/></section>
+      <section className="staff-section"><h2>Sueldos por semana</h2>{salaryHistoryPage.visible.map(w => <div className="staff-line" key={w.worker_id+':'+w.week}><div>{peopleById.get(w.worker_id)?.name}<small>Semana del {staffDate(w.week)} · Pagado {staffMoney(Number(w.paid))} · Pendiente {staffMoney(Number(w.pending))}</small></div><strong>{staffMoney(Number(w.salary))}</strong></div>)}<ListPagination pagination={salaryHistoryPage} label="Paginación de sueldos por semana"/></section>
       <section className="staff-section"><h2>Historial de pagos</h2>{paymentPage.visible.map(p => <div className="staff-line" key={p.id}><div>{peopleById.get(p.worker_id)?.name}<small>{p.kind === 'advance' ? 'Adelanto' : 'Sueldo'} · {staffDate(p.created_at)} · Semana del {staffDate(p.week)}{p.note && ` · ${p.note}`}</small></div><strong>{staffMoney(Number(p.amount))}</strong></div>)}<ListPagination pagination={paymentPage} label="Paginación de pagos"/></section>
     </section>}
   </div>;
