@@ -22,6 +22,7 @@ export function alignToTrialDay(date: string, visitDay: unknown) {
   return addCalendarDays(date, (expected - new Date(date + 'T12:00:00Z').getUTCDay() + 7) % 7);
 }
 export function trialSchedule(prospect: Row, visits: Row[] = [], workDate = businessDateKey()) {
+  const visitDate = (visit: Row) => calendarDate(visit.recovery_calendar_date) ?? calendarDate(visit.combination_calendar_date) ?? calendarDate(visit.arrival_at ?? visit.created_at);
   const start = calendarDate(prospect.first_sale_at ?? prospect.trial_started_at);
   const visitDay = trialDay(prospect.visit_day);
   const firstDue = start ? alignToTrialDay(addCalendarDays(start, 14), visitDay) : null;
@@ -29,11 +30,9 @@ export function trialSchedule(prospect: Row, visits: Row[] = [], workDate = busi
   const closed = canonicalCommercialRows(visits).filter(visit =>
     visit.seller_id === prospect.prospectist_user_id && visit.store_id === prospect.store_id
     && !visit.sync_unavailable_at && Boolean(visit.departure_at) && ['cerrada', 'completada', 'completed', 'closed'].includes(String(visit.status))
-    && !['TIENDA_CERRADA', 'TENDERO_AUSENTE', 'NO_ESTABA_TENDERO'].includes(String(visit.final_outcome).toUpperCase())
-    && calendarDate(visit.arrival_at ?? visit.created_at)
-    && calendarDate(visit.arrival_at ?? visit.created_at)! <= workDate
-    && weekdayForDate(calendarDate(visit.recovery_calendar_date ?? visit.arrival_at ?? visit.created_at)!) === visitDay)
-    .map(visit => ({ visit, date: calendarDate(visit.recovery_calendar_date ?? visit.arrival_at ?? visit.created_at)! }))
+    && visitDate(visit)
+    && weekdayForDate(visitDate(visit)!) === visitDay)
+    .map(visit => ({ visit, date: visitDate(visit)! }))
     .filter(item => item.date <= workDate)
     .sort((a, b) => a.date.localeCompare(b.date));
   const first = firstDue ? closed.find(item => item.date >= firstDue) : undefined;

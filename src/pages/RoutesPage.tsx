@@ -1,8 +1,10 @@
+import { saveFixedRoute } from '@/domain/routes/fixedRouteEditor';
 import { deferredPage as lazy } from '@/app/deferredPage';
 import { Link } from 'react-router-dom';
 import { FormEvent, Suspense, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowRight, CalendarDays, Check, ChevronDown, LocateFixed, MapPin, MoreHorizontal, Pencil, Plus, RotateCcw, Route as RouteIcon, Save, Store as StoreIcon, Trash2, UserRound, X } from 'lucide-react';
 import { routeMapStops } from '@/features/routes/routeMapModel';
+import { routeWeekPresentation } from '@/features/routes/routeWeekPresentation';
 import { useDailyRoutePlan } from '@/features/routes/useDailyRoutePlan';
 import { RouteRemovalDialog } from '@/features/routes/RouteRemovalDialog';
 import './routes-page.css';
@@ -326,7 +328,7 @@ export function RoutesPage() {
       return;
     }
 
-    const { data: createdRoute, error } = await supabase
+    const { error } = await supabase
       .from('routes')
       .insert({
         code: routeCode.trim(),
@@ -345,23 +347,11 @@ export function RoutesPage() {
       return;
     }
 
-    if (routeDefaultSellerId && createdRoute?.id) {
-      try {
-        await assignSellerToRoute(createdRoute.id, routeDefaultSellerId, getTodayDateKey());
-      } catch (assignmentError) {
-        setMessage(
-          `Ruta creada, pero no se pudo activar para hoy: ${getRouteAssignmentErrorMessage(assignmentError)}`,
-        );
-        await loadRoutes();
-        return;
-      }
-    }
-
     const { error: trialProcessError } = await supabase.rpc('process_matured_prospect_trials', { target_prospectist_id: null });
 
     setMessage(trialProcessError
       ? `Ruta creada, pero no se pudo procesar la lista de espera: ${trialProcessError.message}`
-      : routeDefaultSellerId ? 'Ruta creada y activada para hoy. Se reviso la lista de espera.' : 'Ruta creada correctamente. Se reviso la lista de espera.');
+      : routeDefaultSellerId ? 'Ruta creada con vendedor fijo. Aparecerá en su día de visita. Se reviso la lista de espera.' : 'Ruta creada correctamente. Se reviso la lista de espera.');
     setRouteCode('');
     setFirstVisitDate('');
     setRouteName('');
@@ -406,41 +396,18 @@ export function RoutesPage() {
       return;
     }
 
-    const { error } = await supabase
-      .from('routes')
-      .update({
-        code: editRouteCode.trim(),
-        name: editRouteName.trim(),
-        visit_day: editRouteVisitDay || null,
-        max_stores: parseOptionalPositiveInteger(editRouteMaxStores),
-        default_seller_id: editRouteDefaultSellerId || null,
-      })
-      .eq('id', editingRouteId);
-
-    if (error) {
-      setMessage(error.message);
-      return;
-    }
-
     try {
-      if (editRouteDefaultSellerId) {
-        await assignSellerToRoute(editingRouteId, editRouteDefaultSellerId, getTodayDateKey());
-      } else {
-        await clearSellerFromRoute(editingRouteId);
-      }
-    } catch (assignmentError) {
-      setMessage(
-        `La ruta se actualizo, pero no se pudo guardar el responsable: ${getRouteAssignmentErrorMessage(assignmentError)}`,
-      );
-      await loadRoutes();
-      return;
-    }
+      await saveFixedRoute(editingRouteId, editRouteDefaultSellerId || null, {
+        code: editRouteCode.trim(), name: editRouteName.trim(), visit_day: editRouteVisitDay || null,
+        max_stores: parseOptionalPositiveInteger(editRouteMaxStores),
+      });
+    } catch (error) { setMessage(getRouteAssignmentErrorMessage(error)); return; }
 
     const { error: trialProcessError } = await supabase.rpc('process_matured_prospect_trials', { target_prospectist_id: null });
 
     setMessage(trialProcessError
       ? `Ruta actualizada, pero no se pudo procesar la lista de espera: ${trialProcessError.message}`
-      : editRouteDefaultSellerId ? 'Ruta actualizada y activada para hoy. Se reviso la lista de espera.' : 'Ruta actualizada correctamente. Se reviso la lista de espera.');
+      : editRouteDefaultSellerId ? 'Ruta actualizada con vendedor fijo. Aparecerá en su día de visita. Se reviso la lista de espera.' : 'Ruta actualizada correctamente. Se reviso la lista de espera.');
     cancelEditRoute();
     await loadRoutes();
   }
@@ -752,7 +719,7 @@ export function RoutesPage() {
     <div className="page routes-page">
       <p className="section-kicker">MODULO</p>
       <h2>Rutas</h2>
-      {primaryRole === 'Administrador' && <Link className="button-secondary" to="/asignaciones-ruta">Asignar responsables</Link>}
+      {canManageCalendar && <Link to="/rutas/combinar" className="route-button route-button-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: '12px 0' }}><CalendarDays size={17}/> Combinar por un día</Link>}
 
       <section style={cardStyle}>
         <h3 style={{ marginTop: 0 }}>Rutas fijas inteligentes</h3>
@@ -1074,10 +1041,11 @@ export function RouteCard({
   const fixedMapStops = routeMapStops(assignedStores, allStores).map(stop=>({...stop,
     dueToday:isRouteStoreDueForWeek(assignedStores.find(row=>row.id===stop.id)!)}));
   const dailyPlan=useDailyRoutePlan(route.id,route.default_seller_id??'',route.owner_operator_id??'',viewerId,fixedMapStops);
-  const plannedStores=dailyPlan.stops.map(stop=>({...assignedStores.find(row=>row.id===stop.id)!,sequence:stop.number}));
-  const assignedDueStores = plannedStores.filter((routeStore) => isRouteStoreDueForWeek(routeStore));
-  const assignedNotDueStores = plannedStores.filter((routeStore) => !isRouteStoreDueForWeek(routeStore));
-  const mapStops = dailyPlan.preview || dailyPlan.active ? dailyPlan.stops.filter(stop=>stop.dueToday!==false) : dailyPlan.stops;
+  const presentation = routeWeekPresentation(dailyPlan.stops);
+  const assignedDueStores = presentation.due.map(stop => assignedStores.find(row => row.id === stop.id)!);
+  const assignedNotDueStores = presentation.other.map(stop => assignedStores.find(row => row.id === stop.id)!);
+  const mapStops = presentation.due;
+  const mapRoad = dailyPlan.road && JSON.stringify(dailyPlan.road.storeIds) === JSON.stringify(mapStops.map(stop => stop.storeId ?? stop.id)) ? dailyPlan.road : null;
   const withoutGps = mapStops.filter(stop => !stop.position);
   const alternativeRoute = capacity.isFull
     ? getAlternativeRouteWithCapacity({ currentRouteId: route.id, routes, routeStores, selectedDay })
@@ -1147,7 +1115,7 @@ export function RouteCard({
           </div>
           {!assignedStores.length && <p className="route-empty">Sin tiendas asignadas.</p>}
           <RouteStoreList title="Tocan esta semana" stores={assignedDueStores} onRemoveStore={onRemoveStore} onScheduleStore={canManageCalendar ? id => onSchedule?.(route.id, id) : undefined} />
-          <RouteStoreList title="No tocan esta semana" stores={assignedNotDueStores} onRemoveStore={onRemoveStore} onScheduleStore={canManageCalendar ? id => onSchedule?.(route.id, id) : undefined} />
+          <RouteStoreList title="No tocan esta semana" stores={assignedNotDueStores} numbered={false} onRemoveStore={onRemoveStore} onScheduleStore={canManageCalendar ? id => onSchedule?.(route.id, id) : undefined} />
         </div>
         <div className="route-map-panel">
           <div className="route-section-heading"><h4><MapPin size={17} /> {dailyPlan.preview?'Propuesta para hoy':dailyPlan.active?'Recorrido de hoy':'Recorrido planeado'}</h4>{(dailyPlan.active||dailyPlan.preview)&&<span>{dailyPlan.date}</span>}</div>
@@ -1158,7 +1126,7 @@ export function RouteCard({
           </div>
           {dailyPlan.message&&<p className="route-daily-message" role="status">{dailyPlan.message}</p>}
           {dailyPlan.preview&&<p className="route-daily-caption">Propuesta por calles sin confirmar · {mapStops.filter(stop=>!stop.position).length} paradas sin GPS</p>}
-          <Suspense fallback={<div className="route-map-empty" role="status">Cargando mapa...</div>}><RoutePreviewMap stops={mapStops} origin={dailyPlan.origin} roadMode roadRoute={dailyPlan.road} /></Suspense>
+          <Suspense fallback={<div className="route-map-empty" role="status">Cargando mapa...</div>}><RoutePreviewMap stops={mapStops} origin={dailyPlan.origin} roadMode roadRoute={mapRoad} /></Suspense>
         </div>
       </div>
 
@@ -1277,11 +1245,13 @@ function OptimizationRow({
 function RouteStoreList({
   title,
   stores,
+  numbered = true,
   onRemoveStore,
   onScheduleStore,
 }: {
   title: string;
   stores: RouteStore[];
+  numbered?: boolean;
   onRemoveStore: (routeStore: RouteStore) => Promise<void>;
   onScheduleStore?: (storeId: string) => void;
 }) {
@@ -1296,7 +1266,7 @@ function RouteStoreList({
             key={routeStore.id}
             className="route-store-row"
           >
-            <span className="route-sequence">{index + 1}</span>
+            <span className="route-sequence" aria-hidden={numbered ? undefined : true} style={numbered ? undefined : { visibility: 'hidden' }}>{numbered ? index + 1 : null}</span>
             <div><strong>{routeStore.stores?.name ?? 'Tienda sin nombre'}</strong><span>{routeStore.stores?.code ?? 'Sin codigo'}{routeStore.stores?.visit_frequency ? ` · ${routeStore.stores.visit_frequency}` : ''}</span>{routeStore.visit_cycle_start_date && <span>Calendario desde {routeDateLabel(routeStore.visit_cycle_start_date)}</span>}</div>
             <div className="route-row-actions">
             {onScheduleStore && <button type="button" className="route-icon" title="Programar proxima visita" aria-label={`Programar visita de ${routeStore.stores?.name ?? 'tienda'}`} onClick={() => onScheduleStore(routeStore.store_id)}><CalendarDays size={16} /></button>}
@@ -1345,7 +1315,7 @@ async function validateSellerForRouteOwner(sellerId: string, ownerOperatorId: st
     return { valid: false, message: error.message };
   }
 
-  if (data) return { valid: true, message: '' };
+  if (!data) return { valid: false, message: 'La persona necesita una vinculación activa con el operador de esta ruta. Revisa su configuración en Usuarios.' };
 
   const hasOperationalRole = await userHasRouteOperationalRole(sellerId);
   return hasOperationalRole

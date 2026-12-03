@@ -1,3 +1,4 @@
+import { saveFixedRoute } from './fixedRouteEditor';
 import { supabase } from '@/lib/supabase/client';
 import { getTodayDateKey } from '@/domain/routes/routeExecution';
 import { applyRouteOwnerScope } from '@/domain/routes/routeOwnership';
@@ -165,165 +166,12 @@ export async function getAdminRouteAssignmentRows(assignedDate = getTodayDateKey
 }
 
 export async function assignSellerToRoute(routeId: string, userId: string, assignedDate = getTodayDateKey()) {
-  const ownerOperatorId = await ensureSellerBelongsToRouteOwner(routeId, userId);
-
-  const { error: rpcError } = await supabase.rpc('assign_fixed_route_to_user', {
-    p_route_id: routeId,
-    p_user_id: userId,
-    p_assigned_date: assignedDate,
-  });
-
-  if (!rpcError) return;
-
-  // Keep compatibility while the database migration is being rolled out.
-  if (rpcError.code !== 'PGRST202' && rpcError.code !== '42883') throw rpcError;
-
-  const { error: deactivateRouteError } = await supabase
-    .from('route_assignments')
-    .update({ is_active: false })
-    .eq('route_id', routeId)
-    .eq('assigned_date', assignedDate)
-    .eq('is_active', true);
-
-  if (deactivateRouteError) throw deactivateRouteError;
-
-  const { data: operatorRoutes, error: operatorRoutesError } = await supabase
-    .from('routes')
-    .select('id')
-    .eq('owner_operator_id', ownerOperatorId);
-
-  if (operatorRoutesError) throw operatorRoutesError;
-
-  const operatorRouteIds = (operatorRoutes ?? []).map((route) => String(route.id)).filter(Boolean);
-  // Fixed responsibility is per route; only the daily assignment is exclusive.
-  const { error: setFixedRouteError } = await supabase
-    .from('routes')
-    .update({ default_seller_id: userId })
-    .eq('id', routeId);
-
-  if (setFixedRouteError) throw setFixedRouteError;
-
-  const deactivateSellerQuery = supabase
-    .from('route_assignments')
-    .update({ is_active: false })
-    .eq('user_id', userId)
-    .eq('assigned_date', assignedDate)
-    .eq('is_active', true);
-
-  const { error: deactivateSellerError } = operatorRouteIds.length > 0
-    ? await deactivateSellerQuery.in('route_id', operatorRouteIds)
-    : await deactivateSellerQuery.eq('route_id', routeId);
-
-  if (deactivateSellerError) throw deactivateSellerError;
-
-  const { error } = await supabase.from('route_assignments').insert({
-    route_id: routeId,
-    user_id: userId,
-    assigned_date: assignedDate,
-    is_active: true,
-  });
-
-  if (error) throw error;
+  const { data, error } = await supabase.rpc('assign_fixed_route_to_user', { p_route_id: routeId, p_user_id: userId, p_assigned_date: assignedDate });
+  if (error) throw new Error(error.message);
+  if (!data || data.route_id !== routeId || data.user_id !== userId || data.assigned_date !== assignedDate) throw new Error('No se confirmó la preparación de la ruta.');
 }
 
-export async function clearSellerFromRoute(routeId: string) {
-  const { error: rpcError } = await supabase.rpc('clear_fixed_route_user', {
-    p_route_id: routeId,
-  });
-
-  if (!rpcError) return;
-  if (rpcError.code !== 'PGRST202' && rpcError.code !== '42883') throw rpcError;
-
-  const { error: routeError } = await supabase
-    .from('routes')
-    .update({ default_seller_id: null })
-    .eq('id', routeId);
-  if (routeError) throw routeError;
-
-  const { error: assignmentError } = await supabase
-    .from('route_assignments')
-    .update({ is_active: false })
-    .eq('route_id', routeId)
-    .eq('is_active', true);
-  if (assignmentError) throw assignmentError;
-}
-
-async function ensureSellerBelongsToRouteOwner(routeId: string, userId: string) {
-  const { data: route, error: routeError } = await supabase
-    .from('routes')
-    .select('owner_operator_id')
-    .eq('id', routeId)
-    .maybeSingle();
-
-  if (routeError) throw routeError;
-
-  const ownerOperatorId = String(route?.owner_operator_id ?? '');
-  if (!ownerOperatorId) {
-    throw new Error('La ruta no tiene operador propietario asignado.');
-  }
-
-  const { data: membership, error: membershipError } = await supabase
-    .from('user_operator_memberships')
-    .select('id, active, is_primary')
-    .eq('user_id', userId)
-    .eq('operator_id', ownerOperatorId)
-    .limit(1)
-    .maybeSingle();
-
-  if (membershipError) throw membershipError;
-  const operationalRole = await getAssignableRouteRole(userId);
-  if (!operationalRole) {
-    throw new Error('El responsable debe ser Vendedor o Prospectista activo.');
-  }
-
-  if (membership) {
-    if (membership.active !== true) {
-      const { error: reactivateError } = await supabase
-        .from('user_operator_memberships')
-        .update({ active: true, role_label: operationalRole })
-        .eq('id', membership.id);
-      if (reactivateError) throw reactivateError;
-    }
-    return ownerOperatorId;
-  }
-
-  const { data: primaryMembership, error: primaryError } = await supabase
-    .from('user_operator_memberships')
-    .select('id')
-    .eq('user_id', userId)
-    .eq('active', true)
-    .eq('is_primary', true)
-    .limit(1)
-    .maybeSingle();
-  if (primaryError) throw primaryError;
-
-  const { error: insertMembershipError } = await supabase
-    .from('user_operator_memberships')
-    .insert({
-      user_id: userId,
-      operator_id: ownerOperatorId,
-      role_label: operationalRole,
-      is_primary: !primaryMembership,
-      active: true,
-    });
-  if (insertMembershipError) throw insertMembershipError;
-
-  return ownerOperatorId;
-}
-
-async function getAssignableRouteRole(userId: string) {
-  const { data, error } = await supabase
-    .from('user_roles')
-    .select('roles(name)')
-    .eq('user_id', userId)
-    .is('deleted_at', null);
-
-  if (error) throw error;
-
-  return (data ?? [])
-    .map((row) => getRoleName(row.roles))
-    .find((roleName) => ROUTE_ASSIGNABLE_ROLES.has(roleName)) ?? null;
-}
+export async function clearSellerFromRoute(routeId: string) { await saveFixedRoute(routeId, null); }
 
 function getRoleName(value: unknown) {
   if (Array.isArray(value)) return String((value[0] as { name?: unknown } | undefined)?.name ?? '');

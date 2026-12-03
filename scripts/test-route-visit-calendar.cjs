@@ -1,17 +1,14 @@
 const assert = require('node:assert/strict'), fs = require('node:fs'), { randomUUID } = require('node:crypto');
 const esbuild = require('esbuild'), vm = require('node:vm');
 async function run() {
- const built = esbuild.buildSync({ entryPoints:['src/domain/routes/fixedRoutePlanning.ts'], bundle:true, platform:'node', format:'cjs', write:false, tsconfig:'tsconfig.app.json' });
- const module = { exports:{} }; vm.runInNewContext(built.outputFiles[0].text, { module, exports:module.exports, require, Date, console });
- const { isRouteStoreDueForWeek, isStoreDueForWeek } = module.exports;
+ const f=require('./test-sync-recovery.cjs').fixture();
+ const {isRouteStoreDueForWeek,isStoreDueForWeek}=f.load('@/domain/routes/fixedRoutePlanning');
  const store={id:'s',name:'Store',visit_frequency:'Quincenal',visit_cycle_start_date:'2026-10-14'}, stop={route_id:'r',store_id:'s',stores:store,visit_cycle_start_date:'2026-10-21'};
  const date=d=>new Date(d+'T12:00:00');
  for(const [d,due] of [['2026-10-14',false],['2026-10-21',true],['2026-10-28',false],['2026-11-04',true],['2027-01-13',true]]) assert.equal(isRouteStoreDueForWeek(stop,date(d)),due,d);
  assert.equal(isStoreDueForWeek(store,date('2026-10-28')),true,'other route preserves global anchor');
  assert.equal(store.visit_cycle_start_date,'2026-10-14','never mutate shared cached stores');
- const calendarBuild=esbuild.buildSync({entryPoints:['src/features/routes/visitCalendar.ts'],bundle:true,platform:'node',format:'cjs',write:false,tsconfig:'tsconfig.app.json'});
- const calendarModule={exports:{}};vm.runInNewContext(calendarBuild.outputFiles[0].text,{module:calendarModule,exports:calendarModule.exports,require,Date,Intl,console});
- const {validateRouteVisit,firstRouteVisit}=calendarModule.exports;
+ const {validateRouteVisit,firstRouteVisit}=f.load('@/features/routes/visitCalendar');
  for(const invalid of ['', '2026-02-31', '2026-10-22', '2026-10-14'])assert.ok(validateRouteVisit(invalid,'Miercoles','2026-10-21'));
  assert.equal(validateRouteVisit('2026-10-21','Miércoles','2026-10-21'),'');
  assert.equal(firstRouteVisit('Martes',null,'2026-10-21'),'2026-10-27');

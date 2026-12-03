@@ -1,4 +1,5 @@
 import { getDistanceMeters } from '@/lib/gps/distance';
+import { numberRouteStops } from '@/domain/routes/routeStopNumbering';
 
 export const ROUTE_VISIT_DAYS = ['Lunes', 'Martes', 'Miercoles', 'Jueves', 'Viernes', 'Sabado', 'Domingo'] as const;
 
@@ -203,12 +204,12 @@ export function getOperationalRouteStoresForDate<T extends FixedRouteStore & { s
   routeStores: T[],
   date = new Date(),
 ) {
-  return routeStores
+  return numberRouteStops(routeStores
     .filter((routeStore) => routeStore.is_active !== false)
     .filter((routeStore) => routeStore.stores)
     .filter((routeStore) => (routeStore.stores?.operative_status ?? 'activa') === 'activa')
     .filter((routeStore) => isRouteStoreDueForWeek(routeStore, date))
-    .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0));
+    .sort((a, b) => (a.sequence ?? 0) - (b.sequence ?? 0)));
 }
 
 export function getRouteOptimizationRecommendation(input: {

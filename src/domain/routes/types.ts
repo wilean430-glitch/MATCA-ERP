@@ -1,4 +1,5 @@
 export type RouteSummary = {
+  combination_id?: string;
   id: string;
   code: string;
   name: string;
@@ -18,6 +19,9 @@ export type StoreLocation = {
 export type RouteStoreStop = {
   recovery_id?: string;
   recovery_source_date?: string;
+  combination_id?: string;
+  combination_completed?: boolean;
+  combination_sources?: Array<{ route_id: string; source_date: string; name?: string; kind: 'route' | 'prospect' }>;
   visit_cycle_start_date?: string | null;
   stop_kind?: 'route' | 'prospect';
   prospect_id?: string;
@@ -40,6 +44,7 @@ export type RouteStoreStop = {
 };
 
 export type RouteAssignment = {
+  combination_id?: string;
   id: string;
   route_id: string;
   user_id: string;
