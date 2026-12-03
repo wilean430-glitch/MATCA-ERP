@@ -5,10 +5,17 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "tsc -b && vite build",
+    "build": "npm run typecheck && node scripts/build-candidate.mjs",
     "preview": "vite preview",
-    "lint": "eslint .",
+    "lint": "eslint src api server",
     "test:sync": "node scripts/run-sync-tests.cjs",
+    "typecheck": "tsc -p tsconfig.app.json --noEmit --incremental false && tsc -p tsconfig.server.json",
+    "test:tooling": "node scripts/test-verification-tooling.cjs",
+    "test:security": "node --require ./scripts/test-source-guard.cjs scripts/test-route-permissions.cjs",
+    "verify": "node scripts/verify-candidate.cjs",
+    "test:visit-start": "node scripts/run-visit-start-regressions.cjs",
+    "quality:inventory": "node scripts/inventory-tests.cjs",
+    "quality:ready": "node scripts/assert-quality-ready.cjs",
     "prepare": "node scripts/install-git-hooks.cjs"
   },
   "dependencies": {

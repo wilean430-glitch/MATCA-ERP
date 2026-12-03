@@ -1,0 +1,1 @@
+require('./quality-runner.cjs');

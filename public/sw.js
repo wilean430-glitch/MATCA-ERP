@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'matca-erp-v2026-11-18-denue-persistence-1';
+const CACHE_VERSION = 'matca-erp-v2026-12-01-visit-start-1';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const BUILD_ASSETS = [];
 const APP_SHELL = [
@@ -85,3 +85,4 @@ async function cacheFirstStatic(request) {
   }
   return response;
 }
+

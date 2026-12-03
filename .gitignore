@@ -21,3 +21,7 @@ backups/
 .npm-cache/
 work/
 outputs/
+
+# Local recovery demos: never part of the application uploaded to GitHub.
+/scripts/serve-recovery-review.mjs
+/scripts/serve-visit-start-review.mjs

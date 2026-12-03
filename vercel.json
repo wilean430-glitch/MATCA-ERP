@@ -1,4 +1,9 @@
 {
+  "git": {
+    "deploymentEnabled": {
+      "fix/recover-approved-app-20261203": false
+    }
+  },
   "rewrites": [
     {
       "source": "/((?!api/|assets/|icons/|manifest.webmanifest|sw.js).*)",
