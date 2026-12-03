@@ -24,17 +24,26 @@ function quantity(value: unknown) {
 // A vehicle balance adjustment is not another warehouse receipt. Reconstruct
 // the historical stock independently, using only evidence preceding this close.
 export function adjustedLiquidationLedger(closure: Row, visitIds: Set<string>, tables: Record<string, Row[]>) {
+  return buildLedger(closure, visitIds, tables, true);
+}
+
+export function journeyLiquidationLedger(closure: Row, visitIds: Set<string>, tables: Record<string, Row[]>) {
+  return buildLedger(closure, visitIds, tables, false);
+}
+
+function buildLedger(closure: Row, visitIds: Set<string>, tables: Record<string, Row[]>, adjustmentsOnly: boolean) {
   const seller=String(closure.seller_id??''),operator=String(closure.operator_id??''),end=time(closure.closed_at);
   if(!seller||!operator||!Number.isFinite(end))return null;
   const products=new Set((tables.products??[]).filter(p=>p.owner_operator_id===operator).map(p=>String(p.id)));
   const movements=(tables.movements??[]).filter(m=>m.seller_id===seller&&products.has(String(m.product_id))&&time(m.created_at)<=end);
-  if(!movements.some(m=>m.reason==='AJUSTE_SALDO_VENDEDOR'))return null;
+  if(adjustmentsOnly && !movements.some(m=>m.reason==='AJUSTE_SALDO_VENDEDOR'))return null;
   const safeMovements:Row[]=movements.map(m=>({...m,quantity:quantity(m.quantity)}));
   const items=(tables.seller_load_items??[]).filter(live);
   const loads=(tables.seller_loads??[]).filter(l=>live(l)&&l.seller_id===seller&&l.operator_id===operator&&time(l.received_at)<=end).map(l=>({
     ...l,seller_load_items:items.filter(i=>i.seller_load_id===l.id&&products.has(String(i.product_id))).map(i=>({product_id:i.product_id,received_quantity:quantity(i.received_quantity)})),
   }));
   const closures=new Set((tables.route_closures??[]).filter(c=>live(c)&&c.seller_id===seller&&c.operator_id===operator).map(c=>String(c.id)));
+  if(!adjustmentsOnly && !loads.length && !safeMovements.length)return null;
   const returns=(tables.route_receptions??[]).filter(r=>live(r)&&closures.has(String(r.route_closure_id))
     &&Number.isFinite(time(r.inventory_returned_at))&&time(r.inventory_returned_at)<=end&&time(r.inventory_closed_through_at)<=end).map(r=>({
       seller_id:seller,closed_through_at:String(r.inventory_closed_through_at),product_ids:(tables.route_reception_items??[]).filter(i=>live(i)&&i.route_reception_id===r.id&&products.has(String(i.product_id))).map(i=>String(i.product_id)),

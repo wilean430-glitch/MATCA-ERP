@@ -99,6 +99,10 @@ export async function receiveRouteLoad(routeLoadId: string, actor: string) {
     throw new Error('No existe la carga de ruta local.');
   }
 
+  if (routeLoad.delivery_review) {
+    throw new Error('Esta entrega requiere revisión. Abre Inventario y confirma las cantidades allí. No se ha movido mercancía local.');
+  }
+
   if (routeLoad.inventory_applied_at || routeLoad.inventoryAppliedAt) {
     return {
       routeLoad,

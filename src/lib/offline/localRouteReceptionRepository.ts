@@ -45,7 +45,7 @@ export async function registerAndCloseLocalRouteReception(input: RegisterRouteRe
       justification?: unknown;
     } | undefined;
     const counted = snapshot?.merchandise?.finalStock;
-    if (snapshot?.inventoryContract !== 'physical-count-v2' || !Array.isArray(counted)
+    if (!snapshot || !['physical-count-v2', 'physical-count-v3'].includes(String(snapshot.inventoryContract)) || !Array.isArray(counted)
       || counted.length !== input.items.length || new Set(counted.map(row => row.productId)).size !== counted.length
       || input.items.some(item => !counted.some(row => row.productId === item.product_id && row.quantity === item.received_quantity))
       || snapshot.receivedCash !== input.cash_received || snapshot.money?.expectedCash !== input.cash_expected

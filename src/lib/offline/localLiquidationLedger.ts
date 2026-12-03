@@ -1,6 +1,6 @@
 import { offlineDb } from '@/lib/offline/db';
 import { getSyncIdentity, assertSyncIdentity } from '@/lib/offline/syncIdentity';
-import { adjustedLiquidationLedger } from '@/domain/routes/liquidationLedger';
+import { journeyLiquidationLedger } from '@/domain/routes/liquidationLedger';
 export async function getLocalLiquidationLedger(closure:Record<string,unknown>,visitIds:Set<string>) {
   const identity=getSyncIdentity();
   const states=(await offlineDb.syncPullState.toArray()).filter(s=>s.userId===identity.userId
@@ -12,5 +12,5 @@ export async function getLocalLiquidationLedger(closure:Record<string,unknown>,v
     (tables[source.table]??=[]).push(source.row);
   }
   assertSyncIdentity(identity);
-  return adjustedLiquidationLedger(closure,visitIds,tables);
+  return journeyLiquidationLedger(closure,visitIds,tables);
 }

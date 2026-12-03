@@ -1,3 +1,6 @@
+import { assertJourneyVisitsReady } from '@/lib/offline/journeyClosePreflight';
+import { journeyClosureTotals } from '@/domain/routes/journeyClosureTotals';
+import { readLiquidationReadiness, assertLiquidationReadiness } from '@/domain/routes/liquidationPreflight';
 import { liquidationJourneyPeriod, liquidationPeriodVisits } from '@/domain/routes/liquidationLedger';
 import {
   calculateRouteProgress,
@@ -104,7 +107,7 @@ export type DailyClosureCandidate = {
     pending: number;
   };
   merchandise: {
-    stockBasis?: 'received-load-v1' | 'audited-seller-ledger-v1';
+    stockBasis?: 'received-load-v1' | 'audited-seller-ledger-v1' | 'submitted-close-v1';
     loadDelivered: ProductQuantitySummary[];
     sold: ProductQuantitySummary[];
     changesDelivered: ProductQuantitySummary[];
@@ -208,17 +211,21 @@ export async function getSellerRouteClosureDraft(sellerId: string, operatorId?: 
   };
 }
 
-export async function finalizeSellerRoute(draft: SellerRouteClosureDraft, observations: string) {
+export async function finalizeSellerRoute(draft: SellerRouteClosureDraft, observations: string, expectedJourneyId?: string) {
   if (draft.execution.status !== 'active') {
     throw new Error('La ruta ya fue finalizada.');
   }
 
   const closedAt = nowIso();
   const journey = latestJourney(await getSellerJourneys(draft.execution.seller_id));
+  if (expectedJourneyId && (journey?.id !== expectedJourneyId || journey.status !== 'active')) {
+    throw new Error('La jornada cambió. Actualiza el resumen antes de cerrarla.');
+  }
   const load = await offlineDb.routeLoads.get(String(draft.execution.seller_load_id ?? ''));
   // Fixed routes can operate without a daily plan. A route ID is not a plan ID.
   const resolvedRoutePlanId = load?.route_plan_id ?? null;
   const operatorId = draft.assignment?.routes?.owner_operator_id ?? draft.execution.operator_id ?? null;
+  await assertJourneyVisitsReady(journey ?? null, operatorId);
   const sellerLoadId = await getSellerLoadIdForClosure(draft, String(resolvedRoutePlanId ?? ''), draft.execution.seller_id);
 
   const routeClosurePayload = {
@@ -245,25 +252,38 @@ export async function finalizeSellerRoute(draft: SellerRouteClosureDraft, observ
     updated_at: closedAt,
   };
 
-  const routeClosure = await offlineDb.transaction('rw', [offlineDb.routeClosures, offlineDb.routeClosureItems, offlineDb.routeExecutions, offlineDb.sellerJourneys, ...journeyManifestTables], async () => {
+  const routeClosure = await offlineDb.transaction('rw', [offlineDb.routeClosures, offlineDb.routeClosureItems, offlineDb.routeExecutions, offlineDb.sellerJourneys, offlineDb.inventory, offlineDb.products, offlineDb.operatorProducts, ...journeyManifestTables], async () => {
   const existing = await offlineDb.routeClosures.where('route_execution_id').equals(draft.execution.id).first();
   if (existing) {
     // Repeating a completed close must preserve its original timestamp and totals.
     const execution = await offlineDb.routeExecutions.get(draft.execution.id);
     if (execution?.status === 'completed') return existing;
   }
+  const currentJourney = latestJourney(await getSellerJourneys(draft.execution.seller_id));
+  if (journey?.id && (currentJourney?.id !== journey.id || currentJourney.status !== 'active'
+    || currentJourney.started_at !== journey.started_at)) {
+    throw new Error('La jornada cambió durante el cierre. Actualiza el resumen antes de reintentar.');
+  }
   const syncManifest = await buildJourneyManifest(routeClosurePayload);
   if (syncManifest.visits.some(visit => !['cerrada', 'completada'].includes(String(visit[2])) || visit[3] !== 'FINALIZADA')) {
     throw new Error('Hay visitas iniciadas sin finalizar. Termina esas visitas antes de cerrar la jornada; tus datos siguen guardados.');
   }
-  const closure = await saveLocalRouteClosure({ ...routeClosurePayload, sync_manifest: syncManifest });
+  const inventory = await getLocalInventoryForSeller(draft.execution.seller_id, operatorId, false);
+  if (inventory.some(row => !Number.isSafeInteger(Number(row.quantity)) || Number(row.quantity) < 0)) {
+    throw new Error('El inventario necesita revisión antes de terminar. No se cambiaron cantidades.');
+  }
+  const stockedProducts = new Set(inventory.map(row => String(row.product_id)));
+  if ([...syncManifest.saleItems, ...syncManifest.changeItems].some(row => !stockedProducts.has(String(row[1])))) {
+    throw new Error('Falta confirmar el inventario de un producto utilizado. Sincroniza antes de terminar; no se asumió que quedaban cero piezas.');
+  }
+  const closure = await saveLocalRouteClosure({ ...routeClosurePayload, ...journeyClosureTotals(syncManifest), sync_manifest: syncManifest });
 
-  for (const item of draft.inventory.filter((current) => current.quantity !== 0)) {
+  for (const item of inventory) {
     await saveLocalRouteClosureItem({
       route_closure_id: closure.id,
-      product_id: item.productId,
-      quantity: item.quantity,
-      expected_quantity: item.quantity,
+      product_id: item.product_id,
+      quantity: Number(item.quantity),
+      expected_quantity: Number(item.quantity),
       counted_quantity: null,
       created_at: closedAt,
       updated_at: closedAt,
@@ -328,6 +348,8 @@ function dedupeDailyClosureSources(closures: Array<Record<string, unknown>>) {
 }
 
 function getDailyClosureBusinessKey(closure: Record<string, unknown>) {
+  const journeyId = readString(closure, ['journey_id']);
+  if (journeyId) return `journey:${journeyId}`;
   const executionId = readString(closure, ['route_execution_id']);
   if (executionId) return `execution:${executionId}`;
 
@@ -368,6 +390,7 @@ export async function closeDailyClosure(input: CloseDailyClosureInput, reception
     if (reception) await registerLocalRouteReception(reception);
     return current;
   }
+  const expectedStock = await getLocalLiquidationInventory(baseClosure);
   const technicalIssues = current.differences.filter(isTechnicalLiquidationBlock);
   if (technicalIssues.length) throw new Error(`Falta revisar datos antes de cerrar: ${technicalIssues.map(issue => issue.message).join(' ')} Sincroniza y revisa el origen; una observacion no sustituye los datos faltantes.`);
 
@@ -378,9 +401,8 @@ export async function closeDailyClosure(input: CloseDailyClosureInput, reception
     throw new Error('Falta descargar las ventas de esta jornada. Sincroniza antes de confirmar el dinero; no se trato como una jornada sin ventas.');
   }
 
-  const expectedStock = await getLocalLiquidationInventory(baseClosure);
   if (reception) validateLiquidationCounts(expectedStock, reception.items);
-  if (current.merchandise.loadDelivered.length) {
+  if (!baseClosure.sync_manifest && current.merchandise.loadDelivered.length) {
     const computed = new Map(current.merchandise.expectedFinalStock.map(row => [row.productId, row.quantity]));
     if (expectedStock.some(row => row.quantity !== (computed.get(row.productId) ?? 0))
       || current.merchandise.expectedFinalStock.some(row => row.quantity !== (expectedStock.find(item => item.productId === row.productId)?.quantity ?? 0))) {
@@ -419,6 +441,9 @@ export async function closeDailyClosure(input: CloseDailyClosureInput, reception
   }
   if (!reception) throw new Error('Falta el conteo fisico. Abre la liquidacion y revisa todos los productos antes de cerrar.');
 
+  const readiness = await readLiquidationReadiness(baseClosure);
+  assertLiquidationReadiness(readiness, baseClosure, expectedStock, current.money.expectedCash);
+
   const now = nowIso();
   const snapshot = {
     journeyManifest: baseClosure.sync_manifest ?? null,
@@ -427,7 +452,8 @@ export async function closeDailyClosure(input: CloseDailyClosureInput, reception
       startedAt:current.startedAt, finishedAt:current.finishedAt},
     visits: current.visits,
     issuePolicy: 'separated-v1',
-    inventoryContract: 'physical-count-v2',
+    inventoryContract: 'physical-count-v3',
+    reconciliationContract: 'journey-reconciliation-v1',
     generatedAt: now,
     receivedCash: input.receivedCash,
     merchandise,
@@ -451,6 +477,7 @@ export async function closeDailyClosure(input: CloseDailyClosureInput, reception
   const closePayload = {
     ...baseClosure,
     id: current.closureId,
+    server_updated_at: readiness.version,
     operational_closure_status: 'closed',
     daily_closure_status: 'closed',
     daily_closure_closed_at: now,
@@ -476,10 +503,10 @@ export async function closeDailyClosure(input: CloseDailyClosureInput, reception
 async function buildDailyClosureCandidate(closure: Record<string, unknown>, executions: Array<Record<string, unknown>>, localOnly = false): Promise<DailyClosureCandidate | null> {
   const routeId = readString(closure, ['route_id']);
   const sellerId = readString(closure, ['seller_id']);
-  if (!routeId || !sellerId) return null;
+  if (!sellerId || (!routeId && !readString(closure, ['journey_id']))) return null;
   const frozen = readLiquidationSnapshot(closure);
   const identity = (closure.daily_closure_snapshot as {identity?: Partial<DailyClosureCandidate>} | undefined)?.identity;
-  if (frozen && identity?.closureId && identity.routeId === routeId && identity.sellerId === sellerId && frozen.visits) {
+  if (frozen && identity?.closureId && (identity.routeId ?? '') === routeId && identity.sellerId === sellerId && frozen.visits) {
     return {...identity, ...frozen, status:'closed', closedAt:String(closure.daily_closure_closed_at ?? ''),
       syncStatus:String(closure.sync_status ?? 'pending')} as DailyClosureCandidate;
   }
@@ -487,8 +514,8 @@ async function buildDailyClosureCandidate(closure: Record<string, unknown>, exec
   const execution = findExecutionForDailyClosure(closure, executions, routeId, sellerId);
   const [assignments, stops, routeVisits, productLookup, authProfiles, routeLoads, routeReceptions, closureItems] = await Promise.all([
     offlineDb.routeAssignments.toArray() as Promise<Array<Record<string, unknown>>>,
-    getRouteStopsOfflineFirst(routeId, new Date(String(execution?.started_at ?? closure.started_at ?? Date.now())), localOnly).catch(() => []),
-    getRouteVisitsOfflineFirst(routeId, sellerId, localOnly).catch(() => []),
+    routeId ? getRouteStopsOfflineFirst(routeId, new Date(String(execution?.started_at ?? closure.started_at ?? Date.now())), localOnly).catch(() => []) : Promise.resolve([]),
+    routeId ? getRouteVisitsOfflineFirst(routeId, sellerId, localOnly).catch(() => []) : Promise.resolve([]),
     getProductLookupForClosure(),
     offlineDb.authProfiles.toArray() as Promise<Array<Record<string, unknown>>>,
     offlineDb.routeLoads.where('seller_id').equals(sellerId).toArray() as Promise<Array<Record<string, unknown>>>,
@@ -542,7 +569,11 @@ async function buildDailyClosureCandidate(closure: Record<string, unknown>, exec
     ['quantity'],
   );
   const finalStock = summarizeProductQuantitiesWithPrice(finalStockSource, productNames, productPrices, ['received_quantity', 'quantity', 'remaining_quantity', 'expected_quantity']);
-  const expectedFinalStock = calculateExpectedFinalStock(loadDelivered, sold, changesDelivered, changesReceived);
+  const submittedStock = Boolean(closure.journey_id && closure.sync_manifest);
+  const expectedFinalStock = submittedStock
+    ? (await getLocalLiquidationInventory(closure)).map(row => ({...row,
+      productName:productNames.get(row.productId) ?? row.productId, unitPrice:productPrices.get(row.productId) ?? 0}))
+    : calculateExpectedFinalStock(loadDelivered, sold, changesDelivered, changesReceived);
   const ledgerMismatch = adjustedLedger && [...new Set([...expectedFinalStock.map(row=>row.productId),...adjustedLedger.expected.map(row=>row.productId)])]
     .some(id=>(expectedFinalStock.find(row=>row.productId===id)?.quantity??0)!==(adjustedLedger.expected.find(row=>row.productId===id)?.quantity??0));
   const inventoryDifferences = hasBalancedReceptionInventory(routeReceptionItems)
@@ -600,7 +631,7 @@ async function buildDailyClosureCandidate(closure: Record<string, unknown>, exec
       pending: pendingStores,
     },
     merchandise: {
-      stockBasis: adjustedLedger?.basis ?? 'received-load-v1',
+      stockBasis: adjustedLedger?.basis ?? (submittedStock ? 'submitted-close-v1' : 'received-load-v1'),
       loadDelivered,
       sold,
       changesDelivered,
@@ -646,8 +677,9 @@ async function getSellerLoadIdForClosure(draft: SellerRouteClosureDraft, routePl
   if (assignmentSellerLoadId) return assignmentSellerLoadId;
 
   if (routePlanId) return resolveSellerLoadId(routePlanId, sellerId);
-  const loads = await offlineDb.routeLoads.where('seller_id').equals(sellerId).toArray();
-  return loads.find(load => !load.deleted_at && load.status !== 'cancelada' && load.status !== 'cerrada')?.id as string | undefined ?? null;
+  // An unrelated open load may belong to another route, day or operator.
+  // No-load journeys use their manifest instead of borrowing that load.
+  return null;
 }
 
 function readStringField(record: unknown, field: string) {
@@ -766,6 +798,7 @@ async function findRouteClosure(routeClosureId: string) {
 }
 
 function findExecutionForDailyClosure(closure: Record<string, unknown>, executions: Array<Record<string, unknown>>, routeId: string, sellerId: string) {
+  if (!routeId || (closure.journey_id && !closure.route_execution_id)) return null;
   const executionId = readString(closure, ['route_execution_id']);
   const byId = executions.find((execution) => [execution.id, execution.local_id, execution.remote_id].some((value) => value && String(value) === executionId));
   if (byId) return byId;
@@ -857,6 +890,7 @@ function filterRouteLoadsForClosure(
   execution: Record<string, unknown> | null,
 ) {
   const sellerLoadId = readString(closure, ['seller_load_id']) || readString(execution, ['seller_load_id']);
+  if (closure.journey_id && !sellerLoadId && !closure.route_execution_id) return [];
   const activeLoads = routeLoads.filter((load) => {
     const status = readString(load, ['status']).toLowerCase();
     if (status === 'cancelled' || status === 'canceled' || status === 'cancelada') return false;
@@ -1232,6 +1266,7 @@ function countDuplicatePayments(payments: Array<Record<string, unknown>>) {
 }
 
 function getRouteLabel(closure: Record<string, unknown>, assignment: Record<string, unknown> | null, execution: Record<string, unknown> | null) {
+  if (!closure.route_id && closure.journey_id) return 'Recorrido extra · Sin ruta fija';
   const route = readNestedRecord(assignment, 'routes') ?? readNestedRecord(closure, 'routes') ?? readNestedRecord(execution, 'routes');
   const code = readString(route, ['code']) || readString(assignment, ['route_code', 'code']) || readString(closure, ['route_code', 'code']);
   const name = readString(route, ['name']) || readString(assignment, ['route_name', 'name']) || readString(closure, ['route_name', 'name']);

@@ -13,6 +13,11 @@ import { getLocalLiquidationInventory } from '@/lib/offline/localLiquidationInve
 import { readLiquidationSnapshot } from '@/domain/routes/liquidationSnapshot';
 import { isTechnicalLiquidationBlock, requiresLiquidationJustification } from '@/domain/routes/liquidationIssues';
 import { getJourneyManifestIssue } from '@/lib/offline/journeyManifest';
+import { readLiquidationReadiness, assertLiquidationReadiness } from '@/domain/routes/liquidationPreflight';
+import type { RelatedLiquidation, LiquidationComparisonSource } from '@/domain/routes/liquidationRelated';
+import { readHistoricalLiquidations, type HistoricalLiquidation } from '@/features/liquidations/historicalLiquidations';
+import { readRecoveredJourneys } from '@/features/liquidations/recoveredJourneys';
+import { recoveryMatches, type RecoveredJourney } from '@/domain/routes/recoveredJourney';
 
 export type ReceptionPriority = 'high' | 'medium' | 'low' | 'normal';
 export type ReceptionSyncStatus = 'synced' | 'pending' | 'error' | 'local';
@@ -25,6 +30,8 @@ export type ReceptionIssue = {
   code: string;
   message: string;
   severity: ReceptionIssueSeverity;
+  relatedLiquidations?: RelatedLiquidation[];
+  comparisonSource?: LiquidationComparisonSource;
 };
 
 export type ProductQuantitySummary = {
@@ -36,6 +43,8 @@ export type ProductQuantitySummary = {
 };
 
 export type ReceptionRouteListItem = {
+  recoveredJourney?: RecoveredJourney;
+  historicalReconciliation?: HistoricalLiquidation;
   id: string;
   routeCode: string;
   routeName: string;
@@ -52,6 +61,8 @@ export type ReceptionRouteListItem = {
 };
 
 export type RouteReceptionDetail = {
+  recoveredJourney?: RecoveredJourney;
+  historicalReconciliation?: HistoricalLiquidation;
   operatorId: string;
   routeCode: string;
   routeName: string;
@@ -119,11 +130,21 @@ export async function getRouteReceptionListItems(options: {operatorId?:string; o
   assertSyncIdentity(identity);
   const closures = (await offlineDb.routeClosures.toArray()) as AnyRecord[];
   const executions = (await offlineDb.routeExecutions.toArray()) as AnyRecord[];
-  const sourceClosures = buildReceptionClosureSources(closures, executions).filter(row=>!options.operatorId||row.operator_id===options.operatorId);
+  const recovered = await readRecoveredJourneys(options.operatorId).catch(() => {
+    options.onWarning?.('No se pudieron comprobar las jornadas recuperadas. Actualiza antes de confirmar una entrega.');
+    return [] as RecoveredJourney[];
+  });
+  const sourceClosures = buildReceptionClosureSources(closures, executions)
+    .filter(row=>!options.operatorId||row.operator_id===options.operatorId)
+    .filter(row=>!recovered.some(r=>[row.id,row.remote_id,row.journey_id,row.route_execution_id].some(id=>id&&recoveryMatches(r,String(id)))));
   const lookups = await getReceptionLookups(sourceClosures);
+  const historical = await readHistoricalLiquidations(sourceClosures).catch(() => {
+    options.onWarning?.('No se pudo comprobar el historial de entregas. Actualiza antes de confirmar una liquidación.');
+    return new Map<string, HistoricalLiquidation>();
+  });
   assertSyncIdentity(identity);
 
-  return sourceClosures.map((closure) => {
+  const ordinary:ReceptionRouteListItem[] = sourceClosures.map((closure) => {
     const routeId = readString(closure, ['route_id']);
     const sellerId = readString(closure, ['seller_id']);
     const execution = findExecutionForClosure(closure, executions, routeId, sellerId);
@@ -135,6 +156,7 @@ export async function getRouteReceptionListItems(options: {operatorId?:string; o
     const syncStatus = getSyncStatus(closure);
 
     return {
+      historicalReconciliation: historical.get(String(closure.remote_id ?? closure.id)),
       id: getRecordId(closure),
       routeCode: getRouteCode(closure, execution, assignment, lookups.routesById),
       routeName: getRouteName(closure, execution, assignment, lookups.routesById),
@@ -147,15 +169,22 @@ export async function getRouteReceptionListItems(options: {operatorId?:string; o
       priorityLabel: getPriorityLabel(priority),
       syncStatus,
       syncLabel: getSyncLabel(syncStatus),
-      bucket: getReceptionBucket(closure),
+      bucket: historical.has(String(closure.remote_id ?? closure.id)) ? 'history' : getReceptionBucket(closure),
     };
   });
+  return [...ordinary,...recovered.map((r):ReceptionRouteListItem=>({recoveredJourney:r,id:r.journeyId,
+    routeCode:'Recuperación histórica',routeName:r.routeName,sellerName:r.sellerName,storeCount:r.completedVisits,
+    finishedAt:r.originalFinishedAt??r.lastActivityAt,receivedAt:null,minutesSinceFinished:0,
+    priority:'normal',priorityLabel:'BAJA',syncStatus:'synced',syncLabel:'Constancia verificada',bucket:'history'}))];
 }
 
-export async function getRouteReceptionDetail(routeClosureId: string, localOnly = false): Promise<RouteReceptionDetail | null> {
+export async function getRouteReceptionDetail(routeClosureId: string, localOnly = false, verifyServer = false): Promise<RouteReceptionDetail | null> {
+  const recovered = (await readRecoveredJourneys(undefined,routeClosureId,localOnly&&!verifyServer))[0];
+  if(recovered)return recoveredDetail(recovered);
   if (!localOnly) await refreshAccessibleSellerActivity().catch(error => console.warn('[routeReceptionData] using cached activity', error));
   const closure = await findClosure(routeClosureId);
   if (!closure) return null;
+  const historical = (await readHistoricalLiquidations([closure], localOnly && !verifyServer)).get(String(closure.remote_id ?? closure.id));
   const frozen = readLiquidationSnapshot(closure);
   const closureIds = [...new Set([routeClosureId, closure.id, closure.local_id, closure.remote_id].filter(Boolean).map(String))];
   const receipt = await offlineDb.routeReceptions.where('route_closure_id').anyOf(closureIds).first();
@@ -224,11 +253,23 @@ export async function getRouteReceptionDetail(routeClosureId: string, localOnly 
   });
   const manifestIssue = await getJourneyManifestIssue(closure);
   if (manifestIssue) issues.push({...manifestIssue,severity:'blocking'});
+  if (verifyServer && !isClosed && !historical) {
+    const readiness = await readLiquidationReadiness(closure);
+    try { assertLiquidationReadiness(readiness, closure, expectedInventory, money.expectedCash); }
+    catch (error) { issues.push({ type:'sync', code:'JOURNEY_DATA_INCOMPLETE', severity:'blocking',
+      message:error instanceof Error ? error.message : 'Falta comprobar esta jornada con la oficina.',
+      relatedLiquidations:readiness.relatedLiquidations,
+      comparisonSource:{closureId:String(closure.remote_id ?? closure.id),sellerName:getSellerName(closure,execution,assignment,lookups.authProfiles,lookups.sellersById),
+        routeName:getRouteName(closure,execution,assignment,lookups.routesById),startedAt,finishedAt,cashExpected:money.expectedCash,
+        products:expectedInventory.map(row => ({productId:row.productId,expectedQuantity:row.quantity,
+          productName:lookups.productNames.get(row.productId) ?? PRODUCT_NAME_UNAVAILABLE}))} }); }
+  }
   const blockingIssues = issues.filter((issue) => issue.severity === 'blocking');
   const warnings = issues.filter((issue) => issue.severity === 'warning');
   const priorityLabel = blockingIssues.length > 0 ? getPriorityLabel(getPriorityFromMinutes(getMinutesSince(finishedAt))) : 'BAJA';
 
   return {
+    historicalReconciliation: historical,
     operatorId: operatorId ?? '',
     routeCode: getRouteCode(closure, execution, assignment, lookups.routesById),
     routeName: getRouteName(closure, execution, assignment, lookups.routesById),
@@ -289,14 +330,36 @@ export async function getRouteReceptionDetail(routeClosureId: string, localOnly 
   };
 }
 
+// Read-only adapter: no fabricated physical inventory/cash receipt is produced.
+// NaN means unknown in these unused wizard fields; the recovered receipt renders
+// before the normal form, and draft/confirmation paths explicitly reject it.
+export function recoveredDetail(r:RecoveredJourney):RouteReceptionDetail{
+  const unknown=Number.NaN;
+  return {recoveredJourney:r,operatorId:r.operatorId,routeCode:'Recuperación histórica',routeName:r.routeName,sellerName:r.sellerName,
+    status:'Recuperada',syncStatus:'synced',syncLabel:'Constancia verificada',priority:'Baja',date:r.lastActivityAt,
+    startedAt:r.startedAt,finishedAt:r.originalFinishedAt??r.lastActivityAt,receivedAt:null,closedAt:r.recordedAt,isClosed:true,
+    workedMinutes:unknown,visits:{assigned:r.completedVisits,visited:r.completedVisits,pending:0,completion:100},
+    sales:{totalSold:r.totalSold,totalCollected:r.totalCollected,receivedCash:unknown,totalPending:unknown,count:unknown,piecesSold:r.piecesSold},
+    money:{calculationVersion:'historical',salesAmount:r.totalSold,registeredPayments:r.totalCollected,cashSalesAmount:unknown,creditSalesAmount:unknown,
+      cashPayments:unknown,nonCashPayments:unknown,creditPayments:unknown,priorCollections:unknown,credits:unknown,
+      pendingCashCollections:unknown,pendingCollections:unknown,unallocatedPayments:unknown,expectedCash:unknown},
+    changes:{delivered:[],received:[]},inventory:[],issues:[],blockingIssues:[],warnings:[],observations:r.attestation};
+}
+
 export function formatReceptionDate(value: string | null) {
   if (!value) return '-';
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    const date = new Date(value + 'T12:00:00Z');
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return '-';
+    return value.slice(8, 10) + '/' + value.slice(5, 7) + '/' + value.slice(0, 4);
+  }
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '-';
   return new Intl.DateTimeFormat('es-MX', {
     day: '2-digit',
     month: '2-digit',
     year: 'numeric',
+    timeZone: 'America/Mexico_City',
   }).format(date);
 }
 
@@ -308,6 +371,7 @@ export function formatReceptionTime(value: string | null) {
     hour: '2-digit',
     minute: '2-digit',
     hour12: false,
+    timeZone: 'America/Mexico_City',
   }).format(date);
 }
 
@@ -471,6 +535,8 @@ function dedupeReceptionClosureSources(closures: AnyRecord[]) {
 }
 
 function getReceptionClosureBusinessKey(closure: AnyRecord) {
+  const journeyId = readString(closure, ['journey_id']);
+  if (journeyId) return `journey:${journeyId}`;
   const executionId = readString(closure, ['route_execution_id']);
   if (executionId) return `execution:${executionId}`;
 
@@ -512,6 +578,7 @@ function buildVirtualReceptionClosure(execution: AnyRecord): AnyRecord {
 }
 
 function findExecutionForClosure(closure: AnyRecord, executions: AnyRecord[], routeId: string, sellerId: string) {
+  if (!routeId || (closure.journey_id && !closure.route_execution_id)) return null;
   const executionId = readString(closure, ['route_execution_id']);
   const byId = executions.find((execution) => [execution.local_id, execution.id, execution.remote_id].some((value) => value && String(value) === executionId));
   if (byId) return byId;
@@ -626,6 +693,7 @@ function readNestedRecord(record: AnyRecord | null | undefined, key: string) {
 }
 
 function getRouteCode(closure: AnyRecord, execution: AnyRecord | null, assignment: AnyRecord | null, routesById: Map<string, AnyRecord>) {
+  if (!closure.route_id && closure.journey_id) return 'EXTRA';
   const routeId = readString(closure, ['route_id']) || readString(execution, ['route_id']) || readString(assignment, ['route_id']);
   const route = readNestedRecord(assignment, 'routes') ?? readNestedRecord(closure, 'routes') ?? readNestedRecord(execution, 'routes') ?? routesById.get(routeId) ?? null;
   const value =
@@ -638,6 +706,7 @@ function getRouteCode(closure: AnyRecord, execution: AnyRecord | null, assignmen
 }
 
 function getRouteName(closure: AnyRecord, execution: AnyRecord | null, assignment: AnyRecord | null, routesById: Map<string, AnyRecord>) {
+  if (!closure.route_id && closure.journey_id) return 'Recorrido extra · Sin ruta fija';
   const routeId = readString(closure, ['route_id']) || readString(execution, ['route_id']) || readString(assignment, ['route_id']);
   const route = readNestedRecord(assignment, 'routes') ?? readNestedRecord(closure, 'routes') ?? readNestedRecord(execution, 'routes') ?? routesById.get(routeId) ?? null;
   const value =
@@ -820,6 +889,11 @@ function hasPrintedReceipt(record: AnyRecord) {
 }
 
 function isLocalOnlyClosure(record: AnyRecord) {
+  if (looksLikeUuid(readString(record, ['journey_id'])) && record.sync_manifest
+    && looksLikeUuid(readString(record, ['id', 'remote_id']))
+    && looksLikeUuid(readString(record, ['seller_id']))
+    && looksLikeUuid(readString(record, ['operator_id']))
+    && !record.is_virtual_reception_closure && !record.is_virtual_daily_closure) return false;
   return Boolean(record.is_virtual_reception_closure || record.is_virtual_daily_closure) ||
     !looksLikeUuid(readString(record, ['route_id'])) ||
     !looksLikeUuid(readString(record, ['route_execution_id'])) ||

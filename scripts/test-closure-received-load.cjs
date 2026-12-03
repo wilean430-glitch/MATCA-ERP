@@ -46,6 +46,7 @@ async function run() {
     '@/lib/offline/localInventoryRepository': { getLocalInventoryForSeller: async () => [{ product_id: product, quantity: 3 }] },
     '@/lib/offline/syncProcessor': { processSyncQueue: async () => {} },
   };
+  mocks['@/domain/routes/liquidationPreflight'] = require('./liquidation-office-fixture.cjs').officeFixture(f, () => module.exports);
   vm.runInNewContext(code, { exports: module.exports, require: name => mocks[name] ?? f.load(name), console, Date, Map, Set });
   const candidate = (await module.exports.getDailyClosureCandidatesForSupervisor()).find(c => c.closureId === closure);
   assert.equal(candidate.merchandise.loadDelivered[0].quantity, 10, 'received database field is the actual delivered load');
@@ -102,7 +103,7 @@ async function run() {
     module.exports.closeDailyClosure(closeInput, receipt),
     new Promise((_, reject) => { deadline = setTimeout(() => reject(new Error('Close waited on stalled network')), 1500); }),
   ]).finally(() => clearTimeout(deadline));
-  assert.equal(stopReads, 1, 'no full recalculation after the local commit');
+  assert.equal(stopReads, 2, 'one local read plus simulated office estimate; no full recalculation after the commit');
   assert.equal(result.status, 'closed');
   assert.equal(result.syncStatus, 'pending', 'local success is not server confirmation');
   assert.equal(result.merchandise.finalStock[0].quantity, 2);
@@ -153,7 +154,7 @@ async function testCloseButton() {
   const state = { busy: false, success: false, error: null };
   const lock = { current: false };
   const globals = {
-    currentOperator: undefined,
+    currentDetail:{current:null}, currentOperator: undefined,
     refreshing: false, refreshError: '',
     draftReady: true, draftChanged: false, persistDraftBeforeClose: async () => {},
     isTechnicalLiquidationBlock: () => false,
@@ -191,7 +192,7 @@ async function testCloseButton() {
     compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 },
   }).outputText, {
     require, exports: {}, ...require('lucide-react'), cardStyle: {}, styles: {},
-    IssueList: noop, SectionTitle: noop, Metric: noop, WizardActions: noop,
+    LiquidationError: ({message}) => React.createElement("span",null,fixture().load("@/domain/routes/liquidationMessages").liquidationMessage(message),message), IssueList: noop, SectionTitle: noop, Metric: noop, WizardActions: noop,
     StatusBadge: ({ label }) => React.createElement('span', null, label),
     formatMoney: String, formatSignedMoney: String,
     isTechnicalLiquidationBlock: fixture().load('@/domain/routes/liquidationIssues').isTechnicalLiquidationBlock,
@@ -208,7 +209,7 @@ async function testCloseButton() {
   assert.match(synced, /Cierre confirmado en el servidor/);
   const error = renderToStaticMarkup(React.createElement(StepFour, { ...props, closeSyncStatus: 'error', closeSyncError: 'Network timeout' }));
   assert.match(error, /Network timeout/);
-  assert.match(error, /los datos se conservaron/);
+  assert.match(error, /Tu captura sigue guardada/);
 }
 const watchdog=setTimeout(()=>{throw new Error('Closure regression did not complete');},15000);
 run().catch(error => { console.error(error); process.exitCode = 1; }).finally(async () => {clearTimeout(watchdog); if (db) await db.delete(); });

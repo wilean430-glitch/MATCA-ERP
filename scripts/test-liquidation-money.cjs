@@ -85,7 +85,9 @@ function testMoneyScreen(money) {
 async function integration() {
   const db = makeDb(); await db.delete(); await db.open();
   try {
-    const f = fixture({ realDb: db });
+    const officeOverrides = {}; const f = fixture({ realDb: db, moduleOverrides: officeOverrides });
+    const actualPreflight = f.load('@/domain/routes/liquidationPreflight');
+    officeOverrides['@/domain/routes/liquidationPreflight'] = {...require('./liquidation-office-fixture.cjs').officeFixture({...f,load:()=>actualPreflight}, () => f.load('@/domain/routes/routeClosure'))};
     const id = randomUUID(), route = randomUUID(), journey = randomUUID(), execution = randomUUID();
     const vCash = randomUUID(), vCredit = randomUUID(), vOld = randomUUID();
     const row = data => ({ ...data, local_id: data.id, sync_status: 'synced' });

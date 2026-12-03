@@ -34,7 +34,13 @@ export async function getJourneyManifestIssue(closure: Row) {
     if (!missing.length) return null;
     const labels: Record<string, string> = {period:'periodo',visits:'visitas',sales:'ventas',saleItems:'productos vendidos',
       payments:'cobros',changes:'cambios',changeItems:'productos de cambios',movements:'movimientos de inventario'};
-    return {...issue,message:`La copia de este equipo no coincide con la jornada: ${missing.map(key => labels[key]).join(', ')}. Actualiza la liquidacion antes de confirmar. Si el aviso continua, revisa el detalle en Sync del equipo de origen.`};
+    const expected = closure.sync_manifest as Row;
+    const detail = missing.map(key => {
+      if (!Array.isArray(expected[key]) || !Array.isArray(actual[key as keyof typeof actual])) return labels[key];
+      const original = (expected[key] as unknown[]).length, here = (actual[key as keyof typeof actual] as unknown[]).length;
+      return `${labels[key]}: la lista original tiene ${original} y este equipo tiene ${here}${original === here ? ', pero algún dato es distinto' : ''}`;
+    });
+    return {...issue,message:`Esta copia todavía no coincide con la jornada: ${detail.join('; ')}. Actualiza este equipo. Si la oficina también informa datos faltantes, sincroniza el celular que realizó la jornada. Tu conteo se conserva.`};
   } catch (error) {
     return {...issue,message:error instanceof Error ? error.message : 'No fue posible verificar los datos completos de la jornada. Sincroniza y revisa el celular de origen.'};
   }

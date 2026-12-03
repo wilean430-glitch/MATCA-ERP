@@ -539,7 +539,7 @@ const styles: Record<string, React.CSSProperties> = {
   emptyState: { alignItems: 'center', border: '1px dashed #cbd6e5', borderRadius: 8, color: '#526783', display: 'flex', fontSize: 18, justifyContent: 'center', minHeight: 130, padding: 20, textAlign: 'center' },
 };
 
-async function fetchSellerOptions(operatorId: string | null): Promise<SellerOption[]> {
+export async function fetchSellerOptions(operatorId: string | null): Promise<SellerOption[]> {
   if (typeof navigator !== 'undefined' && !navigator.onLine) {
     return [];
   }

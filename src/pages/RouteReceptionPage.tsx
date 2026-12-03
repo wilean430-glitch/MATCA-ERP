@@ -99,7 +99,7 @@ function ReceptionCard({ route }: { route: ReceptionRouteListItem }) {
           <strong className="route-reception-code" style={styles.routeCode}>{route.routeCode}</strong>
           <span style={{ ...styles.statusPill, color: operationalColor, background: isReceived ? '#f0fdf4' : '#fffbeb', borderColor: isReceived ? '#bbf7d0' : '#fde68a' }}>
             {isReceived ? <CheckCircle2 size={16} /> : null}
-            {isReceived ? 'Cerrada' : route.priorityLabel}
+            {route.recoveredJourney ? 'Recuperada · histórica' : route.historicalReconciliation ? 'Conciliada · histórica' : isReceived ? 'Cerrada' : route.priorityLabel}
           </span>
         </span>
         <span style={styles.routeName}>{route.routeName}</span>
@@ -118,7 +118,7 @@ function ReceptionCard({ route }: { route: ReceptionRouteListItem }) {
         <span style={{ ...styles.metaBlock, color: isReceived ? '#15803d' : priority.text }}>
           {isReceived ? <CheckCircle2 size={18} /> : <Clock3 size={18} />}
           <span style={styles.receivedTimeBlock}>
-            <strong style={styles.receivedLabel}>{isReceived ? 'Cerrada' : formatElapsed(route.minutesSinceFinished)}</strong>
+            <strong style={styles.receivedLabel}>{route.recoveredJourney || route.historicalReconciliation ? 'Entrega anterior' : isReceived ? 'Cerrada' : formatElapsed(route.minutesSinceFinished)}</strong>
             <span style={styles.receivedTime}>{primaryDate}</span>
           </span>
         </span>
@@ -168,7 +168,9 @@ export function RouteReceptionPage() {
 
   async function runLocalAudit() {
     const candidates = await getDailyClosureCandidatesForSupervisor();
-    const openCandidates = candidates.filter((candidate) => candidate.status !== 'closed');
+    const historicalIds = new Set(routes.filter(row => row.historicalReconciliation || row.recoveredJourney)
+      .flatMap(row => [row.id,...(row.recoveredJourney?.executionIds??[])]));
+    const openCandidates = candidates.filter((candidate) => candidate.status !== 'closed' && !historicalIds.has(candidate.closureId));
     const ready = openCandidates.filter((candidate) => candidate.status === 'ready_to_close');
     const blocked = openCandidates.filter((candidate) => candidate.status === 'with_differences');
     const warningOnly = openCandidates.filter((candidate) => candidate.status === 'ready_to_close' && candidate.investigations.length > 0);

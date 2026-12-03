@@ -15,6 +15,10 @@ import {
   User,
 } from 'lucide-react';
 import { useAuth } from '@/app/providers/AuthProvider';
+import { isLiquidationConfirmed, liquidationMessage } from '@/domain/routes/liquidationMessages';
+import { LiquidationComparison } from '@/features/liquidations/LiquidationComparison';
+import { HistoricalLiquidationReceipt } from '@/features/liquidations/HistoricalLiquidationReceipt';
+import { RecoveredJourneyReceipt } from '@/features/liquidations/RecoveredJourneyReceipt';
 import { closeDailyClosure } from '@/domain/routes/routeClosure';
 import { offlineDb } from '@/lib/offline/db';
 import { loadLiquidationDraft, saveLiquidationDraft, liquidationDraftKey, liquidationDraftSource } from '@/lib/offline/localLiquidationDraft';
@@ -39,7 +43,7 @@ type WizardStep = 1 | 2 | 3 | 4;
 type ReceptionSignalStatus = 'green' | 'yellow' | 'red';
 
 const steps: Array<{ id: WizardStep; title: string; subtitle: string }> = [
-  { id: 1, title: 'Recepcion', subtitle: 'Resumen de la ruta' },
+  { id: 1, title: 'Recepción', subtitle: 'Resumen de la ruta' },
   { id: 2, title: 'Dinero', subtitle: 'Captura de efectivo' },
   { id: 3, title: 'Inventario', subtitle: 'Conteo de productos' },
   { id: 4, title: 'Cierre', subtitle: 'Cerrar liquidacion' },
@@ -92,10 +96,11 @@ export function RouteReceptionDetailPage() {
     let active = true;
     const check = async () => {
       try {
-        const rows = await offlineDb.routeClosures.toArray();
+        const [rows, receipts] = await Promise.all([offlineDb.routeClosures.toArray(), offlineDb.routeReceptions.toArray()]);
         const row = rows.find(closure => [closure.id, closure.local_id, closure.remote_id].some(id => id === routeClosureId));
-        if (!active || !row) return;
-        setCloseSyncStatus(row.daily_closure_status === 'closed' && row.sync_status === 'synced' ? 'synced' : row.sync_status === 'error' ? 'error' : 'pending');
+        if (!active) return;
+        if (!row) { setCloseSyncStatus('error'); setCloseSyncError('MISSING_SERVER_RECORD'); return; }
+        setCloseSyncStatus(isLiquidationConfirmed(row, receipts) ? 'synced' : row.sync_status === 'error' ? 'error' : 'pending');
         setCloseSyncError(String(row.sync_error ?? ''));
       } catch (error) {
         console.warn('[RouteReceptionDetail] could not read acknowledgement', error);
@@ -126,16 +131,19 @@ export function RouteReceptionDetailPage() {
         if (!loaded && routeClosureId && navigator.onLine) {
           await withLocalReadDeadline(refreshAccessibleSellerActivity(), 30000);
           assertSyncIdentity(identity);
-          loaded = await withLocalReadDeadline(getRouteReceptionDetail(routeClosureId, true));
+          loaded = await withLocalReadDeadline(getRouteReceptionDetail(routeClosureId, false, true));
         }
         if (loaded && currentOperator?.id && loaded.operatorId !== currentOperator.id) throw new Error('Esta liquidación corresponde a otro operador. Selecciona su operador antes de abrirla.');
         if (!mounted) return;
-        const draft = loaded && routeClosureId && user?.id && !loaded.isClosed
+        if (loaded?.recoveredJourney) {
+          setDetail(loaded);setShowSuccess(false);setDraftReady(true);return;
+        }
+        const draft = loaded && routeClosureId && user?.id && !loaded.isClosed && !loaded.historicalReconciliation && !loaded.recoveredJourney
           ? await loadLiquidationDraft(user.id, loaded.operatorId, routeClosureId) : undefined;
         if (!mounted) return;
         setDetail(loaded);
         setShowSuccess(Boolean(loaded?.isClosed));
-        setCloseSyncStatus(loaded?.syncStatus === 'synced' ? 'synced' : loaded?.syncStatus === 'error' ? 'error' : 'pending');
+        setCloseSyncStatus(loaded?.syncStatus === 'error' ? 'error' : 'pending');
         if (loaded && routeClosureId && user?.id) {
           const source = liquidationDraftSource(loaded.money.expectedCash, loaded.inventory);
           draftSession.current = {key: liquidationDraftKey(user.id, loaded.operatorId, routeClosureId), revision: draft?.revision ?? 0, chain: Promise.resolve()};
@@ -175,18 +183,29 @@ export function RouteReceptionDetailPage() {
             await withLocalReadDeadline(refreshAccessibleSellerActivity(), 30000);
           }
           assertSyncIdentity(identity);
-          const updated = await withLocalReadDeadline(getRouteReceptionDetail(routeClosureId, true));
+          const updated = await withLocalReadDeadline(getRouteReceptionDetail(routeClosureId, true, !localOnly));
           assertSyncIdentity(identity);
           if (!mounted || registrationLock.current) return;
           if (!updated) throw new Error('La liquidacion ya no esta disponible para esta cuenta.');
           const previous = currentDetail.current;
           if (previous && previous.operatorId !== updated.operatorId) throw new Error('Cambio el operador de la liquidacion. Vuelve a abrirla.');
+          if(updated.recoveredJourney){setDetail(updated);setShowSuccess(false);setRefreshError('');return;}
+          // A local cache notification is not a new server verification. Keep
+          // the last blocking references until the explicit refresh replaces them.
+          if (localOnly && previous && !updated.isClosed && previous.startedAt===updated.startedAt && previous.finishedAt===updated.finishedAt
+            && liquidationDraftSource(previous.money.expectedCash,previous.inventory)===liquidationDraftSource(updated.money.expectedCash,updated.inventory)) {
+            for (const issue of previous.blockingIssues.filter(item=>item.relatedLiquidations?.length)) {
+              if (!updated.blockingIssues.some(item=>item.code===issue.code&&item.message===issue.message)) {
+                updated.blockingIssues.push(issue);updated.issues.push(issue);
+              }
+            }
+          }
           if (previous && liquidationDraftSource(previous.money.expectedCash, previous.inventory)
             !== liquidationDraftSource(updated.money.expectedCash, updated.inventory)) setDraftChanged(true);
           setDetail(updated);
           if (updated.isClosed) {
             setShowSuccess(true);
-            setCloseSyncStatus(updated.syncStatus === 'synced' ? 'synced' : updated.syncStatus === 'error' ? 'error' : 'pending');
+            // Confirmation is read from the linked receipt and server acknowledgement.
             setCashReceived(String(updated.sales.receivedCash));
             setReceivedInventory(Object.fromEntries(updated.inventory.map(item => [item.productId, String(item.receivedQuantity ?? item.quantity)])));
           }
@@ -216,13 +235,13 @@ export function RouteReceptionDetailPage() {
   }, [draftReady, routeClosureId, user?.id, currentOperator?.id]);
 
   useEffect(() => {
-    if (!draftReady || !detail || detail.isClosed || showSuccess || draftChanged || !routeClosureId || !user?.id) return;
+    if (!draftReady || !detail || detail.isClosed || detail.historicalReconciliation || showSuccess || draftChanged || !routeClosureId || !user?.id) return;
     void persistDraftBeforeClose().catch(error => setDraftError(error instanceof Error ? error.message : 'No se pudo guardar la captura.'));
   }, [draftReady, detail, step, cashReceived, supervisorNotes, receivedInventory, showSuccess, draftChanged, routeClosureId, user?.id]);
 
   function persistDraftBeforeClose() {
     const session = draftSession.current;
-    if (!session || !detail || !user?.id || !routeClosureId) return Promise.reject(new Error('La captura aun no esta lista.'));
+    if (!session || !detail || detail.recoveredJourney || !user?.id || !routeClosureId) return Promise.reject(new Error('La captura aun no esta lista o es de solo consulta.'));
     const draft = {userId:user.id, operatorId:detail.operatorId, closureId:routeClosureId,
       source:liquidationDraftSource(detail.money.expectedCash, detail.inventory),
       cash:cashReceived, counts:receivedInventory, notes:supervisorNotes, step};
@@ -287,7 +306,7 @@ export function RouteReceptionDetailPage() {
         </button>
         <section style={cardStyle}>
           <h2 style={{ marginTop: 0 }}>{draftError ? 'No se pudo abrir la liquidación' : 'Cierre no encontrado'}</h2>
-          <p role={draftError ? 'alert' : undefined} style={{ color: '#64748b', marginBottom: 0 }}>{draftError || 'No existe informacion local para este cierre de ruta.'}</p>
+          <div role={draftError ? 'alert' : undefined} style={{ color: '#64748b', marginBottom: 0 }}>{draftError ? <LiquidationError message={draftError} /> : 'No encontramos esta jornada en este equipo. Vuelve a intentar para buscarla.'}</div>
           <button type="button" style={styles.secondaryButton} onClick={() => setLoadAttempt(value => value + 1)}>Volver a intentar</button>
         </section>
       </div>
@@ -309,6 +328,7 @@ export function RouteReceptionDetailPage() {
   }
 
   async function registerReceptionVisualFlow() {
+    if (currentDetail.current?.historicalReconciliation || currentDetail.current?.recoveredJourney) return;
     if (!routeClosureId || registrationLock.current || isRegistering || showSuccess) return;
     if (currentOperator?.id && detail?.operatorId !== currentOperator.id) {
       setRegistrationError('Cambió el operador. Vuelve a abrir la liquidación antes de confirmar.');
@@ -387,12 +407,17 @@ export function RouteReceptionDetailPage() {
     }
   }
 
+  if (detail.recoveredJourney) return <RecoveredJourneyReceipt recovery={detail.recoveredJourney}/>;
+  if (detail.historicalReconciliation) return <HistoricalLiquidationReceipt receipt={detail.historicalReconciliation}
+    routeName={detail.routeName} finishedAt={detail.finishedAt ?? detail.historicalReconciliation.recordedAt}
+    sellerName={detail.sellerName} totalSold={detail.sales.totalSold} totalCollected={detail.sales.totalCollected}/>;
+
   return (
     <div className="page route-reception-detail" style={{ gridTemplateColumns: 'minmax(0, 1fr)' }}>
       <p className="section-kicker">LIQUIDACION</p>
-      {draftError && <section role="alert" style={cardStyle}><strong>Captura no guardada</strong><p>{draftError}</p></section>}
+      {draftError && <section role="alert" style={cardStyle}><strong>Captura no guardada</strong><LiquidationError message={draftError} /></section>}
       {draftChanged && <section role="alert" style={cardStyle}><strong>Los datos esperados cambiaron</strong><p>Tu captura se conservo. Revisa el efectivo y todos los productos contra el nuevo desglose.</p><button type="button" style={styles.secondaryButton} onClick={() => {setStep(2); setDraftChanged(false);}}>Revisar captura</button></section>}
-      {(showSuccess || detail.isClosed) && closeSyncStatus !== 'synced' && <section role="status" style={cardStyle}><strong>{closeSyncStatus === 'error' ? 'Error al confirmar en servidor' : 'Confirmacion en servidor pendiente'}</strong><p>No se volvera a cerrar ni a crear otro comprobante.</p>{closeSyncError && <p>{closeSyncError}</p>}<button type="button" style={styles.secondaryButton} onClick={retrySavedClosure}><RefreshCw size={18} />Reintentar sincronizacion</button></section>}
+      {(showSuccess || detail.isClosed) && closeSyncStatus !== 'synced' && <section role="status" style={cardStyle}><strong>{closeSyncStatus === 'error' ? 'Falta revisar la confirmación' : 'Confirmación del servidor pendiente'}</strong><p>El cierre está guardado. Falta confirmar el dinero y la devolución al almacén. Puedes reintentar con el mismo comprobante.</p>{closeSyncError && <LiquidationError message={closeSyncError} />}<button type="button" style={styles.secondaryButton} onClick={retrySavedClosure}><RefreshCw size={18} />Reintentar sincronizacion</button></section>}
       <div style={styles.pageHeader}>
         <button type="button" onClick={() => navigate('/liquidaciones')} style={styles.backButton}>
           <ArrowLeft size={18} />
@@ -406,7 +431,7 @@ export function RouteReceptionDetailPage() {
           <RefreshCw size={18} />{refreshing ? 'Verificando jornada...' : 'Actualizar liquidacion'}
         </button>
       </div>
-      {refreshError && <section role="alert" style={cardStyle}><strong>No se pudo actualizar este equipo</strong><p>{refreshError}</p><p>El efectivo, el conteo y las observaciones siguen guardados.</p></section>}
+      {refreshError && <section role="alert" style={cardStyle}><strong>No se pudo actualizar este equipo</strong><LiquidationError message={refreshError} /><p>El efectivo, el conteo y las observaciones siguen guardados.</p></section>}
 
       <section style={styles.compactHeaderCard}>
         <div style={styles.headerGrid}>
@@ -434,7 +459,7 @@ export function RouteReceptionDetailPage() {
         </div>
       </section>
 
-      {detail.isClosed ? (
+      {showSuccess || detail.isClosed ? (
         <ClosedReceptionSummary
           detail={{...detail, syncStatus:closeSyncStatus, syncLabel:closeSyncStatus === 'synced' ? 'Confirmada en servidor' : 'Confirmacion pendiente'}}
           cashExpected={cashExpected}
@@ -526,19 +551,20 @@ function ClosedReceptionSummary({
   inventoryDifferenceValue: number;
 }) {
   const hasRealDifferences = cashDifference !== 0 || rowsWithDifference.length > 0 || detail.blockingIssues.length > 0;
+  const confirmedWithDifferences = detail.syncStatus === 'synced' && hasRealDifferences;
 
   return (
     <div style={styles.closedLayout}>
-      <section style={styles.closedHero}>
+      <section style={{ ...styles.closedHero, ...(confirmedWithDifferences ? { background: '#fffbeb', borderColor: '#f59e0b' } : {}) }}>
         <div style={styles.closedHeroContent}>
-          <span style={styles.closedIcon}>
+          <span style={{ ...styles.closedIcon, ...(confirmedWithDifferences ? { background: '#d97706' } : {}) }}>
             <CheckCircle2 size={26} />
           </span>
           <div>
-              <p style={styles.closedKicker}>{detail.syncStatus === 'synced' ? 'LIQUIDACION CONFIRMADA' : 'CONFIRMACION PENDIENTE'}</p>
-            <h2 style={styles.closedTitle}>{detail.syncStatus === 'synced' ? 'Jornada recibida correctamente' : 'Cierre guardado en este equipo'}</h2>
+              <p style={{ ...styles.closedKicker, ...(confirmedWithDifferences ? { color: '#a16207' } : {}) }}>{detail.syncStatus === 'synced' ? confirmedWithDifferences ? 'LIQUIDACION CON DIFERENCIAS' : 'LIQUIDACION CONFIRMADA' : 'CONFIRMACION PENDIENTE'}</p>
+            <h2 style={{ ...styles.closedTitle, ...(confirmedWithDifferences ? { color: '#92400e' } : {}) }}>{detail.syncStatus === 'synced' ? hasRealDifferences ? 'Liquidada con diferencias' : 'Liquidada' : 'Cierre guardado en este equipo'}</h2>
             <p style={styles.closedSubtitle}>
-              {detail.syncStatus === 'synced' ? 'El efectivo, inventario y documentos quedaron registrados para esta ruta.' : 'La confirmacion y devolucion al almacen siguen pendientes del servidor.'}
+              {detail.syncStatus === 'synced' ? 'El servidor confirmó el comprobante y la devolución de los productos recibidos. Las diferencias siguen en este resumen.' : 'Falta la confirmación del servidor. El dinero, el conteo y las observaciones siguen guardados.'}
             </p>
           </div>
         </div>
@@ -553,7 +579,7 @@ function ClosedReceptionSummary({
         <Metric label="Tiendas visitadas" value={`${detail.visits.visited}/${detail.visits.assigned}`} />
         <Metric label="Ventas" value={detail.sales.count} />
         <Metric label="Piezas vendidas" value={detail.sales.piecesSold} />
-        <Metric label="Cobrado" value={formatMoney(cashReceived)} />
+        <Metric label="Cobrado" value={formatMoney(detail.sales.totalCollected)} />
         <Metric label="Diferencia" value={formatSignedMoney(cashDifference)} />
       </section>
 
@@ -570,6 +596,16 @@ function ClosedReceptionSummary({
       )}
 
       {detail.warnings.length > 0 ? <IssueList blockingIssues={[]} warnings={detail.warnings} /> : null}
+
+      <section style={cardStyle} aria-label="Pendientes de esta jornada">
+        <SectionTitle icon={<PackageCheck size={20} />} title="Lo que falta de esta jornada" />
+        <div style={styles.metricsGrid}>
+          <Metric label="Efectivo por entregar" value={formatMoney(Math.max(0, cashExpected - cashReceived))} />
+          <Metric label="Piezas por aclarar" value={inventoryRows.reduce((sum, row) => sum + Math.max(0, row.quantity - row.received), 0)} />
+          <Metric label={detail.syncStatus === 'synced' ? 'Valor pendiente de esta jornada' : 'Valor por confirmar o aclarar'} value={inventoryRows.some(row => row.unitPrice == null && (detail.syncStatus === 'synced' ? row.quantity > row.received : row.quantity > 0)) ? 'Precio por revisar' : formatMoney(inventoryRows.reduce((sum, row) => sum + (detail.syncStatus === 'synced' ? Math.max(0, row.quantity - row.received) : row.quantity) * (row.unitPrice ?? 0), 0))} />
+        </div>
+        <p>{detail.syncStatus === 'synced' ? 'Solo se devolvieron al almacén las piezas recibidas. Los faltantes siguen por aclarar.' : 'La devolución al almacén aún no está confirmada.'} Este resumen conserva las ventas y cobros originales. No incluye cargas posteriores.</p>
+      </section>
 
       <section style={styles.twoColumnGrid}>
         <div style={cardStyle}>
@@ -721,7 +757,7 @@ function StepTwo({
           {money.nonCashPayments > 0 ? <Metric label="Cobros no efectivos" value={formatMoney(money.nonCashPayments)} /> : null}
         </div>
         <div style={styles.moneyGrid}>
-          <MoneyCard label="Efectivo esperado" value={formatMoney(expected)} tone="neutral" helper="Contado exigible y abonos en efectivo" />
+          <MoneyCard label="Efectivo esperado" value={formatMoney(expected)} tone="neutral" helper="Dinero que debe entregar esta jornada" />
           <label style={styles.moneyCard}>
             <p style={styles.moneyLabel}>Dinero recibido</p>
             <input
@@ -747,7 +783,7 @@ function StepTwo({
           value={notes}
           onChange={(event) => onNotesChange(event.target.value)}
           rows={4}
-          placeholder="Escribe alguna observacion sobre la conteo de efectivo..."
+          placeholder="Escribe lo que pasó con el dinero..."
           style={styles.textarea}
         />
       </section>
@@ -886,15 +922,16 @@ function StepFour({
   onFinish: () => void;
 }) {
   const technicalBlocked = detail.blockingIssues.some(isTechnicalLiquidationBlock);
+  const relatedBlocked = detail.blockingIssues.some(issue=>issue.relatedLiquidations?.length);
   return (
     <>
       {!showSuccess && <section style={{ ...cardStyle, borderColor: hasClosureDifferences || technicalBlocked ? '#fde68a' : '#86efac', background: hasClosureDifferences || technicalBlocked ? '#fffbeb' : '#f0fdf4' }}>
         <div style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
           {hasClosureDifferences || technicalBlocked ? <AlertTriangle color="#a16207" /> : <CheckCircle2 color="#15803d" />}
           <div>
-            <h3 style={{ margin: 0 }}>{refreshing ? 'Verificacion de la jornada pendiente' : technicalBlocked ? 'Faltan datos de la jornada' : hasClosureDifferences ? 'Liquidacion con diferencias por documentar' : 'Liquidacion lista para cerrar'}</h3>
+            <h3 style={{ margin: 0 }}>{refreshing ? 'Verificacion de la jornada pendiente' : relatedBlocked ? 'Revisa una liquidación relacionada' : technicalBlocked ? 'Faltan datos de la jornada' : hasClosureDifferences ? 'Liquidacion con diferencias por documentar' : 'Liquidacion lista para cerrar'}</h3>
             <p style={{ margin: '4px 0 0', color: '#475569' }}>
-              {technicalBlocked ? 'Actualiza esta liquidacion antes de confirmar. Una observacion no sustituye los datos faltantes.' : hasClosureDifferences ? 'Las diferencias de efectivo, conteo o visitas pendientes requieren una observacion.' : 'Sin diferencias de efectivo o conteo. Los avisos documentales se conservan por separado.'}
+              {relatedBlocked ? 'Abre la comparación de abajo para revisar qué entrega está registrada y qué sigue pendiente. Una observación no elimina este bloqueo.' : technicalBlocked ? 'Actualiza esta liquidacion antes de confirmar. Una observacion no sustituye los datos faltantes.' : hasClosureDifferences ? 'Las diferencias de efectivo, conteo o visitas pendientes requieren una observacion.' : 'Sin diferencias de efectivo o conteo. Los avisos documentales se conservan por separado.'}
             </p>
           </div>
         </div>
@@ -956,7 +993,7 @@ function StepFour({
           {closeSyncStatus === 'synced' ? <CheckCircle2 size={34} color="#15803d" /> : <Cloud size={34} color="#a16207" />}
           <strong style={{ fontSize: '20px' }}>{closeSyncStatus === 'synced' ? 'Cierre confirmado en el servidor' : 'Cierre guardado en este equipo'}</strong>
           <span>{closeSyncStatus === 'synced' ? 'La liquidacion y la devolucion de inventario quedaron confirmadas.' : 'Confirmacion del servidor pendiente. No vuelvas a cerrar: el cierre quedo guardado para sincronizar.'}</span>
-          {closeSyncStatus === 'error' ? <span>La sincronizacion encontro un error. Revisa Sync; los datos se conservaron. {closeSyncError}</span> : null}
+          {closeSyncStatus === 'error' ? <LiquidationError message={closeSyncError || 'No se pudo confirmar. Tu captura sigue guardada.'} /> : null}
           <button type="button" onClick={onDone} style={styles.backButton}><ArrowLeft size={18} />Ver liquidaciones</button>
         </section>
       )}
@@ -967,7 +1004,7 @@ function StepFour({
             <AlertTriangle />
             <div>
               <strong>No se pudo cerrar la liquidacion</strong>
-              <p style={{ margin: '4px 0 0' }}>{registrationError}</p>
+              <LiquidationError message={registrationError} />
             </div>
           </div>
         </section>
@@ -1030,6 +1067,11 @@ function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string })
   );
 }
 
+function LiquidationError({ message }: { message: string }) {
+  const plain = liquidationMessage(message);
+  return <div style={{ overflowWrap: 'anywhere' }}><p>{plain}</p>{plain !== message && <details><summary>Detalles para soporte</summary><pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{message}</pre></details>}</div>;
+}
+
 function InfoItem({ label, value }: { label: string; value: string | number }) {
   return (
     <div style={metricStyle}>
@@ -1079,8 +1121,8 @@ function IssueList({ blockingIssues, warnings }: { blockingIssues: ReceptionIssu
         <div>
           <SectionTitle icon={<AlertTriangle size={20} />} title="Revisiones necesarias" />
           <div style={styles.issueList}>
-            {blockingIssues.map((issue) => (
-              <IssueRow key={`${issue.type}-${issue.code}`} issue={issue} />
+            {blockingIssues.map((issue,index) => (
+              <IssueRow key={`${issue.type}-${issue.code}-${index}`} issue={issue} />
             ))}
           </div>
         </div>
@@ -1089,8 +1131,8 @@ function IssueList({ blockingIssues, warnings }: { blockingIssues: ReceptionIssu
         <div style={{ marginTop: blockingIssues.length > 0 ? '16px' : 0 }}>
           <SectionTitle icon={<CloudOff size={20} />} title="Advertencias" />
           <div style={styles.issueList}>
-            {warnings.map((issue) => (
-              <IssueRow key={`${issue.type}-${issue.code}`} issue={issue} />
+            {warnings.map((issue,index) => (
+              <IssueRow key={`${issue.type}-${issue.code}-${index}`} issue={issue} />
             ))}
           </div>
         </div>
@@ -1104,7 +1146,12 @@ function IssueRow({ issue }: { issue: ReceptionIssue }) {
   return (
     <div style={{ ...styles.issueRow, borderColor: isBlocking ? '#fecaca' : '#fde68a', background: isBlocking ? '#fef2f2' : '#fffbeb' }}>
       <span style={{ ...styles.issueDot, background: isBlocking ? '#dc2626' : '#d97706' }} />
-      <span><strong>{liquidationIssueLabel(issue)}: </strong>{issue.message}</span>
+      <div style={{ minWidth: 0, flex:1 }}><strong>{liquidationIssueLabel(issue)}: </strong>
+        {issue.relatedLiquidations?.length ? <div><p>{issue.relatedLiquidations.some(row=>row.reason==='RETURN_RANGE_REVIEW')
+          ? 'Esta jornada puede estar incluida en una liquidación anterior. Abre la comparación para revisar las fechas, el dinero y los productos registrados.'
+          : 'Hay liquidaciones anteriores pendientes dentro del saldo del vehículo. Abre la comparación para identificar qué entrega debes revisar primero.'}</p><details><summary>Detalles para soporte</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{issue.message}</pre></details></div> : <LiquidationError message={issue.message} />}
+        {issue.comparisonSource&&issue.relatedLiquidations?.length ? <LiquidationComparison current={issue.comparisonSource} related={issue.relatedLiquidations}/> : null}
+      </div>
     </div>
   );
 }
@@ -1157,7 +1204,7 @@ function getReceptionSignalCopy(status: ReceptionSignalStatus) {
   return {
     shortLabel: 'Atencion',
     title: 'La liquidacion tiene puntos por validar.',
-    description: 'Hay advertencias tecnicas, pero no bloquean el cierre operativo.',
+    description: 'Revisa los avisos de abajo antes de continuar.',
     color: '#a16207',
     background: '#fffbeb',
     border: '#fde68a',
@@ -1349,10 +1396,12 @@ const styles: Record<string, React.CSSProperties> = {
   },
   timeline: {
     display: 'grid',
-    gridTemplateColumns: 'repeat(4, 1fr)',
+    gridTemplateColumns: 'repeat(4, minmax(0, 1fr))',
     gap: '10px',
   },
   timelineItem: {
+    minWidth: 0,
+    overflowWrap: 'anywhere',
     display: 'grid',
     justifyItems: 'center',
     gap: '5px',
