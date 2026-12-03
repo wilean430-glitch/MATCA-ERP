@@ -30,6 +30,7 @@ export function calculateSellerRouteProgress(stops: RouteStoreStop[], visits: Ro
       .filter((visit) => stopIds.has(visit.store_id) && completedVisitStatuses.includes(visit.status as never))
       .map((visit) => visit.store_id),
   );
+  for (const stop of stops) if (stop.combination_completed) completedStoreIds.add(stop.store_id);
   const deferredStoreIds = new Set(
     effective
       .filter((visit) => deferredVisitStatuses.includes(visit.status as never))

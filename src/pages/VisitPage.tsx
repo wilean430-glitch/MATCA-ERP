@@ -1,3 +1,5 @@
+import { businessDateKey } from '@/domain/seller-operation/journeyPeriod';
+import { RecoveryProposal } from '@/features/recovery/RecoveryBoard';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { AlertTriangle, ArrowRight, Ban, Banknote, Camera, CheckCircle2, Clock3, CreditCard, Minus, MapPin, PackageCheck, Plus, Printer, ReceiptText, Route, ShoppingCart, Store, Trash2, UserX, Wallet } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -79,12 +81,11 @@ import { CHANGES_ONLY_REASON, isChangesOnlyReason, completeLocalChangesOnlyVisit
 import { buildChangesOnlyReceipt } from '@/features/seller/visit/changesOnlyReceipt';
 import { cancelLocalSaleAndVisit, completeLocalPaidVisit, getCachedPayments, getCachedSaleItems, getCachedSales, saveLocalPaymentAndSale, saveLocalSale, saveLocalSaleWithItems } from '@/lib/offline/localSalesRepository';
 import { getCachedStoreVisitsForSeller, getCachedVisits, saveLocalVisit } from '@/lib/offline/localVisitRepository';
-import { getSellerJourneys } from '@/lib/offline/localJourneyRepository';
+import { getSellerJourneys, prepareSellerJourney, type JourneyPreparation } from '@/lib/offline/localJourneyRepository';
+import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
 import { latestJourney } from '@/domain/seller-operation/journeyPeriod';
 import { visitsInCurrentJourney, findCurrentJourneyVisit, visitsForDirectStoreEntry } from '@/features/seller/visit/currentJourneyVisit';
 import { assertDirectWarehouseAvailability } from '@/lib/offline/directWarehouseAvailability';
-import { RecoveryProposal } from '@/features/recovery/RecoveryBoard';
-import { businessDateKey } from '@/domain/seller-operation/journeyPeriod';
 import { processSyncQueue, startAutoSync } from '@/lib/offline/syncProcessor';
 import { supabase } from '@/lib/supabase/client';
 
@@ -655,6 +656,8 @@ export function VisitPage() {
   const [completion, setCompletion] = useState<VisitCompletion | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const visitMutationLock = useRef(false);
+  const [visitStartNotice, setVisitStartNotice] = useState('');
   const [noSaleReason, setNoSaleReason] = useState('');
   const [tenderoReason, setTenderoReason] = useState('');
   const [closedStorePhoto, setClosedStorePhoto] = useState<File | null>(null);
@@ -1013,13 +1016,18 @@ export function VisitPage() {
     if (!canOperateCurrentStore()) return;
 
     await executeVisitMutation(async (actor) => {
-      const result = startVisitAttempt(domainVisit, actor);
+      setVisitStartNotice('');
+      const preparation = await prepareSellerJourney(user.id, operationOperatorId, routeId || null);
+      // Preparation may start a combined journey remotely. Timestamp the attempt
+      // afterwards so a reload still finds it within that journey's period.
+      const result = startVisitAttempt(domainVisit, { ...actor, occurredAt: new Date().toISOString() });
       if (!result.validation.allowed) return { visit: domainVisit, message: result.validation.message, completed: false };
 
-      await persistVisit(result.visit);
-      await updateActiveExecutionStore();
+      await persistVisit(result.visit, preparation);
+      assertSyncIdentity(preparation.identity);
       setDomainVisit(result.visit);
       setScreenState('VISIT_ACTIVE');
+      await updateActiveExecutionStore().catch(() => setVisitStartNotice('La visita ya está iniciada. Falta actualizar su posición en la ruta; actualiza Ruta cuando tengas conexión.'));
       return { visit: result.visit, completed: false };
     });
   }
@@ -2035,11 +2043,13 @@ export function VisitPage() {
   async function executeVisitMutation(
     operation: (actor: ReturnType<typeof createSellerActor>) => Promise<{ visit: VisitaTienda; message?: string; completed: boolean }>,
   ) {
-    if (!user?.id || saving) return;
-
+    if (!user?.id || saving || visitMutationLock.current) return;
+    visitMutationLock.current = true;
+    const mutationIdentity = getSyncIdentity();
     setSaving(true);
     try {
       const location = await getCurrentPosition().catch(() => null);
+      assertSyncIdentity(mutationIdentity);
       const actor = createSellerActor({
         userId: user.id,
         location,
@@ -2047,6 +2057,7 @@ export function VisitPage() {
       const result = await operation(actor);
       if (result.message) alert(result.message);
     } catch (error) {
+      if (mutationIdentity.userId !== getSyncIdentity().userId || mutationIdentity.generation !== getSyncIdentity().generation) return;
       const message = error && typeof error === 'object' && 'message' in error
         && typeof error.message === 'string' && error.message.trim()
         ? error.message
@@ -2054,11 +2065,12 @@ export function VisitPage() {
       setPaymentMessage(message);
       alert(message);
     } finally {
+      visitMutationLock.current = false;
       setSaving(false);
     }
   }
 
-  async function persistVisit(visit: VisitaTienda) {
+  async function persistVisit(visit: VisitaTienda, preparation?: JourneyPreparation) {
     if (!operationOperatorId) {
       throw new Error('No se encontro un operador activo para registrar la visita.');
     }
@@ -2070,7 +2082,7 @@ export function VisitPage() {
       ...toLocalVisitPayloadWithProspect(visit, prospectId || null),
       operator_id: operationOperatorId,
       ...(/^\d{1,20}$/.test(denueBusinessId)?{idempotency_key:'denue-first-sale:'+denueBusinessId+':'+visit.id}:{}),
-    });
+    }, preparation);
     void processSyncQueue();
   }
 
@@ -2121,7 +2133,7 @@ export function VisitPage() {
 
   async function updateActiveExecutionStore() {
     if (!user?.id || !storeId) return;
-    const execution = await getActiveSellerRouteExecutionOfflineFirst(user.id, operationOperatorId).catch(() => null);
+    const execution = await getActiveSellerRouteExecutionOfflineFirst(user.id, operationOperatorId, true).catch(() => null);
     if (execution?.status === 'active' && execution.current_store_id !== storeId) {
       await updateRouteExecutionCurrentStoreOffline(execution.id, String(storeId));
     }
@@ -2180,6 +2192,7 @@ export function VisitPage() {
               </button>
             ) : <p role="status">Esta tienda no tiene ubicacion GPS registrada.</p>}
           </div>
+          {primaryRole === 'Prospector' && domainVisit && user && operationOperatorId && routeId && ['TIENDA_CERRADA','TENDERO_AUSENTE','NO_ESTABA_TENDERO'].includes(String(domainVisit.finalOutcome)) && <div style={{padding:'0 22px 22px'}}><RecoveryProposal key={domainVisit.id} name={String(store?.name ?? 'Tienda')} source={{seller_id:user.id,operator_id:operationOperatorId,store_id:String(storeId),source_route_id:routeId,source_date:businessDateKey(domainVisit.startedAt ?? completion?.finishedAt ?? new Date()),source_visit_id:domainVisit.id,reason:domainVisit.finalOutcome==='TIENDA_CERRADA'?'temporarily_closed':'shopkeeper_absent'}}/></div>}
           <button type="button" onClick={() => void beginVisit()} disabled={saving} style={primaryButtonStyle}>
             {saving ? 'Iniciando...' : 'Ya llegue / Iniciar visita'}
           </button>
@@ -2188,6 +2201,7 @@ export function VisitPage() {
 
       {screenState === 'VISIT_ACTIVE' && (
         <section style={visitOutcomeCardStyle}>
+          {visitStartNotice && <p role="status" style={warningNoticeStyle}>{visitStartNotice}</p>}
           <div style={visitOutcomeHeaderStyle}>
             <div>
               <p className="section-kicker">Intento {attemptNumber}</p>
@@ -3006,7 +3020,6 @@ export function VisitPage() {
             <VisitCompleteStat icon={<PackageCheck size={22} />} label="Productos cambiados" value={completion?.productsChanged ?? 0} />
             <VisitCompleteStat icon={<Clock3 size={22} />} label="Hora de cierre" value={completion?.finishedAt ? new Date(completion.finishedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'} />
           </div>
-          {primaryRole === 'Prospector' && domainVisit && user && operationOperatorId && routeId && ['TIENDA_CERRADA','TENDERO_AUSENTE','NO_ESTABA_TENDERO'].includes(String(domainVisit.finalOutcome)) && <div style={{padding:'0 22px 22px'}}><RecoveryProposal key={domainVisit.id} name={String(store?.name ?? 'Tienda')} source={{seller_id:user.id,operator_id:operationOperatorId,store_id:String(storeId),source_route_id:routeId,source_date:businessDateKey(domainVisit.startedAt ?? completion?.finishedAt ?? new Date()),source_visit_id:domainVisit.id,reason:domainVisit.finalOutcome==='TIENDA_CERRADA'?'temporarily_closed':'shopkeeper_absent'}}/></div>}
           {isChangesOnlyReason(domainVisit?.noSaleReason) && <div style={{padding:'0 22px 22px'}}>
             <button type="button" onClick={() => void printChangesOnly()} style={secondaryButtonStyle}><Printer size={18} /> Imprimir comprobante de cambios</button>
             {paymentMessage && <p role="status">{paymentMessage}</p>}
@@ -3825,6 +3838,8 @@ function createPhotoId(file: File) {
 }
 
 function resolveVisitReturnTarget(returnTo: string) {
+  if (returnTo === '/ruta') return '/ruta';
+  if (returnTo === '/recorridos-extra') return '/recorridos-extra';
   if (returnTo === '/tiendas') return '/tiendas';
   if (returnTo === '/mi-recorrido') return '/mi-recorrido';
   if (returnTo === '/prospectos') return '/prospectos';

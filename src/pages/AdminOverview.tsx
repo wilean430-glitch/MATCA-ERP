@@ -12,7 +12,7 @@ export function AdminOverview({signals,signalsReady,signalsError=false}:{signals
  return (<div className="admin-overview">
         {signalsReady && signalsError && <p role="status">Se muestra el resumen guardado en este dispositivo. No se pudo actualizar desde el servidor.</p>}
         <div className="admin-overview-metrics" aria-label="Resumen operativo">
-          {[["Ventas registradas hoy", signals.salesToday, '/ventas'], ["Cargas pendientes", signals.pendingLoads, '/carga'], ["Liquidaciones pendientes", signals.pendingLiquidations, '/liquidaciones'], ["Errores de sincronización", signals.syncIssues, '/sync']].map(([label, count, path]) => <Link to={String(path)} key={String(path)}><span>{label}</span><strong>{signalsReady ? count : '—'}</strong><small>Ver detalle →</small></Link>)}
+          {[["Ventas registradas hoy", signals.salesToday, '/reportes?view=ventas'], ["Cargas pendientes", signals.pendingLoads, '/carga'], ["Liquidaciones pendientes", signals.pendingLiquidations, '/liquidaciones'], ["Errores de sincronización", signals.syncIssues, '/sync']].map(([label, count, path]) => <Link to={String(path)} key={String(path)}><span>{label}</span><strong>{signalsReady ? count : '—'}</strong><small>Ver detalle →</small></Link>)}
         </div>
         <section className="admin-overview-panel"><div className="admin-overview-title"><div><p className="section-kicker">SEGUIMIENTO</p><h3>Por atender</h3></div><span>Según los datos de este dispositivo</span></div>
           {!signalsReady ? <p role="status">{signalsError ? 'No se pudo actualizar el resumen. Puedes abrir cada apartado desde el menú.' : 'Consultando el resumen…'}</p> : <div className="admin-overview-alerts">{[

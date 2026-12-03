@@ -28,9 +28,8 @@ async function scenario(failure) {
     loadProspectistRules: () => ({ seller: {} }), getDefaultProspectistRule: () => ({}),
     loadProspectistCommissionPaymentsShared: async () => ({ data: [] }),
     getSellerJourneys: async () => [{ id: 'active-journey', status: 'active' }],
-    canonicalCommercialRows: rows => rows, refreshWorkspaceInBackground: never,
-    readRecoverySnapshot: async () => ({ requests: [] }),
-    withRecoveryVisitDates: rows => rows,
+    canonicalCommercialRows: rows => rows, withCombinedTrialDates: async rows => rows,
+    readRecoverySnapshot: async () => null, withRecoveryVisitDates: rows => rows, refreshWorkspaceInBackground: never,
     withWorkspaceDeadline: vm.runInNewContext(extract('withWorkspaceDeadline'), {
       Promise, setTimeout: callback => setTimeout(callback, 15), clearTimeout,
     }),

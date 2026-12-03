@@ -1,5 +1,5 @@
 const UPDATE_EVENT = 'matca:pwa-update-available';
-export const APP_RELEASE = '2026.11.13-admin.itinerary.1';
+export const APP_RELEASE = '2026.12.01-visit.start.1';
 
 let refreshing = false;
 let updateRequested = false;
@@ -61,3 +61,4 @@ export function listenForMatcaPwaUpdate(listener: (event: MatcaPwaUpdateEvent) =
   window.addEventListener(UPDATE_EVENT, typedListener);
   return () => window.removeEventListener(UPDATE_EVENT, typedListener);
 }
+

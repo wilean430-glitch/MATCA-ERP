@@ -4,6 +4,7 @@ import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity'
 import { withSyncLease } from '@/lib/offline/syncLease';
 import { syncEntities } from '@/lib/offline/syncProcessor';
 import { MATCA_DATA_EPOCH } from '@/config/dataEpoch';
+import { parseDenueRecoverySnapshot } from '@/lib/offline/denueRecoverySnapshot';
 import type { SyncQueueRecord } from '@/lib/offline/offlineTypes';
 
 type Row = Record<string, unknown>;
@@ -131,6 +132,11 @@ export async function createRecoveryBackup(version: string): Promise<RecoveryBac
     }
   }
   snapshot.tables.recoverySnapshots = [...flows.values()];
+  for (const row of snapshot.tables.recoverySnapshots) {
+    if (String(row.key).startsWith('denue:') && !parseDenueRecoverySnapshot(row, userId)) {
+      throw new Error('Hay una captura de recorrido extra que necesita revisión. Los datos se conservaron; no se generó un respaldo incompleto.');
+    }
+  }
   // Unattributed legacy documents remain archived, never replayed as new stock or sales.
   for (const key of legacyDocuments) {
     const value = window.localStorage.getItem(key);
@@ -141,6 +147,8 @@ export async function createRecoveryBackup(version: string): Promise<RecoveryBac
     userId, databaseVersion: offlineDb.verno, dataEpoch: MATCA_DATA_EPOCH, ...snapshot,
     liquidationDrafts: snapshot.tables.liquidationDrafts };
   const result = { ...body, checksum: await checksum(body) };
+  // Export and restore share one contract: never offer a file our importer rejects.
+  await validateRecoveryBackup(result);
   assertSyncIdentity(current);
   return result;
 }
@@ -167,7 +175,7 @@ export async function validateRecoveryBackup(input: unknown): Promise<RecoveryBa
         || !rowKey(name,row) || keys.has(rowKey(name,row))) throw new Error('El respaldo contiene registros invalidos o repetidos.');
       keys.add(rowKey(name,row));
       if ((name === 'recoverySnapshots' || name === 'liquidationDrafts') && row.userId !== current.userId) throw new Error('El respaldo contiene capturas de otra cuenta.');
-      if (name === 'recoverySnapshots' && (typeof row.value !== 'string' || !(String(row.key).startsWith('matca:visit-flow:' + current.userId + ':')
+      if (name === 'recoverySnapshots' && (typeof row.value !== 'string' || !(parseDenueRecoverySnapshot(row, current.userId!) || String(row.key).startsWith('matca:visit-flow:' + current.userId + ':')
         || String(row.key).startsWith('matca:paid-visit-inventory:')
         || String(row.key).startsWith('matca:confirmed-sync-repair:' + current.userId + ':')
         || String(row.key).startsWith('matca:withdrawn-execution-recovery:' + current.userId + ':')

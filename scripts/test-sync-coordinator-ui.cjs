@@ -26,12 +26,13 @@ function pageFixture() {
     '@/lib/offline/syncCoordinator': { getIsUnifiedSyncRunning: () => busy,
       runSyncCycle: (userId, options) => { busy = true; const d = deferred(); requests.push({ ...d, userId, options }); return d.promise.finally(() => { busy = false; }); } },
     '@/lib/offline/sync-engine': { getSyncQueueStats: async () => stats, retrySyncRecord: async () => {} },
+    '@/lib/offline/unifiedSyncStats': { getUnifiedSyncStats: async () => ({...stats,supplemental:stats.supplemental??{pending:0,errors:0,contacts:0,firstSales:0}}) },
     '@/lib/offline/sharedRefresh': { getSharedRefreshState: () => download },
     '@/app/providers/AuthProvider': { useAuth: () => auth },
     '@/lib/offline/syncHealth': { summarizeSyncHealth: () => ({ severity: 'ready', title: '', description: '', pending: 0, waiting: 0, syncing: 0, errors: 0 }) },
     '@/lib/offline/syncRunFeedback': { syncStartFeedback: result => result.reason },
     '@/lib/offline/localStorageHealth': { getLocalStorageHealth: async () => ({}) },
-    '@/lib/pwa/registerPwa': { APP_RELEASE: 'test' }, '@/lib/offline/localRecovery': {},
+    '@/features/denue/DenueSyncBridge': { DenuePendingStatus: () => null }, '@/lib/pwa/registerPwa': { APP_RELEASE: 'test' }, '@/lib/offline/localRecovery': {},
   };
   vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/pages/SyncPage.tsx', 'utf8'), {
     compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, jsx: ts.JsxEmit.ReactJSX },
@@ -55,6 +56,7 @@ async function shellStartup() {
   const dependencies = {
     '@/features/commissions/CommissionSettlementNotice': { CommissionSettlementNotice: 'CommissionSettlementNotice' },
     '@/components/feedback/FieldLocationSharing': { FieldLocationSharing: 'FieldLocationSharing' },
+    '@/features/denue/DenueSyncBridge': { DenueSyncBridge: 'DenueSyncBridge' },
     '@/lib/offline/deviceTelemetry': { startDeviceTelemetry: () => () => {} },
     react: { useEffect: fn => effects.push(fn) }, 'react/jsx-runtime': { jsx, jsxs: jsx },
     'react-router-dom': { Outlet: 'Outlet' },

@@ -53,7 +53,7 @@ async function run(){
   assert.ok(receipt.text.includes('COMPROBANTE DE CAMBIOS'));assert.ok(receipt.text.includes('Sin venta ni cobro'));assert.ok(!receipt.output.html.includes('<script>'));
   // Separate visit: only healthy flavor returns re-enter available stock.
   const v2=randomUUID(),c2=randomUUID();
-  await f.load('@/lib/offline/localVisitRepository').saveLocalVisit({id:v2,seller_id:seller,operator_id:op,store_id:store,route_id:'route',status:'en_curso'});
+  await f.load('@/lib/offline/localVisitRepository').saveLocalVisit({id:v2,seller_id:seller,operator_id:op,store_id:store,route_id:'route',status:'en_curso',arrival_at:'2026-10-21T18:20:00Z'});
   await changes.saveLocalChangeWithItems({change:{id:c2,seller_id:seller,store_id:store,visit_id:v2,change_type:'CAMBIO_SABOR'},items:[{id:'r2',product_id:p,direction:'received',quantity:1},{id:'d2',product_id:q,direction:'delivered',quantity:1}]});
   await repo.completeLocalChangesOnlyVisit({...input,visit:{...input.visit,id:v2}});
   assert.equal((await db.inventory.get(p+':'+seller)).quantity,11);assert.equal((await db.inventory.get(q+':'+seller)).quantity,7);
@@ -79,7 +79,7 @@ async function run(){
   assert.ok(finalPackets>=2);assert.ok((await db.syncQueue.toArray()).every(row=>row.status==='synced'),JSON.stringify((await db.syncQueue.toArray()).filter(r=>r.status!=='synced').map(r=>({entity:r.entityName,error:r.errorMessage}))));
   assert.ok(![...upload.remote.keys()].some(key=>key.startsWith('sales:')||key.startsWith('payments:')),'no synthetic zero sale/payment uploaded');
   const v3=randomUUID(),c3=randomUUID(),s3=randomUUID();
-  await f.load('@/lib/offline/localVisitRepository').saveLocalVisit({id:v3,seller_id:seller,operator_id:op,store_id:store,route_id:'route',status:'en_curso'});
+  await f.load('@/lib/offline/localVisitRepository').saveLocalVisit({id:v3,seller_id:seller,operator_id:op,store_id:store,route_id:'route',status:'en_curso',arrival_at:'2026-10-21T18:30:00Z'});
   await changes.saveLocalChangeWithItems({change:{id:c3,seller_id:seller,store_id:store,visit_id:v3,change_type:'PRODUCTO_DANADO'},items:[{id:'r3',product_id:p,direction:'received',quantity:1},{id:'d3',product_id:q,direction:'delivered',quantity:1}]});
   await f.load('@/lib/offline/localSalesRepository').saveLocalSale({id:s3,seller_id:seller,seller_operator_id:op,store_id:store,visit_id:v3,subtotal:0,discount_total:0,total:0,status:'capturada'});
   await repo.completeLocalChangesOnlyVisit({...input,visit:{...input.visit,id:v3}});

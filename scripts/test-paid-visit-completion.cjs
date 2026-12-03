@@ -127,9 +127,11 @@ async function run() {
     const ui = [], sync = [], busy = [], messages = [], alerts = [], visitWrites = [];
     const page = { exports: {} };
     const pageContext = {
+    visitMutationLock:{current:false},getSyncIdentity:()=>({userId:seller,generation:1}),assertSyncIdentity:()=>{},
       exports: page.exports, domainVisit: { id: visit }, paymentRegistered: true, receiptPrinted: true,
       user: { id: seller }, saleId: sale, operationOperatorId: operator, prospectId: '', lastReceiptPrintChannel: 'browser',
       usesSellerRouteInventory: true,
+      visitMutationLock: {current:false}, getSyncIdentity: () => ({userId:seller,generation:1}), assertSyncIdentity: () => {},
       saving: false, storeOwnershipAllowed: true, noSaleReason: 'No requiere producto',
       changeDrafts: [], activeChange: {}, hasChangeDraftContent: () => false,
       setSaving: value => { pageContext.saving = value; busy.push(value); },
@@ -335,6 +337,7 @@ async function cancellationScenario(db) {
   const activeSale = commercial.buildSale({ saleId: sale, visitId: visit, sellerId: seller, storeId: store,
     items: [{ productId: product, productName: 'QA', quantity: 2, unitPrice: 15 }] });
   const context = {
+    visitMutationLock:{current:false},getSyncIdentity:()=>({userId:seller,generation:1}),assertSyncIdentity:()=>{},
     exports: page.exports, domainVisit: { id: visit, sellerId: seller, storeId: store, routeId: '', state: 'EN_PRIMER_INTENTO', attempts: [] },
     activeSale, user: { id: seller }, operationOperatorId: operator, storeId: store, saleId: sale,
     prospectId: '', cancellationReason: 'Cliente cancelo', saving: false, paymentRegistered:false, changeDrafts:[], activeChange:{},

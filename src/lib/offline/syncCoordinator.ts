@@ -1,9 +1,10 @@
 import { getIsSyncRunning, processSyncQueue, type SyncRunResult } from '@/lib/offline/syncProcessor';
-import { getSyncQueueStats } from '@/lib/offline/sync-engine';
+import { getUnifiedSyncStats as getSyncQueueStats } from '@/lib/offline/unifiedSyncStats';
 import { getSharedRefreshState, invalidateSharedRefresh, refreshSharedData } from '@/lib/offline/sharedRefresh';
 import { getSyncIdentity } from '@/lib/offline/syncIdentity';
 import { recordSyncCycle, healthErrorCategory } from '@/lib/offline/deviceTelemetry';
 import type { CycleState, HealthCategory } from '@/lib/offline/deviceTelemetryTypes';
+import { flushSupplementalSync } from '@/lib/offline/supplementalSync';
 
 export type SyncCycleOptions = {
   includeTeam?: boolean;
@@ -97,6 +98,8 @@ export async function runSyncCycle(userId: string, options: SyncCycleOptions = {
         invalidateSharedRefresh();
         return finish({ ...upload, ...skipped('busy'), download });
       }
+      await flushSupplementalSync(userId);
+      if (!current()) return finish(skipped('session'));
       const stats = await getSyncQueueStats();
       if (!current()) return finish(skipped('session'));
       const remaining = stats.pending + stats.errors;

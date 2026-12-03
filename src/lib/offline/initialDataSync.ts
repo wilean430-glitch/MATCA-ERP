@@ -11,7 +11,8 @@ import {
   cacheSettlements,
 } from '@/domain/operators/operatorsApi';
 import { applyStoreOwnerScope } from '@/domain/stores/storeOwnership';
-import { getOperationalRouteStoresForDate, type FixedRouteStore } from '@/domain/routes/fixedRoutePlanning';
+import { type FixedRouteStore } from '@/domain/routes/fixedRoutePlanning';
+import { getAssignedRoutesForDate, getCachedFixedRouteIds } from '@/domain/routes/fixedRouteAssignments';
 import { rebuildReceivedInventory } from '@/domain/seller-operation/rebuildInventory';
 import { cacheRemoteProspects, cacheRemoteProspectFollowups } from '@/lib/offline/localProspectRepository';
 import { refreshSharedSellerActivity } from '@/lib/offline/sharedCommercialData';
@@ -170,7 +171,11 @@ export async function syncInitialOfflineData(_userId: string, options: { include
     return operatorIds.includes(ownerOperatorId);
   });
 
-  const routeIds = [...new Set(visibleAssignments.map((assignment) => assignment.route_id).filter(Boolean).map(String))];
+  const fixedAssignments = await getAssignedRoutesForDate(_userId, operatorIds);
+  assertSyncIdentity(identity);
+  for (const assignment of fixedAssignments) await cacheRouteAssignment(assignment as unknown as Record<string, unknown>);
+  const fixedIds = await getCachedFixedRouteIds(_userId, operatorIds);
+  const routeIds = [...new Set([...visibleAssignments.map((assignment) => assignment.route_id).filter(Boolean).map(String), ...fixedIds])];
   const { sellerLoadsByRouteAndSeller, sellerLoads } = await getSellerLoadsByRouteAndSeller(routeIds, _userId);
   assertSyncIdentity(identity);
   await cacheSyncedRemoteRows('routeLoads', sellerLoads);
@@ -236,7 +241,8 @@ export async function syncInitialOfflineData(_userId: string, options: { include
         stores: Array.isArray(stop.stores) ? stop.stores[0] ?? null : stop.stores ?? null,
       })) as FixedRouteStore[];
 
-    routeStops = getOperationalRouteStoresForDate(normalizedRouteStops) as unknown as Record<string, unknown>[];
+    // Keep both weeks offline. Execution filters and numbers the requested business date.
+    routeStops = normalizedRouteStops as unknown as Record<string, unknown>[];
     await cacheRouteStops(routeStops);
   }
 

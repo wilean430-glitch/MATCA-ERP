@@ -11,6 +11,7 @@ import { getLocalInventoryForSeller } from '@/lib/offline/localInventoryReposito
 import { rebuildSellerInventoryFromMovements } from '@/lib/offline/initialDataSync';
 import { createFictitiousRouteLoadAndApplyInventory } from '@/lib/offline/localRouteLoadRepository';
 import { resetSellerTestFlow } from '@/features/seller/operation/resetSellerTestFlow';
+import { WorkerDeliveries } from '@/features/loads/WorkerDeliveries';
 
 type StatusFilter = 'all' | InventoryStatusKey;
 
@@ -38,6 +39,17 @@ export function InventoryPage() {
   const [testLoadFeedback, setTestLoadFeedback] = useState('');
   const [creatingTestLoad, setCreatingTestLoad] = useState(false);
   const [resettingTestFlow, setResettingTestFlow] = useState(false);
+  const [deliveryVersion, setDeliveryVersion] = useState(0);
+  const [deliveryFeedback, setDeliveryFeedback] = useState('');
+  useEffect(() => {
+    const refresh = (event: Event) => {
+      setDeliveryVersion(version => version + 1);
+      setDeliveryFeedback((event as CustomEvent<{ cacheFresh: boolean }>).detail?.cacheFresh === false
+        ? 'La recepción quedó confirmada en el servidor. Falta actualizar la copia de este teléfono: abre Sync para traer el saldo confirmado.' : '');
+    };
+    window.addEventListener('delivery-inventory-confirmed', refresh);
+    return () => window.removeEventListener('delivery-inventory-confirmed', refresh);
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -81,7 +93,7 @@ export function InventoryPage() {
     return () => {
       cancelled = true;
     };
-  }, [isSellerView, operationOperatorId, user?.id]);
+  }, [isSellerView, operationOperatorId, user?.id, deliveryVersion]);
 
   const categories = useMemo(
     () => Array.from(new Set(products.map((product) => product.category).filter(Boolean) as string[])).sort(),
@@ -203,6 +215,8 @@ export function InventoryPage() {
 
   return (
     <div className="page products-page products-list-page inventory-page">
+      {isSellerView && user?.id ? <WorkerDeliveries sellerId={user.id} operatorId={operationOperatorId} /> : null}
+      {deliveryFeedback ? <p className="delivery-warning" role="status">{deliveryFeedback}</p> : null}
       <header className="products-page-hero">
         <div>
           <p className="section-kicker">OPERACIÓN</p>

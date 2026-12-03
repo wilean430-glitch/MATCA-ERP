@@ -1795,6 +1795,7 @@ async function sendAtomicLoad(record: SyncQueueRecord,payload: Record<string,unk
 }
 
 async function sendRouteClosure(record: SyncQueueRecord, payload: Record<string, unknown>, endpoint: string) {
+  const closureKeys = payload.journey_id ? [['journey_id']] : [['route_execution_id']];
   if (payload.daily_closure_status === 'closed') {
     const receipt = await findLocalRecord('routeReceptions', String(payload.reception_id ?? ''));
     if (!receipt) throw syncConflict('Falta el comprobante de recepcion. El cierre financiero sigue guardado, pero no se confirmo parcialmente.');
@@ -1805,12 +1806,12 @@ async function sendRouteClosure(record: SyncQueueRecord, payload: Record<string,
       throw syncConflict('Faltan productos del comprobante de recepcion. No se envio un cierre incompleto.');
     }
     let remoteId = await getKnownRemoteRecordId(record, payload, endpoint)
-      ?? await findRemoteRecordByNaturalKeys(record, payload, endpoint, [['route_execution_id']]);
+      ?? await findRemoteRecordByNaturalKeys(record, payload, endpoint, closureKeys);
     let version = record.payload.server_updated_at ?? record.acknowledgedServerVersion;
     const draft = Object.fromEntries(Object.entries(payload).filter(([field]) =>
       !field.startsWith('daily_closure_') && !['reception_id', 'reception_status', 'operational_closure_status'].includes(field)));
     if (!remoteId) {
-      remoteId = await sendIdempotentRouteRecord(record, draft, endpoint, [['route_execution_id']]);
+      remoteId = await sendIdempotentRouteRecord(record, draft, endpoint, closureKeys);
       version = record.acknowledgedServerVersion;
     } else if (!version) {
       const { data: current, error } = await supabase.from(record.tableName).select('*').eq('id', remoteId).maybeSingle();
@@ -1818,7 +1819,7 @@ async function sendRouteClosure(record: SyncQueueRecord, payload: Record<string,
       if (!current) throw syncConflict('El cierre ya no esta disponible. Se conservaron los datos locales para revision.');
       // Recover only an identical draft; a confirmed RPC replay validates its receipt on the server.
       if (current.daily_closure_status !== 'closed') {
-        remoteId = await sendIdempotentRouteRecord(record, draft, endpoint, [['route_execution_id']]);
+        remoteId = await sendIdempotentRouteRecord(record, draft, endpoint, closureKeys);
         version = record.acknowledgedServerVersion;
       }
     }
@@ -1854,13 +1855,21 @@ async function sendRouteClosure(record: SyncQueueRecord, payload: Record<string,
         throw syncConflict('Falta la confirmacion del servidor de que la jornada esta completa. El comprobante sigue guardado para reintentar, sin duplicarlo.');
       }
     }
+    const returnedAt = String(data.inventory_returned_at ?? ''), returnedThrough = String(data.inventory_closed_through_at ?? '');
+    if (snapshot?.inventoryContract === 'physical-count-v3'
+      && (!Number.isFinite(Date.parse(returnedAt)) || !Number.isFinite(Date.parse(returnedThrough))
+        || Date.parse(returnedThrough) !== Date.parse(String(payload.closed_at)))) {
+      throw syncConflict('La oficina todavía no confirmó la devolución de esta jornada. El comprobante se conserva para verificarlo sin duplicar la entrega.');
+    }
     assertSyncSession();
     record.acknowledgedServerVersion = String(data.updated_at);
     await offlineDb.routeClosures.update(record.localId, { reception_id: String(data.reception_id) });
-    await offlineDb.routeReceptions.update(String(receipt.local_id), { remote_id: String(data.reception_id) });
+    await offlineDb.routeReceptions.update(String(receipt.local_id), { remote_id: String(data.reception_id),
+      ...(returnedAt && returnedThrough ? { inventory_returned_at: returnedAt, inventory_closed_through_at: returnedThrough } : {}) });
     return String(data.id);
   }
   return sendIdempotentRouteRecord(record, payload, endpoint, [
+    ['journey_id'],
     ['route_execution_id'],
     ['route_id', 'seller_id', 'closed_at'],
   ]);

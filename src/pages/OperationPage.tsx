@@ -401,6 +401,7 @@ export function OperationPage() {
 
   async function receivePendingLoad() {
     if (!operation?.pendingLoad || !user) return;
+    if (operation.pendingLoad.delivery_review) { navigate('/inventario'); return; }
 
     const domainLoad = mapRouteLoadToDomain(operation.pendingLoad, user.id, operation.assignment?.route_id ?? operation.execution?.route_id ?? '');
     const validation = receiveDomainLoad(domainLoad).validation;
@@ -443,6 +444,12 @@ export function OperationPage() {
           return;
         }
 
+        if (operation.assignment.combination_id) {
+          const combinedExecution = await startRouteExecution(operation.assignment, user.id, progress.nextStop?.store_id ?? null);
+          setOperation(buildOperationState(user.id, operation.assignment, operation.stops, operation.visits,
+            combinedExecution, operation.currentLoad, operation.pendingLoadItems, operation.sellerInventory));
+          setGpsEnabled(true); void loadOperation(); return;
+        }
         await beginSellerJourney(user.id, operationOperatorId, operation.assignment.route_id);
         const pendingExecution = await saveLocalRouteExecution({
           route_assignment_id: operation.assignment.id,
@@ -522,11 +529,11 @@ export function OperationPage() {
             status: 'completed',
           };
         } catch (closureError) {
-          console.warn('[OperationPage] No se pudo generar el cierre formal; se completara la ruta localmente.', closureError);
-          completedExecution = (await completeRouteExecutionOffline(operation.execution.id)) as unknown as RouteExecution;
+          // A failed formal closure must not mark the route complete.
+          throw closureError;
         }
       } else {
-        completedExecution = (await completeRouteExecutionOffline(operation.execution.id)) as unknown as RouteExecution;
+        throw new Error('No se pudo verificar el cierre de la ruta activa. Actualiza la operación antes de reintentar.');
       }
 
       const nextOperation = buildOperationState(
@@ -664,7 +671,7 @@ export function OperationPage() {
             )}
           </div>
           <button type="button" onClick={() => void receivePendingLoad()} style={{ ...primaryButtonStyle, marginTop: '18px' }}>
-            Confirmar carga
+            {operation.pendingLoad.delivery_review ? 'Revisar entrega en Inventario' : 'Confirmar carga'}
           </button>
         </section>
       )}

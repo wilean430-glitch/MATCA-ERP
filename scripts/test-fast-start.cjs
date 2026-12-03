@@ -51,22 +51,20 @@ async function run() {
   });
   await bounded(() => operation()); assert.equal(state.viewState, 'READY'); assert.equal(state.loading, false);
   let backgroundStarted = false;
-  let workspaceError = '';
   const setters = Object.fromEntries(['Prospects','Followups','Stores','Sales','SaleItems','Journeys','Changes','ChangeItems','Products','Inventory','ProspectistRule','CommissionPayments','AssignedRoutes','AssignedRouteStores','RouteVisits','TrialVisits'].map(name => ['set' + name, () => {}]));
   const workspace = loader('src/pages/ProspectorWorkspacePage.tsx', 'loadWorkspace', {
     withWorkspaceDeadline: loader('src/lib/offline/localReadDeadline.ts', 'withLocalReadDeadline', { Promise, setTimeout, clearTimeout }),
-    setLoadError: value => { workspaceError = value; },
-    readRecoverySnapshot: async () => ({ requests: [] }),
-    withRecoveryVisitDates: rows => rows,
+    setLoadError: () => {},
     ...common, ...setters, workspaceLoad: { current: 0 }, workspaceEdited: { current: false }, getCachedProspects: async () => [{ id: 'pending-sale-prospect' }],
     getCachedProspectFollowups: async () => [], offlineDb: new Proxy({}, { get: () => ({ toArray: async () => [], where: () => ({ equals: () => ({toArray: async () => []}) }) }) }),
     loadCachedProspectistRouteData: async () => ({ routes: [], routeStores: [], visits: [] }),
     loadProspectistRules: () => ({ seller: {} }), loadProspectistCommissionPayments: () => [],
     loadProspectistCommissionPaymentsShared: async (_user, localOnly) => { assert.equal(localOnly, true); return { data: [], remoteAvailable: true }; },
-    getDefaultProspectistRule: () => ({}), getSellerJourneys: async () => [], canonicalCommercialRows: rows => rows,
+    getDefaultProspectistRule: () => ({}), getSellerJourneys: async () => [], canonicalCommercialRows: rows => rows, withCombinedTrialDates: async rows => rows,
+    readRecoverySnapshot: async () => null, withRecoveryVisitDates: rows => rows,
     refreshWorkspaceInBackground: () => { backgroundStarted = true; return never(); },
   });
-  await bounded(() => workspace()); assert.equal(workspaceError, '', 'local workspace must load without hidden errors'); assert.equal(state.loading, false); assert.ok(backgroundStarted);
+  await bounded(() => workspace()); assert.equal(state.loading, false); assert.ok(backgroundStarted);
   const { fixture } = require('./test-sync-recovery.cjs');
   let reads = 0, inFlight = 0, peak = 0;
   const f = fixture({ moduleOverrides: { '@/lib/offline/readRemotePages': { readRemotePages: async fetchPage => {

@@ -1,6 +1,8 @@
+import {DenuePendingStatus} from '@/features/denue/DenueSyncBridge';
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { AlertTriangle, CheckCircle2, Clock, Database, Download, RefreshCw, RotateCcw, ShieldCheck, Upload, Wifi, WifiOff, X } from 'lucide-react';
-import { classifySyncError, getSyncQueueStats, retrySyncRecord } from '@/lib/offline/sync-engine';
+import { classifySyncError, retrySyncRecord } from '@/lib/offline/sync-engine';
+import { getUnifiedSyncStats as getSyncQueueStats } from '@/lib/offline/unifiedSyncStats';
 import { getIsUnifiedSyncRunning, runSyncCycle } from '@/lib/offline/syncCoordinator';
 import type { SyncQueueRecord } from '@/lib/offline/offlineTypes';
 import { getSyncRecordStatusLabel, getSyncRecordTitle, isOperationalSyncRecord, summarizeSyncHealth } from '@/lib/offline/syncHealth';
@@ -188,11 +190,18 @@ export function SyncPage() {
   const activeRecords = records.filter((record) => record.status !== 'synced');
   const errorRecords = activeRecords.filter((record) => record.status === 'error');
   const pendingRecords = activeRecords.filter((record) => record.status !== 'error');
-  const health = useMemo(() => summarizeSyncHealth(records, online), [online, records]);
+  const health = useMemo(() => {
+    const base = summarizeSyncHealth(records, online), extra = stats?.supplemental;
+    if (!extra || !extra.pending && !extra.errors) return base;
+    return { ...base, severity: extra.errors ? 'error' as const : base.severity === 'ready' ? 'pending' as const : base.severity,
+      title: 'Recorridos extra por confirmar',
+      description: 'Los resultados y primeras ventas pendientes también cuentan. Se conservan hasta recibir confirmación del servidor.',
+      pending: base.pending + extra.pending, errors: base.errors + extra.errors };
+  }, [online, records, stats?.supplemental]);
   const lastSync = !stats ? 'Por confirmar' : stats.lastSyncAt ? formatDateTime(stats.lastSyncAt) : 'Sin envios';
 
   return (
-    <main className="sync-page" style={styles.page}>
+    <main className="sync-page" style={styles.page}><DenuePendingStatus />
       <header style={styles.header}>
         <div style={{ flex: '1 1 260px', minWidth: 0 }}>
           <p style={styles.kicker}>SINCRONIZACION</p>
@@ -267,19 +276,19 @@ export function SyncPage() {
       </section>
 
       <section className="sync-content" style={styles.contentGrid}>
-        <Panel title="Pendientes por subir" count={stats ? pendingRecords.length : undefined}>
+        <Panel title="Pendientes por subir" count={stats ? pendingRecords.length + stats.supplemental.pending : undefined}>
           {pendingRecords.length === 0 ? (
-            <EmptyState text={!stats ? 'Lectura local pendiente.' : 'No hay movimientos esperando sincronizacion.'} />
+            <EmptyState text={!stats ? 'Lectura local pendiente.' : stats.supplemental.pending ? `${stats.supplemental.pending===1?'El pendiente corresponde a un recorrido extra.':`Los ${stats.supplemental.pending} pendientes corresponden a recorridos extra.`} Consulta el aviso de resultados y primeras ventas de arriba.` : 'No hay movimientos esperando sincronizacion.'} />
           ) : (
             <RecordList records={pendingRecords.slice(0, 12)} syncing={syncing} online={online} onSelect={setSelectedRecord} onRetry={retryRecord} />
           )}
         </Panel>
 
-        <Panel title="Requieren atencion" count={stats ? errorRecords.length : undefined}>
+        <Panel title="Requieren atencion" count={stats ? errorRecords.length + stats.supplemental.errors : undefined}>
           {errorRecords.length === 0 ? (
-            <div style={styles.readyState}>
-              {stats ? <CheckCircle2 size={22} /> : <Clock size={22} />}
-              <span>{stats ? 'Sin errores de sincronizacion.' : 'Lectura local pendiente.'}</span>
+            <div style={stats?.supplemental.errors ? styles.errorText : styles.readyState}>
+              {stats?.supplemental.errors ? <AlertTriangle size={22} /> : stats ? <CheckCircle2 size={22} /> : <Clock size={22} />}
+              <span>{stats?.supplemental.errors ? 'Hay resultados de recorridos extra que necesitan revisión. Se conservaron en este dispositivo.' : stats ? 'Sin errores de sincronizacion.' : 'Lectura local pendiente.'}</span>
             </div>
           ) : (
             <RecordList records={errorRecords.slice(0, 12)} syncing={syncing} online={online} onSelect={setSelectedRecord} onRetry={retryRecord} />

@@ -31,6 +31,8 @@ function fixture() {
       processSyncQueue: options => { const d = deferred(); uploads.push({ ...d, options }); return d.promise; },
     },
     '@/lib/offline/sync-engine': { getSyncQueueStats: async () => ({ pending: control.pending, errors: control.errors }) },
+    '@/lib/offline/unifiedSyncStats': { getUnifiedSyncStats: async () => ({ pending: control.pending + (control.extraPending || 0), errors: control.errors }) },
+    '@/lib/offline/supplementalSync': { flushSupplementalSync: async () => { if(control.extraFlush) await control.extraFlush(); } },
     '@/lib/offline/incrementalPull': { pullSharedSnapshot: (userId, options) => { const d = deferred(); pulls.push({ ...d, userId, options }); return d.promise; } },
   };
   function load(name) {
@@ -174,7 +176,16 @@ async function run() {
     assert.ok(await f.db.prospects.get(id), 'local capture survives simultaneous upload and download failure');
     assert.equal(f.writes.length, 0);
   }
-  console.log('PASS: unified cycle coalescing, manual retry intent, scope expansion, account isolation, retained queue, scheduler timing and network/visibility guards.');
+  {
+    const f = fixture(); f.control.extraPending=1;
+    const pending=f.runSyncCycle('a'); await tick(); await f.upload(); await f.pull();
+    assert.equal((await pending).complete,false,'zero ordinary queue does not hide DENUE pending work');
+    const ack=deferred();f.control.extraFlush=()=>ack.promise;
+    const finishing=f.runSyncCycle('a');await tick();await f.upload();await f.pull();
+    assert.equal(f.getIsUnifiedSyncRunning(),true,'cycle awaits supplemental acknowledgement');
+    f.control.extraPending=0;ack.resolve();assert.equal((await finishing).complete,true);
+  }
+  console.log('PASS: unified cycle coalescing, manual retry intent, scope expansion, account isolation, retained queue, scheduler timing, supplemental acknowledgement and network/visibility guards.');
 }
 if (require.main === module) run().catch(error => { console.error(error); process.exitCode = 1; });
 module.exports = { fixture, deferred, tick };

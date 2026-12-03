@@ -32,7 +32,8 @@ export type OperationState = {
 };
 
 export function selectPendingRouteLoad(loads: Record<string, unknown>[]) {
-  return loads.find((load) => mapLegacyLoadStatus(load.status) === 'PENDIENTE' && !load.inventory_applied_at && !load.inventoryAppliedAt) ?? null;
+  return loads.find((load) => (load.delivery_review as Record<string,unknown>|undefined)?.contract !== 'vehicle-delivery-v1'
+    && mapLegacyLoadStatus(load.status) === 'PENDIENTE' && !load.inventory_applied_at && !load.inventoryAppliedAt) ?? null;
 }
 
 export function selectCurrentRouteLoad(loads: Record<string, unknown>[], routeId?: string | null) {
@@ -40,7 +41,8 @@ export function selectCurrentRouteLoad(loads: Record<string, unknown>[], routeId
     ? loads.filter((load) => String(load.route_id ?? load.route_plan_id ?? '') === routeId || String(load.routePlanId ?? '') === routeId)
     : loads;
 
-  return routeLoads.find((load) => mapLegacyLoadStatus(load.status) !== 'CANCELADA') ?? null;
+  return routeLoads.find((load) => (load.delivery_review as Record<string,unknown>|undefined)?.contract !== 'vehicle-delivery-v1'
+    && mapLegacyLoadStatus(load.status) !== 'CANCELADA') ?? null;
 }
 
 export function buildOperationState(

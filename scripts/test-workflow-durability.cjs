@@ -50,7 +50,7 @@ async function run() {
       status:'en_curso',arrival_at:'2026-10-15T23:10:31.987Z'});
     assert.equal((await journeys.getSellerJourneys(seller))[0].started_at,arrival,'later visits do not move the active journey');
 
-    const started = await Promise.all([journeys.beginSellerJourney(seller), journeys.beginSellerJourney(seller)]);
+    const started = await Promise.all([journeys.beginSellerJourney(seller, operator, null, arrival), journeys.beginSellerJourney(seller, operator, null, arrival)]);
     assert.equal(started[0].id, started[1].id);
     assert.equal(await db.sellerJourneys.count(), 1, 'two starts cannot create two active local journeys');
     await assert.rejects(journeys.finishSellerJourney(seller, new Date().toISOString(), randomUUID()), /jornada activa cambio/);

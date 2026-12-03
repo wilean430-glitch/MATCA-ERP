@@ -1,6 +1,7 @@
 import { offlineDb } from '@/lib/offline/db';
 import { getSyncIdentity, assertSyncIdentity } from '@/lib/offline/syncIdentity';
-import { getSyncQueueStats, getSyncRecordOwner, classifySyncError } from '@/lib/offline/sync-engine';
+import { getSyncRecordOwner, classifySyncError } from '@/lib/offline/sync-engine';
+import { getUnifiedSyncStats as getSyncQueueStats } from '@/lib/offline/unifiedSyncStats';
 import { getLocalStorageHealth } from '@/lib/offline/localStorageHealth';
 import { APP_RELEASE } from '@/lib/pwa/registerPwa';
 import { supabase } from '@/lib/supabase/client';
@@ -74,6 +75,8 @@ export async function collectDeviceHealth(userId: string): Promise<DeviceHealthS
     if (row.errorMessage) categories.add(healthErrorCategory(row.errorMessage));
   }
   if (cycle?.category) categories.add(cycle.category);
+  if (stats.supplemental.pending) categories.add('dependency');
+  if (stats.supplemental.errors) categories.add('recovery');
   if (unknown.length) categories.add('auth');
   if (storage.warning) categories.add('storage');
   const ua = navigator.userAgent ?? '';
@@ -81,10 +84,10 @@ export async function collectDeviceHealth(userId: string): Promise<DeviceHealthS
     protocol: 1, release: APP_RELEASE,
     platform: /android/i.test(ua) ? 'android' : /iphone|ipad|ipod/i.test(ua) ? 'ios' : ua ? 'desktop' : 'unknown',
     visibility: document.visibilityState === 'hidden' ? 'hidden' : 'visible', online: navigator.onLine,
-    pending: owned.filter(row => row.status === 'pending').length,
+    pending: owned.filter(row => row.status === 'pending').length + stats.supplemental.pending,
     syncing: owned.filter(row => row.status === 'syncing').length,
     waiting: owned.filter(row => row.status === 'waiting_for_dependency').length,
-    errors: owned.filter(row => row.status === 'error').length, unknown_owner: unknown.length,
+    errors: owned.filter(row => row.status === 'error').length + stats.supplemental.errors, unknown_owner: unknown.length,
     oldest_pending_at: owned.map(row => dateOrNull(row.createdAt)).filter((value): value is string => !!value).sort()[0] ?? null,
     last_download_at: pulls.map(row => dateOrNull(row.snapshotAt)).filter((value): value is string => !!value).sort().at(-1) ?? null,
     storage_persistent: storage.persistent, storage_warning: storage.warning,

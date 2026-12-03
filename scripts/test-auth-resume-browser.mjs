@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {createServer} from 'vite';
+import {createServer} from './compiled-browser-fixture.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require('C:/Users/Leonardo/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const main=`import React,{useEffect,useState} from 'react';import{createRoot}from'react-dom/client';import{MemoryRouter,Routes,Route}from'react-router-dom';import{AuthProvider,useAuth}from'@/app/providers/AuthProvider';import{AuthGuard}from'@/features/auth/AuthGuard';import{RequireRole}from'@/features/auth/RequireRole';

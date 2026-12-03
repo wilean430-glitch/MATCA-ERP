@@ -26,7 +26,7 @@ async function setup(run, options = {}) {
   } });
   const context = { userId: f.control.userId, scope, readStartedAt: Date.now() + 1000 };
   const project = f.load('@/lib/offline/syncSnapshotProjection').projectSyncSnapshot;
-  const apply = (rows, options = {}) => db.transaction('rw', db.tables, () => project(rows, { ...context, ...options }));
+  const apply = (rows, options = {}) => db.transaction('rw', db.tables, () => project(rows, { ...context, readStartedAt: Date.now() + 1000, ...options }));
   const managed = (id, values = {}) => local(id, { sync_source_user_id: context.userId, sync_source_scope: scope, ...values });
   try { await run({ ...f, context, project, apply, managed }); }
   finally { await db.delete(); }

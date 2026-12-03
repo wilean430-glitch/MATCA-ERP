@@ -28,7 +28,11 @@ export async function saveWarehouseOrder(kind: 'purchase' | 'production', docume
   scope: Awaited<ReturnType<typeof getWarehouseScope>>) {
   assertSyncIdentity(scope.identity);
   return offlineDb.transaction('rw', offlineDb.warehouseOrders, offlineDb.syncQueue, async () => {
+    assertSyncIdentity(scope.identity);
     const existing = await offlineDb.warehouseOrders.get(document.id);
+    if (existing && (existing.kind !== kind || (existing.document as {id?:unknown}|null)?.id !== document.id || existing.deleted_at || existing.sync_unavailable_at)) {
+      throw new Error('La orden no corresponde a este apartado o ya no está disponible. No se modificó.');
+    }
     if (existing && existing.operator_id !== scope.operatorId && !scope.admin) throw new Error('La orden pertenece a otro operador.');
     const now = nowIso();
     const record = { ...existing, id: document.id, local_id: document.id, remote_id: existing?.remote_id ?? null,
@@ -36,6 +40,7 @@ export async function saveWarehouseOrder(kind: 'purchase' | 'production', docume
       document, created_at: existing?.created_at ?? now, updated_at: now,
       created_offline_at: existing?.created_offline_at ?? now, updated_offline_at: now, sync_status: 'pending' as const };
     await offlineDb.warehouseOrders.put(record);
+    assertSyncIdentity(scope.identity);
     await enqueueOfflineOperation({ localId: record.local_id, entityName: 'warehouse_order', tableName: 'warehouse_orders',
       operation: existing?.remote_id ? 'update' : 'insert', payload: record });
     return record;

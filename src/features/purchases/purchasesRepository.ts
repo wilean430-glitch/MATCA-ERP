@@ -3,6 +3,8 @@ import { applyPurchaseReceptionToInventory } from '@/lib/offline/localInventoryR
 import { withLocalOrderLock } from '@/lib/offline/localOrderLock';
 import { getWarehouseScope, listWarehouseOrders, saveWarehouseOrder } from '@/lib/offline/localWarehouseRepository';
 import { offlineDb } from '@/lib/offline/db';
+import { assertWarehouseOrderBoundary, assertWarehouseProductBoundary } from '@/lib/offline/warehouseOrderBoundary';
+import { assertSyncIdentity } from '@/lib/offline/syncIdentity';
 
 const STORAGE_KEY = 'matca-purchase-orders';
 
@@ -61,8 +63,11 @@ export type CreatePurchaseOrderInput = {
 };
 
 export async function listPurchaseOrders() {
+  const scope = await getWarehouseScope();
   const shared = await listWarehouseOrders<PurchaseOrder>('purchase');
-  const merged = new Map([...readOrders(), ...shared].map(order => [order.id, order]));
+  assertSyncIdentity(scope.identity);
+  // Unscoped legacy storage is never shown to another operator's staff.
+  const merged = new Map([...(scope.admin ? readOrders() : []), ...shared].map(order => [order.id, order]));
   return [...merged.values()].sort((left, right) => {
     const dateDiff = right.date.localeCompare(left.date);
     if (dateDiff !== 0) return dateDiff;
@@ -144,6 +149,7 @@ async function updatePurchaseStatus(id: string, nextStatus: PurchaseStatus, acto
   return offlineDb.transaction('rw', [offlineDb.warehouseOrders, offlineDb.warehouseMovements,
     offlineDb.products, offlineDb.inventory, offlineDb.inventoryApplications, offlineDb.syncQueue], async () => {
   const stored = await offlineDb.warehouseOrders.get(id);
+  const operatorId = assertWarehouseOrderBoundary(stored, id, 'purchase', scope);
   const currentOrder = (stored?.document as PurchaseOrder | undefined) ?? readOrders().find(order => order.id === id);
 
   if (!currentOrder) {
@@ -157,6 +163,7 @@ async function updatePurchaseStatus(id: string, nextStatus: PurchaseStatus, acto
   let inventoryAppliedAt = currentOrder.inventoryAppliedAt;
   let inventoryMovementIds = currentOrder.inventoryMovementIds ?? [];
   if (nextStatus === 'received' && !inventoryAppliedAt) {
+    await assertWarehouseProductBoundary(currentOrder.items.map(item => item.productId), operatorId);
     const inventoryResult = await applyPurchaseReceptionToInventory({
       purchaseId: currentOrder.id,
       purchaseNumber: currentOrder.purchaseNumber,

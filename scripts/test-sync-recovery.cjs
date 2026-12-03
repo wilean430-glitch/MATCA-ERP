@@ -67,9 +67,15 @@ function fixture({ sourceRoot = 'src', saleProspectColumn = false, deniedTable =
   const remote = new Map();
   const writes = [];
   const control = { deniedTable, schemaFailure, afterWrite: null, userId: randomUUID(), omittedColumn: null };
-  const supabase = { async rpc(name, args) {
-    if (!control.rpc) throw new Error('Unexpected RPC: ' + name);
-    return control.rpc(name, clone(args));
+  const supabase = { rpc(name, args) {
+    const query = (async () => {
+      if (control.rpc) return control.rpc(name, clone(args));
+      // No historical reconciliations in the disposable unit-test database.
+      if (['read_recovered_journeys', 'read_historical_liquidations'].includes(name)) return {data: [], error: null};
+      throw new Error('Unexpected RPC: ' + name);
+    })();
+    query.abortSignal = () => query;
+    return query;
   }, auth: { getSession: async () => ({ data: { session: control.userId ? { user: { id: control.userId } } : null }, error: null }) }, from(table) {
     let action = 'select', payload, field, value, selection, head = false, single = false, start = 0, end = Infinity;
     const filters = [];
@@ -127,7 +133,9 @@ function fixture({ sourceRoot = 'src', saleProspectColumn = false, deniedTable =
     return query;
   } };
   const modules = new Map();
-  function load(name) {
+  function load(name, parent = '@/index') {
+    if (name === 'zod') return require('zod');
+    if (name.startsWith('.')) name = '@/' + path.posix.normalize(path.posix.join(path.posix.dirname(parent.slice(2)), name));
     if (Object.hasOwn(moduleOverrides, name)) return moduleOverrides[name];
     if (name === 'dexie') return require('dexie');
     if (name === '@/lib/offline/db') return { offlineDb: db };
@@ -140,7 +148,7 @@ function fixture({ sourceRoot = 'src', saleProspectColumn = false, deniedTable =
     const file = path.join(root, sourceRoot, name.slice(2) + '.ts');
     const source = fs.readFileSync(file, 'utf8').replace(/\bimport\.meta\.env\.DEV\b/g, 'false');
     const code = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
-    vm.runInNewContext(code, { exports: module.exports, require: load, navigator: { onLine: online }, window: { dispatchEvent() {}, localStorage: storage ?? { getItem() { return null; }, length: 0 }, sessionStorage: storage ?? { getItem() { return null; }, length: 0 } }, CustomEvent: class {}, console, crypto: webcrypto, TextEncoder, setTimeout, clearTimeout, setInterval, clearInterval, ...browserEnvironment });
+    vm.runInNewContext(code, { exports: module.exports, require: specifier => load(specifier, name), navigator: { onLine: online }, window: { dispatchEvent() {}, localStorage: storage ?? { getItem() { return null; }, length: 0 }, sessionStorage: storage ?? { getItem() { return null; }, length: 0 } }, CustomEvent: class {}, console, crypto: webcrypto, TextEncoder, Promise, AbortController, setTimeout, clearTimeout, setInterval, clearInterval, ...browserEnvironment });
     return module.exports;
   }
   const engine = load('@/lib/offline/sync-engine');

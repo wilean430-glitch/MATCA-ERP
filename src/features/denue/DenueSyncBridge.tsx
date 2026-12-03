@@ -1,13 +1,57 @@
 import './denue.css';
-import{useEffect,useState}from'react';
-import{useAuth}from'@/app/providers/AuthProvider';
-import{offlineDb}from'@/lib/offline/db';
-import{setDenueScope,loadDenueWorkspace}from'./api';
-const prefix=(user:string,op:string)=>`denue:contact:${user}:${op}:`;
-export function DenueSyncBridge(){
- const{user,currentOperator,roles}=useAuth();useEffect(()=>{let alive=true,running=false;async function flush(){if(!alive||running||!user?.id||!currentOperator?.id||!navigator.onLine)return;running=true;try{const n=await offlineDb.recoverySnapshots.where('key').startsWith(prefix(user.id,currentOperator.id)).count();if(!alive)return;let closed=false;if(!n){const cached=await offlineDb.recoverySnapshots.get('denue:workspace:'+user.id+':'+currentOperator.id);if(cached?.userId===user.id){try{const data=JSON.parse(cached.value);const stores:string[]=data.plans.flatMap((p:{onboardings?:Record<string,{ownerId:string;status:string;storeId:string}>})=>Object.values(p.onboardings??{})).filter((l:{ownerId:string;status:string})=>l.ownerId===user.id&&l.status==='sale_pending').map((l:{storeId:string})=>l.storeId);if(stores.length)closed=Boolean(await offlineDb.visits.where('store_id').anyOf(stores).filter(v=>v.seller_id===user.id&&v.operator_id===currentOperator.id&&v.status==='cerrada'&&v.final_outcome==='VENTA_REALIZADA'&&!v.deleted_at).count());}catch{/* Invalid cache cannot authorize an operation. */}}}if(!n&&!closed)return;setDenueScope(user.id,currentOperator.id,roles);await loadDenueWorkspace(false);}catch{/* Results remain durable and visible in Sync until acknowledged. */}finally{running=false;if(alive)window.dispatchEvent(new CustomEvent('denue-sync-status'));}}void flush();window.addEventListener('online',flush);window.addEventListener('offline-sync-finished',flush);return()=>{alive=false;window.removeEventListener('online',flush);window.removeEventListener('offline-sync-finished',flush);};},[user?.id,currentOperator?.id,roles]);return null;
+import { useEffect, useState } from 'react';
+import { useAuth } from '@/app/providers/AuthProvider';
+import { getSyncIdentity, assertSyncIdentity } from '@/lib/offline/syncIdentity';
+import { emptySupplementalSync, getSupplementalSyncState, registerSupplementalSync, flushSupplementalSync } from '@/lib/offline/supplementalSync';
+import { setDenueScope, loadDenueWorkspace } from './api';
+
+export function DenueSyncBridge() {
+  const {user,currentOperator,roles}=useAuth();
+  useEffect(()=>{
+    if(!user?.id||!currentOperator?.id)return;
+    const userId=user.id,operatorId=currentOperator.id;
+    const identity=getSyncIdentity();let alive=true,running:Promise<void>|null=null;
+    function flush():Promise<void>{
+      if(running)return running;
+      running=(async()=>{
+        if(!alive||!navigator.onLine)return;
+        assertSyncIdentity(identity);
+        const state=await getSupplementalSyncState(userId,operatorId);
+        if(!state.pending&&!state.errors)return;
+        if(!alive)return;
+        assertSyncIdentity(identity);setDenueScope(userId,operatorId,roles);
+        await loadDenueWorkspace(false);assertSyncIdentity(identity);
+      })().finally(()=>{running=null;if(alive)window.dispatchEvent(new CustomEvent('denue-sync-status'));});
+      return running;
+    }
+    const unregister=registerSupplementalSync(operatorId,flush);
+    const background=()=>{void flush().catch(()=>{/* Durable data remains counted and available for review. */});};
+    background();window.addEventListener('online',background);window.addEventListener('offline-sync-finished',background);
+    return()=>{alive=false;unregister();window.removeEventListener('online',background);window.removeEventListener('offline-sync-finished',background);};
+  },[user?.id,currentOperator?.id,roles]);
+  return null;
 }
-export function DenuePendingStatus(){const{user,currentOperator,roles}=useAuth(),[count,setCount]=useState(0),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
- useEffect(()=>{let alive=true;async function update(){const n=user?.id&&currentOperator?.id?await offlineDb.recoverySnapshots.where('key').startsWith(prefix(user.id,currentOperator.id)).count():0;if(alive)setCount(n);}void update();window.addEventListener('denue-sync-status',update);window.addEventListener('offline-sync-finished',update);return()=>{alive=false;window.removeEventListener('denue-sync-status',update);window.removeEventListener('offline-sync-finished',update);};},[user?.id,currentOperator?.id]);
- if(!count)return null;return <section className="denue-error" style={{marginBottom:16}}><strong>Recorridos extra: {count} {count===1?'resultado pendiente':'resultados pendientes'}</strong><p>Están guardados en este dispositivo. Se enviarán al recuperar conexión.</p>{message&&<p role="status">{message}</p>}<button type="button" disabled={busy} onClick={async()=>{if(!user?.id||!currentOperator?.id)return;setBusy(true);try{setDenueScope(user.id,currentOperator.id,roles);const d=await loadDenueWorkspace(false);setMessage(d.warning??'Resultados sincronizados.');}catch(e){setMessage((e as Error).message);}finally{setBusy(false);window.dispatchEvent(new CustomEvent('denue-sync-status'));}}}>{busy?'Sincronizando…':'Reintentar resultados de recorridos extra'}</button></section>;
+
+export function DenuePendingStatus() {
+  const {user}=useAuth();
+  const [state,setState]=useState(emptySupplementalSync),[message,setMessage]=useState(''),[busy,setBusy]=useState(false);
+  useEffect(()=>{
+    let alive=true;const identity=getSyncIdentity();
+    async function update(){try{const next=user?.id?await getSupplementalSyncState(user.id):emptySupplementalSync();assertSyncIdentity(identity);if(alive){setState(next);if(!next.pending&&!next.errors)setMessage('');}}catch{if(alive)setMessage('No se pudo confirmar el estado de los recorridos extra. Los datos se conservaron.');}}
+    const refresh=()=>{void update();};refresh();
+    for(const event of ['denue-sync-status','offline-sync-finished','offline-data-refreshed'])window.addEventListener(event,refresh);
+    return()=>{alive=false;for(const event of ['denue-sync-status','offline-sync-finished','offline-data-refreshed'])window.removeEventListener(event,refresh);};
+  },[user?.id]);
+  if(!state.pending&&!state.errors&&!message)return null;
+  return <section className="denue-error" style={{marginBottom:16}}>
+    <strong>Recorridos extra: {state.pending} {state.pending===1?'pendiente':'pendientes'}{state.errors?` · ${state.errors} por revisar`:''}</strong>
+    <p>{state.contacts} {state.contacts===1?'resultado':'resultados'} · {state.firstSales} {state.firstSales===1?'primera venta':'primeras ventas'} por confirmar. También están incluidos en el estado de Sync.</p>
+    <p>Se conservan en este dispositivo hasta recibir confirmación del servidor. Si pertenecen a otro operador, cambia al operador correspondiente para enviarlos.</p>
+    {message&&<p role="status">{message}</p>}
+    <button type="button" className="denue-button primary" disabled={busy||!user?.id} onClick={async()=>{
+      if(!user?.id)return;const identity=getSyncIdentity();setBusy(true);
+      try{await flushSupplementalSync(user.id);const next=await getSupplementalSyncState(user.id);assertSyncIdentity(identity);setState(next);setMessage(next.pending||next.errors?'Aún hay datos por confirmar. Se conservaron para reintentar.':'Recorridos extra confirmados.');}
+      catch(e){setMessage((e as Error).message);}finally{setBusy(false);window.dispatchEvent(new CustomEvent('denue-sync-status'));}
+    }}>{busy?'Sincronizando…':'Reintentar recorridos extra'}</button>
+  </section>;
 }

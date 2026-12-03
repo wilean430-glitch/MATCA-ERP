@@ -55,6 +55,6 @@ export function applyRecoveryStops(stops: RouteStoreStop[], requests: RecoveryRe
       prospect_id: r.prospect_id ?? undefined, stop_kind: r.prospect_id ? 'prospect' : 'route',
       sequence: result.length + 1, is_active: true, stores: r.store });
   }
-  return (['route','prospect'] as const).flatMap(kind => result.filter(s => (s.stop_kind ?? 'route') === kind))
-    .map((s, i) => ({ ...s, sequence: i + 1 }));
+  // Preserve the confirmed mixed route/prospect order when recovering a stop.
+  return result.map((s, i) => ({ ...s, sequence: i + 1 }));
 }
