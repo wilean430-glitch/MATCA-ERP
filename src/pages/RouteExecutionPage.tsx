@@ -1,3 +1,7 @@
+import { RecoveryBoard } from '@/features/recovery/RecoveryBoard';
+import { RouteRecoveryPanel } from '@/features/recovery/RouteRecoveryPanel';
+import { RECOVERIES_CHANGED, readRecoverySnapshot } from '@/features/recovery/recoveryApi';
+import { getAssignedRoutesForDate } from '@/domain/routes/fixedRouteAssignments';
 import { useStableDataState } from '@/lib/react/useStableDataState';
 import { getSellerJourneys } from '@/lib/offline/localJourneyRepository';
 import { latestJourney, visitsForJourneyProgress, type JourneyPeriod } from '@/domain/seller-operation/journeyPeriod';
@@ -27,9 +31,7 @@ import { OperationPage } from '@/pages/OperationPage';
 import { businessDateKey, isInJourneyPeriod, isPreviousBusinessDayActive } from '@/domain/seller-operation/journeyPeriod';
 import { loadProspectorDayPlan } from '@/features/prospector/loadProspectorDayStops';
 import { ProspectorDayMap } from '@/features/prospector/ProspectorDayMap';
-import { RecoveryBoard } from '@/features/recovery/RecoveryBoard';
-import { RouteRecoveryPanel } from '@/features/recovery/RouteRecoveryPanel';
-import { RECOVERIES_CHANGED, readRecoverySnapshot } from '@/features/recovery/recoveryApi';
+import { CombinationFieldBanner } from '@/features/routes/combinations/CombinationFieldBanner';
 import { PreviousJourneyNotice } from '@/components/feedback/PreviousJourneyNotice';
 import { selectPendingRouteLoad } from '@/features/seller/operation/sellerOperationState';
 import {
@@ -78,6 +80,8 @@ const secondaryButtonStyle = {
 export function RouteExecutionPage() {
   const { user, currentOperator, currentMembership, operatorContext, primaryRole } = useAuth();
   const navigate = useNavigate();
+  const [availableAssignments, setAvailableAssignments] = useState<RouteAssignment[]>([]);
+  const [chosenRouteId, setChosenRouteId] = useState('');
   const [assignment, setAssignment] = useStableDataState<RouteAssignment | null>(null);
   const [stops, setStops] = useStableDataState<RouteStoreStop[]>([]);
   const [visits, setVisits] = useStableDataState<RouteVisit[]>([]);
@@ -110,6 +114,7 @@ export function RouteExecutionPage() {
     () => getCurrentOperationOperatorId({ currentOperator, currentMembership, operatorContext }),
     [currentMembership, currentOperator, operatorContext],
   );
+  useEffect(() => { setAvailableAssignments([]); setChosenRouteId(''); }, [user?.id, operationOperatorId]);
 
   const loadRoute = useCallback(async (localOnly = true) => {
     const loadId = ++routeLoad.current;
@@ -125,7 +130,6 @@ export function RouteExecutionPage() {
       const journeyRows=await getSellerJourneys(user.id);
       if(routeLoad.current!==loadId)return;
       setJourney(latestJourney(journeyRows));
-      if (!localOnly && primaryRole === 'Prospector') await readRecoverySnapshot().catch(() => null);
       const [sellerLoads, inventory] = await Promise.all([
         getCachedRouteLoadsBySeller(user.id, operationOperatorId).catch(() => []),
         getLocalInventoryForSeller(user.id, operationOperatorId, false).catch(() => []),
@@ -146,11 +150,18 @@ export function RouteExecutionPage() {
       if (routeLoad.current !== loadId) return;
 
       if (!activeExecution) {
-        const activeAssignment = await getRouteAssignmentOfflineFirst(user.id, operationOperatorId, localOnly);
+        const choices = await getAssignedRoutesForDate(user.id, operationOperatorId ? [operationOperatorId] : [], localOnly).catch(async error => {
+          const code = String(error?.code ?? '');
+          if (code === '42501' || code.startsWith('PGRST30')) throw error;
+          return getAssignedRoutesForDate(user.id, operationOperatorId ? [operationOperatorId] : [], true);
+        });
+        if (routeLoad.current !== loadId) return;
+        setAvailableAssignments(choices);
+        const activeAssignment = await getRouteAssignmentOfflineFirst(user.id, operationOperatorId, true, chosenRouteId || undefined);
         if (routeLoad.current !== loadId) return;
 
         if (!activeAssignment) {
-          clearRouteState('Actualmente no existe una ruta asignada.');
+          clearRouteState(choices.length > 1 ? 'Tienes varias rutas para hoy. Elige cuál vas a recorrer.' : 'Actualmente no existe una ruta asignada para este día.');
           return;
         }
 
@@ -229,7 +240,7 @@ export function RouteExecutionPage() {
         if (localOnly && navigator.onLine) void loadRoute(false);
       }
     }
-  }, [operationOperatorId, user?.id, primaryRole]);
+  }, [operationOperatorId, user?.id, primaryRole, chosenRouteId]);
 
   useEffect(() => {
     void loadRoute();
@@ -257,7 +268,6 @@ export function RouteExecutionPage() {
     };
 
     window.addEventListener('online', refreshRouteWhenOnline);
-    window.addEventListener(RECOVERIES_CHANGED, refreshRouteWhenOnline);
     window.addEventListener('offline-data-refreshed', refreshRouteWhenOnline);
     window.addEventListener('offline-sync-finished', refreshVisibleRoute);
     window.addEventListener('focus', refreshVisibleRoute);
@@ -266,7 +276,6 @@ export function RouteExecutionPage() {
 
     return () => {
       window.removeEventListener('online', refreshRouteWhenOnline);
-      window.removeEventListener(RECOVERIES_CHANGED, refreshRouteWhenOnline);
       window.removeEventListener('offline-data-refreshed', refreshRouteWhenOnline);
       window.removeEventListener('offline-sync-finished', refreshVisibleRoute);
       window.removeEventListener('focus', refreshVisibleRoute);
@@ -299,6 +308,7 @@ export function RouteExecutionPage() {
         guided: '1',
       });
       if (primaryRole === 'Prospector') query.set('returnTo', '/prospectos');
+      if (assignment.combination_id) query.set('returnTo', '/ruta');
       if (stop.prospect_id) query.set('prospectId', stop.prospect_id);
 
       navigate(`/visit/${stop.store_id}?${query.toString()}`);
@@ -353,6 +363,7 @@ export function RouteExecutionPage() {
 
   async function receivePendingLoad() {
     if (!pendingLoad || !user) return;
+    if (pendingLoad.delivery_review) { navigate('/inventario'); return; }
 
     try {
       await receiveRouteLoad(String(pendingLoad.id), user.email ?? user.id);
@@ -395,6 +406,7 @@ export function RouteExecutionPage() {
   return (
     <div className="page">
       {primaryRole === 'Prospector' && <RecoveryBoard compact sellerId={user?.id}/>}
+      {!isRouteActive && availableAssignments.length > 1 && <section style={panelStyle}><label>Ruta de hoy<select aria-label="Elegir ruta de hoy" value={chosenRouteId} onChange={event => setChosenRouteId(event.target.value)} style={{...secondaryButtonStyle,width:'100%',marginTop:8}}><option value="">Seleccionar ruta</option>{availableAssignments.map(row => <option key={row.route_id} value={row.route_id}>{row.routes?.name}</option>)}</select></label></section>}
       {isPreviousJourney && execution?.started_at ? (
         <PreviousJourneyNotice startedAt={execution.started_at} onReview={() => navigate(primaryRole === 'Prospector' ? '/prospectos#prospector-liquidacion' : '/operacion')} />
       ) : null}
@@ -452,7 +464,7 @@ export function RouteExecutionPage() {
             )}
           </div>
           <button type="button" onClick={() => void receivePendingLoad()} style={{ ...primaryButtonStyle, marginTop: '18px' }}>
-            RECIBIR CARGA
+            {pendingLoad.delivery_review ? 'REVISAR ENTREGA EN INVENTARIO' : 'RECIBIR CARGA'}
           </button>
         </section>
       )}
@@ -475,6 +487,9 @@ export function RouteExecutionPage() {
           {stops.some(stop=>stop.daily_order_date)&&<p style={{color:'#087f70',fontSize:'13px'}}>Orden temporal compartido · {stops.find(stop=>stop.daily_order_date)?.daily_order_date}</p>}
         </>
       )}
+
+      {assignment?.combination_id && <CombinationFieldBanner assignment={assignment} stops={stops} visits={progressVisits}
+        active={isRouteActive && !autoOpening && !isPreviousJourney} onChoose={stop => openVisit(stop, 'MANUAL')} />}
 
       {routeState !== 'NO_ROUTE' && assignment && !pendingLoad && (
       <section style={panelStyle}>
@@ -511,7 +526,7 @@ export function RouteExecutionPage() {
       {primaryRole === 'Prospector' && assignment && <ProspectorDayMap stops={stops} workDate={businessDateKey(execution?.started_at ?? new Date())}
         routeId={assignment.route_id} sellerId={user?.id} operatorId={operationOperatorId ?? undefined} started={isRouteActive} completed={routeState === 'ROUTE_COMPLETED'}
         visits={progressVisits}
-        onConfirmed={setStops} />}
+        onConfirmed={setStops} onRefresh={() => void loadRoute(false)} />}
 
       {routeState === 'ROUTE_ASSIGNED' && assignment && !pendingLoad && !loadReceived && (
         <section style={panelStyle}>

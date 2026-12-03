@@ -44,13 +44,13 @@ async function run() {
   source.rows=source.rows.filter(e=>e.id!=='v');
   assert.equal(projectWorker(source,worker).routes[0].completed,0,'prior-day visit cannot finish today stop');
   const {readOperationalMonitor}=f.load('@/features/monitoring/monitorApi');
-  f.control.rpc=async(name,args)=>{assert.equal(name,'operational_monitor_live');assert.equal(args.p_actor_id,f.control.userId);return {data:{...source,userId:f.control.userId},error:null};};
+  f.control.rpc=async(name,args)=>{if(name==='route_combination_monitor')return{data:{actor_id:f.control.userId,plans:[]},error:null};if(name==='visit_recovery_snapshot')return{data:{protocol:1,actor_id:f.control.userId,snapshot_at:source.snapshotAt,requests:[],routes:[]},error:null};assert.equal(name,'operational_monitor_live');assert.equal(args.p_actor_id,f.control.userId);return {data:{...source,userId:f.control.userId},error:null};};
   // Fixture identity is initialized by setSyncIdentity, not by the auth mock.
   const {setSyncIdentity}=f.load('@/lib/offline/syncIdentity');setSyncIdentity('actor');f.control.userId='actor';
   assert.equal((await readOperationalMonitor()).complete,true);
   f.control.rpc=async()=>({data:{...source,complete:false},error:null});await assert.rejects(readOperationalMonitor());
   f.control.rpc=async()=>({data:{...source,userId:'someone-else'},error:null});await assert.rejects(readOperationalMonitor());
-  let finish;f.control.rpc=()=>new Promise(resolve=>{finish=resolve;});const request=readOperationalMonitor();setSyncIdentity('other');finish({data:source,error:null});await assert.rejects(request);
+  let finish;f.control.rpc=name=>name==='operational_monitor_live'?new Promise(resolve=>{finish=resolve;}):Promise.resolve({data:{actor_id:'actor',plans:[]},error:null});const request=readOperationalMonitor();setSyncIdentity('other');finish({data:source,error:null});await assert.rejects(request);
   console.log('PASS: server-only monitor projection, exact sale detail/discounts, Mexico day, old journeys/visits, returned stock/new loads/dedup, immutable snapshot, complete envelope and account-switch rejection.');
 }
 run().catch(error=>{console.error(error);process.exitCode=1;});

@@ -108,6 +108,7 @@ export async function calculateRoadRoute(context, origin, post, now = () => Date
     });
   }
   return { protocol: 1, provider: 'openrouteservice', computedAt: new Date(now()).toISOString(),
+    ...(context.contextFingerprint ? { contextFingerprint: context.contextFingerprint } : {}),
     storeIds: ordered.map(s => s.storeId), positions: Object.fromEntries(stops.map(s => [s.storeId, s.position])),
     skippedStoreIds: ordered.filter(s => !movable(s)).map(s => s.storeId),
     missingStoreIds: ordered.filter(s => movable(s) && !s.position).map(s => s.storeId),

@@ -7,10 +7,13 @@ export type ProspectorItinerary = {
   route_id: string; seller_id: string; operator_id: string; work_date: string;
   store_ids: string[]; revision: number; updated_by: string; updated_at: string;
   road_geometry?: unknown;
+  local_cache_failed?: boolean;
 };
 export type ItineraryControl = {
   route_id: string; seller_id: string; operator_id: string;
   can_optimize: boolean; pinned_store_ids: string[];
+  day_stops?: Array<{ storeId: string; position: [number, number] | null; kind: 'route' | 'prospect'; locked: 'completed' | 'current' | 'pinned' | null }>;
+  contextFingerprint?: string;
 };
 
 export function applyItinerary(stops: RouteStoreStop[], plan: ProspectorItinerary | null) {

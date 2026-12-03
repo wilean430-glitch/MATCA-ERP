@@ -1,3 +1,5 @@
+import { readRecoverySnapshot } from '@/features/recovery/recoveryApi';
+import { getAssignedRoutesForDate } from '@/domain/routes/fixedRouteAssignments';
 import { supabase } from '@/lib/supabase/client';
 import { getDistanceMeters } from '@/lib/gps/distance';
 import { RouteAssignment, RouteExecution, RouteProgress, RouteStoreStop, RouteVisit } from '@/domain/routes/types';
@@ -22,8 +24,9 @@ import { beginSellerJourney, getSellerJourneys } from '@/lib/offline/localJourne
 import { businessDateKey, executionBelongsToJourney, latestJourney } from '@/domain/seller-operation/journeyPeriod';
 import { effectiveDailyRouteStops } from '@/features/routes/dailyRouteOrders';
 import { getSyncIdentity, assertSyncIdentity } from '@/lib/offline/syncIdentity';
-import { effectiveRouteVisits } from '@/features/seller/operation/sellerRouteProgress';
-import { readRecoverySnapshot } from '@/features/recovery/recoveryApi';
+import { calculateSellerRouteProgress, effectiveRouteVisits } from '@/features/seller/operation/sellerRouteProgress';
+import { readCombinationDay } from '@/features/routes/combinations/api';
+import { combinationAssignment, combinationProgressStops } from '@/features/routes/combinations/model';
 
 export const arrivalSettings = {
   radiusMeters: 50,
@@ -160,76 +163,20 @@ async function getSellerLoadIdForRoute(assignment: RouteAssignment, sellerId: st
   return getStringField(assignment, 'seller_load_id') ?? (await resolveSellerLoadId(assignment.route_id, sellerId));
 }
 
-export async function getActiveAssignmentForSeller(userId: string, assignedDate = getTodayDateKey(), scope?: RouteExecutionScope | string | null) {
-  const operatorIds = normalizeOperatorScope(scope);
-  const { data, error } = await supabase
-    .from('route_assignments')
-    .select(
-      `
-      id,
-      route_id,
-      user_id,
-      assigned_date,
-      is_active,
-      routes (
-        id,
-        code,
-        name,
-        owner_operator_id,
-        visit_day
-      )
-    `,
-    )
-    .eq('user_id', userId)
-    .eq('assigned_date', assignedDate)
-    .eq('is_active', true)
-    .order('assigned_date', { ascending: false })
-    .limit(20);
-
-  if (error) throw error;
-
-  const assignment = ((data ?? []) as unknown as RouteAssignment[]).find((item) =>
-    assignmentMatchesScope(item, operatorIds) && routeMatchesCurrentVisitDay(item.routes),
-  ) ?? null;
-
-  if (assignment) {
-    await replaceCachedRouteAssignmentForUser(userId, assignment as unknown as Record<string, unknown>);
-    return assignment;
-  }
-
-  const routeQuery = supabase
-    .from('routes')
-    .select('id, code, name, owner_operator_id, visit_day')
-    .eq('default_seller_id', userId)
-    .is('deleted_at', null)
-    .order('name')
-    .limit(20);
-  const { data: defaultRoutes, error: defaultRouteError } = operatorIds.length > 0
-    ? await routeQuery.in('owner_operator_id', operatorIds)
-    : await routeQuery;
-
-  if (defaultRouteError) throw defaultRouteError;
-
-  const candidateRoutes = defaultRoutes ?? [];
-  const todayRouteDay = getCurrentRouteVisitDay();
-  const defaultRoute = candidateRoutes.find((route) => normalizeVisitDay(route.visit_day) === todayRouteDay)
-    ?? candidateRoutes.find((route) => !normalizeVisitDay(route.visit_day))
-    ?? null;
-  if (!defaultRoute) {
-    await replaceCachedRouteAssignmentForUser(userId, null);
-    return null;
-  }
-
-  const defaultAssignment = buildDefaultRouteAssignment(defaultRoute, userId, assignedDate);
-  await replaceCachedRouteAssignmentForUser(userId, defaultAssignment as unknown as Record<string, unknown>);
-  return defaultAssignment;
+export async function getActiveAssignmentForSeller(userId: string, assignedDate = getTodayDateKey(), scope?: RouteExecutionScope | string | null, preferredRouteId?: string) {
+  const assignments = await getAssignedRoutesForDate(userId, normalizeOperatorScope(scope), false, assignedDate);
+  const assignment = preferredRouteId ? assignments.find(row => row.route_id === preferredRouteId) ?? null : assignments.length === 1 ? assignments[0] : null;
+  if (assignment && !assignment.combination_id) await cacheRouteAssignment(assignment as unknown as Record<string, unknown>);
+  return assignment;
 }
 
-export async function getRouteAssignmentOfflineFirst(userId: string, scope?: RouteExecutionScope | string | null, localOnly = false) {
+export async function getRouteAssignmentOfflineFirst(userId: string, scope?: RouteExecutionScope | string | null, localOnly = false, preferredRouteId?: string) {
   const operatorIds = normalizeOperatorScope(scope);
   const journey = latestJourney((await getSellerJourneys(userId)).filter(row =>
     operatorIds.length === 0 || operatorIds.includes(String(row.operator_id ?? ''))));
   if (journey?.route_id && (journey.status === 'active' || businessDateKey(journey.started_at) === getTodayDateKey())) {
+    const combined = await readCombinationDay(userId, businessDateKey(journey.started_at), localOnly);
+    if (combined?.primary_route_id === journey.route_id && (!operatorIds.length || operatorIds.includes(combined.operator_id))) return combinationAssignment(combined);
     const cached = await getCachedRouteAssignmentForRoute(userId, journey.route_id, operatorIds);
     if (cached) return cached as unknown as RouteAssignment;
     if (navigator.onLine && !localOnly) {
@@ -240,25 +187,20 @@ export async function getRouteAssignmentOfflineFirst(userId: string, scope?: Rou
       }
     }
   }
-  if (journey?.status === 'active' && !journey.route_id) return null;
+
   const recoveries = await readRecoverySnapshot(false).catch(() => null);
   const extra = recoveries?.requests.find(r => r.seller_id === userId && r.status === 'approved' && r.target_date === getTodayDateKey()
     && (operatorIds.length === 0 || operatorIds.includes(r.operator_id)));
   const recoveryRoute = extra && recoveries?.routes.find(r => r.id === extra.target_route_id && r.seller_id === userId);
   if (recoveryRoute && routeMatchesCurrentVisitDay(recoveryRoute)) return buildDefaultRouteAssignment({ ...recoveryRoute, code: recoveryRoute.code ?? '' }, userId, getTodayDateKey());
-  if (!navigator.onLine || localOnly) {
-    const cached = (await getCachedRouteAssignment(userId, operatorIds, getTodayDateKey())) as unknown as RouteAssignment | null;
-    return routeMatchesCurrentVisitDay(cached?.routes) ? cached : null;
+  const select = (rows: RouteAssignment[]) => preferredRouteId ? rows.find(row => row.route_id === preferredRouteId) ?? null : rows.length === 1 ? rows[0] : null;
+  if (!navigator.onLine || localOnly) return select(await getAssignedRoutesForDate(userId, operatorIds, true));
+  try { return await getActiveAssignmentForSeller(userId, getTodayDateKey(), scope, preferredRouteId); }
+  catch (error) {
+    const code = String((error as {code?: string})?.code ?? '');
+    if (code === '42501' || code.startsWith('PGRST30')) throw error;
+    return select(await getAssignedRoutesForDate(userId, operatorIds, true));
   }
-
-  try {
-    return await getActiveAssignmentForSeller(userId, getTodayDateKey(), scope);
-  } catch (error) {
-    console.warn('[routeExecution] using cached assignment', error);
-  }
-
-  const cached = (await getCachedRouteAssignment(userId, operatorIds, getTodayDateKey())) as unknown as RouteAssignment | null;
-  return routeMatchesCurrentVisitDay(cached?.routes) ? cached : null;
 }
 
 export async function getRouteStops(routeId: string, date = new Date()) {
@@ -312,18 +254,23 @@ export async function getRouteStops(routeId: string, date = new Date()) {
 }
 
 export async function getRouteStopsOfflineFirst(routeId: string, date = new Date(), localOnly = false) {
+  const seller = getSyncIdentity().userId;
+  if (seller) {
+    const combination = await readCombinationDay(seller, businessDateKey(date), localOnly);
+    if (combination?.primary_route_id === routeId) return combinationProgressStops(combination);
+  }
   if (!navigator.onLine || localOnly) {
-    return effectiveDailyRouteStops(routeId,(await getCachedRouteStops(routeId)) as unknown as RouteStoreStop[],businessDateKey(date),false);
+    return effectiveDailyRouteStops(routeId,getOperationalRouteStoresForDate((await getCachedRouteStops(routeId)) as unknown as RouteStoreStop[],date),businessDateKey(date),false);
   }
 
   try {
-    const stops = await getRouteStops(routeId, date);
-    if (stops.length > 0) return stops;
+    // An empty successful calendar is authoritative; never replace it with old stops.
+    return await getRouteStops(routeId, date);
   } catch (error) {
     console.warn('[routeExecution] using cached route stops', error);
   }
 
-  return effectiveDailyRouteStops(routeId,(await getCachedRouteStops(routeId)) as unknown as RouteStoreStop[],businessDateKey(date),false);
+  return effectiveDailyRouteStops(routeId,getOperationalRouteStoresForDate((await getCachedRouteStops(routeId)) as unknown as RouteStoreStop[],date),businessDateKey(date),false);
 }
 
 export async function getRouteVisits(routeId: string, sellerId: string) {
@@ -479,6 +426,11 @@ export async function getRouteExecutionForAssignment(routeAssignmentId: string, 
 
 export async function getRouteExecutionForAssignmentOfflineFirst(routeAssignmentId: string, sellerId: string, scope?: RouteExecutionScope | string | null, localOnly = false) {
   const operatorIds = normalizeOperatorScope(scope);
+  if (routeAssignmentId.startsWith('combination:')) {
+    const plan = await readCombinationDay(sellerId, getTodayDateKey(), localOnly);
+    if (!plan || 'combination:' + plan.id !== routeAssignmentId || !plan.execution_id) return null;
+    return getCachedRouteExecutionForCurrentJourney(sellerId, plan.primary_route_id, scope);
+  }
   if (!navigator.onLine || localOnly) {
     const cached = (await getCachedRouteExecutionForAssignment(sellerId, routeAssignmentId)) as unknown as RouteExecution | null;
     return executionInCurrentJourney(cached, sellerId, operatorIds);
@@ -536,6 +488,11 @@ export async function startRouteExecution(assignment: RouteAssignment, sellerId:
   const sellerLoadId = await getSellerLoadIdForRoute(assignment, sellerId);
   const routeAssignmentId = /^[0-9a-f-]{36}$/i.test(assignment.id) ? assignment.id : null;
   await beginSellerJourney(sellerId, operatorId, assignment.route_id);
+  if (assignment.combination_id) {
+    const started = await getCachedActiveRouteExecution(sellerId, assignment.route_id, [operatorId]);
+    if (!started) throw new Error('No se recibió el inicio completo del recorrido combinado. Actualiza la ruta.');
+    return started as unknown as RouteExecution;
+  }
   const localExecution = await saveLocalRouteExecution({
     route_assignment_id: routeAssignmentId,
     route_id: assignment.route_id,
@@ -652,6 +609,7 @@ export function getVisitStateForStore(storeId: string, visits: RouteVisit[]) {
 }
 
 export function calculateRouteProgress(stops: RouteStoreStop[], visits: RouteVisit[]): RouteProgress {
+  if (stops.some(s => s.combination_id)) return calculateSellerRouteProgress(stops, visits);
   const routeStoreIds = new Set(stops.map(stop => stop.store_id));
   const completedStoreIds = new Set(
     effectiveRouteVisits(visits)

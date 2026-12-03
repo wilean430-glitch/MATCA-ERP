@@ -1,4 +1,4 @@
-import assert from 'node:assert/strict';import fs from 'node:fs/promises';import path from 'node:path';import{createRequire}from'node:module';import{createServer}from'vite';
+import assert from 'node:assert/strict';import fs from 'node:fs/promises';import path from 'node:path';import{createRequire}from'node:module';import{createServer}from'./compiled-browser-fixture.mjs';
 const require=createRequire(import.meta.url),{chromium}=require('C:/Users/Leonardo/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
 const snapshot={protocol:1,complete:true,routePlanningProtocol:1,userId:'admin',snapshotAt:'2026-10-20T18:00:00Z',workers:[{id:'seller',name:'Prospectista QA',roles:['Prospector']}],devices:[],locations:[],rows:[]};
 const add=(table,row)=>snapshot.rows.push({table,id:row.id,row});
@@ -31,7 +31,7 @@ try{await server.listen();const origin='http://127.0.0.1:'+server.httpServer.add
  const panel=page.getByRole('tabpanel');await panel.getByText('Recorrido confirmado',{exact:false}).waitFor();
  await panel.getByText('Ruta Martes activa',{exact:true}).waitFor();assert.equal(await panel.getByText('Ruta anterior equivocada',{exact:true}).count(),0);
  assert.deepEqual(await panel.locator('ol li strong').allTextContents(),['Tienda de ruta B','Tienda de ruta A','Prospecto en seguimiento']);
- await panel.locator('.leaflet-overlay-pane path[stroke="#087f70"]').first().waitFor();assert.ok(await panel.locator('.leaflet-overlay-pane path[stroke="#b36b14"]').count()>0);
+ await panel.locator('.leaflet-overlay-pane path[stroke="#2563eb"]').first().waitFor();assert.ok(await panel.locator('.leaflet-overlay-pane path[stroke="#b36b14"]').count()>0);
  assert.equal(await panel.getByRole('button',{name:/Confirmar recorrido|Optimizar recorrido|Recalcular pendientes/}).count(),0,'monitor is read only');
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));await page.screenshot({path:`outputs/monitor-itinerary-qa/${width}-route.png`,fullPage:true});
  await page.evaluate(()=>{window.qaSnapshot.rows.find(e=>e.table==='prospector_day_itineraries').row.store_ids=['a','b','p'];});await page.getByRole('button',{name:'Actualizar monitoreo',exact:true}).click();

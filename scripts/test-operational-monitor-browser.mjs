@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {createServer} from 'vite';
+import {createServer} from './compiled-browser-fixture.mjs';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.MATCA_PLAYWRIGHT_MODULE||'playwright');
 const actor='11111111-1111-4111-8111-111111111111',seller='22222222-2222-4222-8222-222222222222';
@@ -26,23 +26,28 @@ import {setSyncIdentity} from '@/lib/offline/syncIdentity';import '@/styles/glob
 window.qaActor='${actor}';setSyncIdentity(window.qaActor);
 window.addEventListener('qa-auth',()=>setSyncIdentity(window.qaActor));
 createRoot(document.getElementById('root')).render(<MemoryRouter initialEntries={['/monitoreo']}><Routes><Route path='/monitoreo' element={<OperationalMonitorPage/>}/><Route path='/monitoreo/:workerId' element={<OperationalMonitorPage/>}/></Routes></MemoryRouter>);`;
-const server=await createServer({server:{host:'127.0.0.1',port:5191,strictPort:true},plugins:[{name:'monitor-qa',enforce:'pre',transform(code,id){
+const server=await createServer({cacheDir:'outputs/operational-monitor-qa/build',resolve:{alias:{'@':path.resolve('src')}},server:{host:'127.0.0.1',port:5191,strictPort:true},plugins:[{name:'monitor-qa',enforce:'pre',transform(code,id){
  const file=id.replaceAll('\\','/').split('?')[0];
  if(file.endsWith('/src/main.tsx'))return main;
  if(file.endsWith('/src/app/providers/AuthProvider.tsx'))return `import {useEffect,useState} from 'react';export function useAuth(){const[id,setId]=useState(window.qaActor);useEffect(()=>{const update=()=>setId(window.qaActor);window.addEventListener('qa-auth',update);return()=>window.removeEventListener('qa-auth',update)},[]);return {user:{id},roles:['Administrador']};}`;
- if(file.endsWith('/src/lib/supabase/client.ts'))return `const source=${JSON.stringify(source)};export const supabase={rpc:async(name,args)=>{
+ if(file.endsWith('/src/lib/supabase/client.ts'))return `const source=${JSON.stringify(source)};export const supabase={rpc:(name,args)=>{
  window.qaCalls=(window.qaCalls||[]).concat([name]);
+ if(name==='journey_control_command'){
+  if(args.p_command!=='snapshot')throw Error('Mutation forbidden in monitor fixture');
+  return {abortSignal:()=>Promise.resolve({data:{protocol:1,actor_id:window.qaActor,seller_id:args.p_body.seller_id,today:'2026-10-15',manager:true,journeys:[],requests:[],routes:[]},error:null})};
+ }
+ if(name==='prospectist_compensation_snapshot')return {data:{protocol:1,complete:true,actorId:window.qaActor,snapshotAt:source.snapshotAt,people:[]},error:null};
  if(name==='list_sync_device_health')return {data:{protocol:1,userId:window.qaActor,serverNow:source.snapshotAt,devices:[]},error:null};
- if(name!=='operational_monitor_live')throw Error('QA rejects mutation');
+ if(name!=='operational_monitor_live')throw Error('Unexpected RPC in read-only fixture: '+name);
  if(window.qaFail)return {error:{message:'Consulta interrumpida',code:window.qaDenied?'42501':'NETWORK'},data:null};
  const result={...source,userId:args.p_actor_id,locations:[],workers:window.qaRevoked?[]:source.workers};
- if(window.qaDelay)await new Promise(resolve=>window.qaFinish=resolve);
+ if(window.qaDelay)return new Promise(resolve=>window.qaFinish=()=>resolve({data:result,error:null}));
  return {data:result,error:null};}};`;
  return null;
 }}]});
 let browser;
 try {
- await server.listen();const origin='http://127.0.0.1:5191';
+ await server.listen();const origin='http://127.0.0.1:'+server.httpServer.address().port;
  browser=await chromium.launch({headless:true,channel:'msedge',args:['--no-proxy-server']});
  const context=await browser.newContext({viewport:{width:390,height:844}});
  await context.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
@@ -76,6 +81,6 @@ try {
  await page.evaluate(()=>{window.qaDelay=true;});await page.getByRole('button',{name:'Actualizar monitoreo',exact:true}).click();await page.waitForFunction(()=>!!window.qaFinish);
  await page.evaluate(()=>{window.qaActor='33333333-3333-4333-8333-333333333333';window.qaFail=true;window.qaDenied=true;window.dispatchEvent(new Event('qa-auth'));window.qaFinish();});
  await page.getByRole('alert').filter({hasText:'Consulta interrumpida'}).waitFor();assert.equal(await page.getByRole('link',{name:'Cicero',exact:true}).count(),0);
- assert.deepEqual(errors,[]);assert.ok((await page.evaluate(()=>window.qaCalls)).every(name=>['operational_monitor_live','list_sync_device_health'].includes(name)));
+ assert.deepEqual(errors,[]);assert.ok((await page.evaluate(()=>window.qaCalls)).every(name=>['operational_monitor_live','list_sync_device_health','journey_control_command','prospectist_compensation_snapshot'].includes(name)));
  console.log('PASS: real monitor page at 360/390/1280, list/search/roles/profile/back, exact inventory/route/sale detail, failure retention, dated stale notice, revocation, late account switch, no production requests.');
 } finally {await browser?.close();await server.close();}

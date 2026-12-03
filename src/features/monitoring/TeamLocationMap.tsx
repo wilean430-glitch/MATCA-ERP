@@ -16,7 +16,7 @@ function MapViewport({ points }: { points: Point[] }) {
     map.invalidateSize();
   };
   // New GPS samples move markers without taking the camera away from the user.
-  useEffect(fit, [map, ids]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(fit, [map, ids]);
   useEffect(() => { const observer = new ResizeObserver(() => map.invalidateSize()); observer.observe(map.getContainer()); return () => observer.disconnect(); }, [map]);
   return <div className="monitor-map-locate"><button type="button" className="monitor-icon-button" title="Centrar ubicaciones" aria-label="Centrar ubicaciones" onClick={fit}><LocateFixed size={20} /></button></div>;
 }

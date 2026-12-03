@@ -1,6 +1,13 @@
+import { RecoveryBoard } from '@/features/recovery/RecoveryBoard';
+import { readRecoverySnapshot } from '@/features/recovery/recoveryApi';
+import { withRecoveryVisitDates } from '@/features/recovery/recoveryModel';
+import { JourneyRecoveryPanel } from '@/features/recovery/RouteRecoveryPanel';
 import { JourneyControlPanel } from '@/features/journeys/JourneyControlPanel';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { effectiveDailyRouteGroups } from '@/features/routes/dailyRouteOrders';
+import { readCombinationDay, withCombinedTrialDates } from '@/features/routes/combinations/api';
+import { combinationProgressStops } from '@/features/routes/combinations/model';
+import { isRouteStoreDueForWeek, type FixedRouteStore } from '@/domain/routes/fixedRoutePlanning';
 import { ClipboardList, MapPin, Plus, RefreshCw, Route, ShoppingBag, Wallet } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -23,18 +30,14 @@ import { ProspectCreateSchema } from '@/domain/prospects/types';
 import { getRequiredStoreOwnerId, getStoreOwnerScope } from '@/domain/stores/storeOwnership';
 import { addDaysIso, buildProspectDuplicateMatches } from '@/features/prospector/prospectingFlow';
 import { trialDay, trialSchedule, trialPurchaseMetrics, weekdayForDate } from '@/features/prospector/prospectTrial';
-import { RecoveryBoard } from '@/features/recovery/RecoveryBoard';
-import { readRecoverySnapshot } from '@/features/recovery/recoveryApi';
-import { withRecoveryVisitDates } from '@/features/recovery/recoveryModel';
-import { JourneyRecoveryPanel } from '@/features/recovery/RouteRecoveryPanel';
 import { getCurrentPosition } from '@/lib/gps/location';
 import { offlineDb } from '@/lib/offline/db';
 import { withLocalReadDeadline as withWorkspaceDeadline } from '@/lib/offline/localReadDeadline';
 import { refreshSellerActivityInBackground } from '@/lib/offline/sharedCommercialData';
-import { beginSellerJourney, finishSellerJourney, getSellerJourneys } from '@/lib/offline/localJourneyRepository';
+import { beginSellerJourney, getSellerJourneys } from '@/lib/offline/localJourneyRepository';
 import { businessDateKey, canonicalCommercialRows, isInJourneyPeriod, isPreviousBusinessDayActive, latestJourney, type JourneyPeriod } from '@/domain/seller-operation/journeyPeriod';
 import { PreviousJourneyNotice } from '@/components/feedback/PreviousJourneyNotice';
-import { getSellerRouteClosureDraft, finalizeSellerRoute } from '@/domain/routes/routeClosure';
+import { finishJourneyWithClosure } from '@/domain/routes/finishJourneyWithClosure';
 import { processSyncQueue } from '@/lib/offline/syncProcessor';
 import {
   cacheRemoteProspects,
@@ -100,6 +103,7 @@ type ProspectRouteRow = Record<string, unknown> & {
   max_stores?: number | null;
   default_seller_id?: string | null;
   owner_operator_id?: string | null;
+  combination_sources?: Array<{ route_id: string; source_date: string }>;
 };
 
 type ProspectRouteStoreRow = Record<string, unknown> & {
@@ -300,19 +304,22 @@ export function ProspectorWorkspacePage({ mode }: Props) {
   const storesById = useMemo(() => new Map(stores.map((store) => [String(store.id ?? store.local_id ?? store.remote_id ?? ''), store])), [stores]);
   const prospectistName = profile?.display_name || profile?.full_name || user?.email || 'Prospectista';
   const prospectistFirstName = prospectistName.split(/[\s@]+/).filter(Boolean)[0] || 'Prospectista';
-  const primaryRoute = selectedJourney?.status === 'active'
+  const todayRoutes = assignedRoutes.filter(route => trialDay(route.visit_day) === weekdayForDate(businessDateKey()));
+  const primaryRoute = selectedJourney?.status === 'active' && selectedJourney.route_id
     ? assignedRoutes.find(route => route.id === selectedJourney.route_id) ?? null
-    : assignedRoutes.find(route => trialDay(route.visit_day) === weekdayForDate(businessDateKey())) ?? null;
+    : todayRoutes.length === 1 ? todayRoutes[0] : null;
   const primaryRouteStores = useMemo(
     () => assignedRouteStores
       .filter((routeStore) => Boolean(primaryRoute) && routeStore.route_id === primaryRoute!.id)
       .filter((routeStore) => routeStore.is_active !== false)
+      .filter((routeStore) => routeStore.combination_id || isRouteStoreDueForWeek(routeStore as unknown as FixedRouteStore))
       .sort((left, right) => Number(left.sequence ?? 0) - Number(right.sequence ?? 0)),
     [assignedRouteStores, primaryRoute],
   );
   const visitedRouteStoreIds = useMemo(
     () => new Set([
       ...todaySoldStoreIds,
+      ...primaryRouteStores.filter(stop => stop.combination_completed === true).map(stop => stop.store_id),
       ...routeVisits
         .filter((visit) => {
           const status = String(visit.status ?? '').trim().toLowerCase();
@@ -324,7 +331,7 @@ export function ProspectorWorkspacePage({ mode }: Props) {
         .map((visit) => readString(visit, ['store_id', 'storeId']))
         .filter(Boolean),
     ]),
-    [primaryRoute, routeVisits, todaySoldStoreIds, selectedJourney],
+    [primaryRoute, primaryRouteStores, routeVisits, todaySoldStoreIds, selectedJourney],
   );
   const routeCapacity = useMemo(() => {
     const used = primaryRouteStores.length;
@@ -340,10 +347,12 @@ export function ProspectorWorkspacePage({ mode }: Props) {
   const routeSummaries = useMemo(() => assignedRoutes.map((route) => {
     const stops = assignedRouteStores
       .filter((stop) => stop.route_id === route.id && stop.is_active !== false)
+      .filter((stop) => stop.combination_id || isRouteStoreDueForWeek(stop as unknown as FixedRouteStore))
       .sort((left, right) => Number(left.sequence ?? 0) - Number(right.sequence ?? 0));
     const stopIds = new Set(stops.map((stop) => stop.store_id));
     const visitedIds = new Set([
       ...todaySoldStoreIds,
+      ...stops.filter(stop => stop.combination_completed === true).map(stop => stop.store_id),
       ...routeVisits.filter((visit) => {
         const status = String(visit.status ?? '').trim().toLowerCase();
         return readString(visit, ['route_id', 'routeId']) === route.id
@@ -369,7 +378,6 @@ export function ProspectorWorkspacePage({ mode }: Props) {
   useEffect(() => {
     void loadWorkspace();
     return () => { workspaceLoad.current += 1; workspaceRefresh.current = null; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, mode, prospectId, ownerScopeKey, includeSharedTeam, includeSharedPlanning]);
 
   useEffect(() => {
@@ -383,7 +391,6 @@ export function ProspectorWorkspacePage({ mode }: Props) {
     const refresh = () => { void loadWorkspace(true); };
     window.addEventListener('offline-data-refreshed', refresh);
     return () => window.removeEventListener('offline-data-refreshed', refresh);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id, mode, saving, loading, commissionRequestOpen, ownerScopeKey, includeSharedTeam, includeSharedPlanning]);
 
   async function loadWorkspace(silent = false) {
@@ -433,9 +440,10 @@ export function ProspectorWorkspacePage({ mode }: Props) {
       setLoadError('');
       setProspects(prospectRows);
       setFollowups(((cachedFollowups ?? []) as FollowupRow[]).filter(row => row.assigned_user_id === user.id));
-      const recoverySnapshot = await readRecoverySnapshot(false).catch(() => null);
+      const trialDates = await withCombinedTrialDates(cachedTrialVisits as LocalRecord[], user.id);
       if (workspaceLoad.current !== loadId) return;
-      setTrialVisits(withRecoveryVisitDates(cachedTrialVisits as LocalRecord[], recoverySnapshot?.requests ?? []));
+      const recoverySnapshot = await readRecoverySnapshot(false).catch(() => null);
+      setTrialVisits(withRecoveryVisitDates(trialDates, recoverySnapshot?.requests ?? []));
       setStores((cachedStores ?? []) as Record<string, unknown>[]);
       setSales(canonicalCommercialRows((cachedSales ?? []) as LocalRecord[]));
       setSaleItems(canonicalCommercialRows((cachedSaleItems ?? []) as LocalRecord[]));
@@ -513,6 +521,17 @@ export function ProspectorWorkspacePage({ mode }: Props) {
 
   async function loadProspectistRouteData(userId: string): Promise<ProspectRouteData> {
     const identity = getSyncIdentity();
+    const active = latestJourney(await getSellerJourneys(userId));
+    const combinationDate = active?.status === 'active' ? businessDateKey(active.started_at) : businessDateKey();
+    const combination = await readCombinationDay(userId, combinationDate);
+    assertSyncIdentity(identity);
+    if (combination && (!ownerScope.length || ownerScope.includes(combination.operator_id))) {
+      const visits = (await offlineDb.visits.where('seller_id').equals(userId).toArray()) as LocalRecord[];
+      assertSyncIdentity(identity);
+      return { routes: [{ id: combination.primary_route_id, code: 'RECORRIDO DEL DÍA', name: combination.name,
+        owner_operator_id: combination.operator_id, visit_day: weekdayForDate(combination.work_date), combination_id: combination.id, combination_sources: combination.sources }],
+        routeStores: combinationProgressStops(combination) as unknown as ProspectRouteStoreRow[], visits };
+    }
     const localData = await loadCachedProspectistRouteData(userId);
     if (!navigator.onLine) return localData;
 
@@ -608,6 +627,18 @@ export function ProspectorWorkspacePage({ mode }: Props) {
   }
 
   async function loadCachedProspectistRouteData(userId: string): Promise<ProspectRouteData> {
+    const identity = getSyncIdentity();
+    const active = latestJourney(await getSellerJourneys(userId));
+    const combinationDate = active?.status === 'active' ? businessDateKey(active.started_at) : businessDateKey();
+    const combination = await readCombinationDay(userId, combinationDate, true);
+    assertSyncIdentity(identity);
+    if (combination && (!ownerScope.length || ownerScope.includes(combination.operator_id))) {
+      const visits = (await offlineDb.visits.where('seller_id').equals(userId).toArray()) as LocalRecord[];
+      assertSyncIdentity(identity);
+      return { routes: [{ id: combination.primary_route_id, code: 'RECORRIDO DEL DÍA', name: combination.name,
+        owner_operator_id: combination.operator_id, visit_day: weekdayForDate(combination.work_date), combination_id: combination.id, combination_sources: combination.sources }],
+        routeStores: combinationProgressStops(combination) as unknown as ProspectRouteStoreRow[], visits };
+    }
     const [routeStops, routeAssignments, visits] = await Promise.all([
       offlineDb.routeStops.toArray().catch(() => []),
       offlineDb.routeAssignments.where('user_id').equals(userId).toArray().catch(() => []),
@@ -733,7 +764,9 @@ export function ProspectorWorkspacePage({ mode }: Props) {
         ...parsed,
         status: duplicateMatchesFound.length > 0 ? 'REQUIERE_REVISION' : 'DETECTADO',
         detected_at: new Date().toISOString(),
-        suggested_route_id: assignedRoutes.find(route => trialDay(route.visit_day) === trialDay(form.visit_day))?.id ?? null,
+        suggested_route_id: assignedRoutes.flatMap(route => route.combination_sources
+          ? route.combination_sources.map(source => ({ id: source.route_id, visit_day: weekdayForDate(source.source_date) }))
+          : [route]).find(route => trialDay(route.visit_day) === trialDay(form.visit_day))?.id ?? null,
         duplicate_flag: duplicateMatchesFound.length > 0,
         duplicate_reason: duplicateMatchesFound.map((match) => `${match.reason}: ${match.label}`).join(' | ') || null,
       });
@@ -857,7 +890,7 @@ export function ProspectorWorkspacePage({ mode }: Props) {
     if (error) throw error;
     if (!data?.id) throw new Error('No fue posible crear la tienda.');
 
-    // The linked-prospect trigger copies GPS atomically when normal Sync saves store_id.
+    // GPS is copied atomically by the linked-prospect trigger during normal Sync.
 
     await offlineDb.stores.put({
       ...data,
@@ -1045,15 +1078,13 @@ export function ProspectorWorkspacePage({ mode }: Props) {
   const selectedFollowup = followups.find((item) => getFollowupId(item) === selectedFollowupId) ?? null;
 
   async function handleFinishJourney() {
-    if (!user?.id || saving || selectedJourney?.status !== 'active') return false;
-    if (routeCapacity.pending > 0 && !window.confirm('Hay tiendas pendientes. ¿Terminar la jornada y conservarlas como no visitadas?')) return false;
+    if (!user?.id || selectedJourney?.status !== 'active') throw new Error('La jornada cambió. Actualiza Mi día antes de cerrarla.');
+    if (saving) throw new Error('Espera a que termine el guardado actual y vuelve a intentar.');
     setSaving(true);
     try {
-      const draft = await getSellerRouteClosureDraft(user.id, selectedJourney.operator_id);
-      if (draft) await finalizeSellerRoute(draft, 'Jornada terminada por el prospectista.');
-      await finishSellerJourney(user.id, undefined, selectedJourney.id);
-      await processSyncQueue();
-      await loadWorkspace();
+      await finishJourneyWithClosure(user.id, selectedJourney.id ?? '', selectedJourney.operator_id ?? '');
+      void processSyncQueue();
+      await loadWorkspace(true);
       return true;
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'No se pudo terminar la jornada.'); throw error;
@@ -1300,7 +1331,7 @@ export function ProspectorWorkspacePage({ mode }: Props) {
                   <SmallStat label="Cambios recibidos / entregados" value={`${dailyChangeSummary.received} / ${dailyChangeSummary.delivered} piezas`} />
                 </div>
                 {user && <JourneyControlPanel sellerId={user.id} operatorId={selectedJourney?.operator_id ?? primaryRoute?.owner_operator_id ?? ownerScope[0]} journey={selectedJourney}
-                  onChanged={()=>void loadWorkspace(true)} onStart={handleBeginJourney} onFinish={handleFinishJourney}/>}
+                  pendingStores={routeCapacity.pending} onChanged={()=>void loadWorkspace(true)} onStart={handleBeginJourney} onFinish={handleFinishJourney}/>}
 
               </Panel>
             </section>

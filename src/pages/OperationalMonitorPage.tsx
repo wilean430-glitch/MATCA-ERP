@@ -1,3 +1,4 @@
+import { RecoveryBoard } from '@/features/recovery/RecoveryBoard';
 import { deferredPage as lazy } from '@/app/deferredPage';
 import { JourneyControlPanel } from '@/features/journeys/JourneyControlPanel';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
@@ -14,11 +15,11 @@ import { TeamLocationMap } from '@/features/monitoring/TeamLocationMap';
 import '@/features/routes/RoutePreviewMap.css';
 import { CommissionHistory } from '@/features/commissions/CommissionHistory';
 import { useCompensation } from '@/features/commissions/useCompensation';
-import { RecoveryBoard } from '@/features/recovery/RecoveryBoard';
+
 import '@/features/prospector/itinerary-settings.css';
+const ProspectorItineraryAdmin = lazy(() => import('@/features/prospector/ProspectorItineraryAdmin').then(module => ({ default: module.ProspectorItineraryAdmin })));
 
 const RoutePreviewMap = lazy(() => import('@/features/routes/RoutePreviewMap'));
-const ProspectorItineraryAdmin = lazy(() => import('@/features/prospector/ProspectorItineraryAdmin').then(module => ({ default: module.ProspectorItineraryAdmin })));
 
 const money = (value: number) => value.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
 const date = (value: unknown) => value ? new Date(String(value)).toLocaleString('es-MX', { timeZone: 'America/Mexico_City' }) : 'Sin registro';

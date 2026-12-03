@@ -1,3 +1,4 @@
+import { applyRecoveryStops, withRecoveryVisitDates, type RecoveryRequest } from '@/features/recovery/recoveryModel';
 import { rebuildReceivedInventory } from '@/domain/seller-operation/rebuildInventory';
 import { businessDateKey, canonicalCommercialRows, isInJourneyPeriod, latestJourney, type JourneyPeriod } from '@/domain/seller-operation/journeyPeriod';
 import { getOperationalRouteStoresForDate, normalizeVisitDay, ROUTE_VISIT_DAYS, type FixedRouteStore } from '@/domain/routes/fixedRoutePlanning';
@@ -10,7 +11,7 @@ import { applyDailyOrder, type DailyRouteOrder } from '@/features/routes/dailyRo
 import { routeMapStops } from '@/features/routes/routeMapModel';
 import { effectiveRouteVisits } from '@/features/seller/operation/sellerRouteProgress';
 import { validRoadRoute } from '@/features/routes/roadRouteModel';
-import { applyRecoveryStops, withRecoveryVisitDates, type RecoveryRequest } from '@/features/recovery/recoveryModel';
+import { combinationProgressStops, type RouteCombination } from '@/features/routes/combinations/model';
 
 export type MonitorRow = Record<string, unknown> & { id: string };
 export type MonitorWorker = { id: string; name: string; roles: string[] };
@@ -19,6 +20,7 @@ export type MonitorSnapshot = {
   workers: MonitorWorker[]; devices: DeviceHealthRow[];
   locations?: FieldLocation[];
   routePlanningProtocol?: 1;
+  combinations?: RouteCombination[];
   recoveries?: RecoveryRequest[];
   recoveryError?: string;
   rows: Array<{ table: string; id: string; row: MonitorRow }>;
@@ -103,6 +105,8 @@ function projectWorkerFromIndex(snapshot: MonitorSnapshot, workerId: string, ind
     && (!currentJourney?.operator_id || !row.operator_id || row.operator_id === currentJourney.operator_id))
     .sort((a, b) => text(b.started_at).localeCompare(text(a.started_at)))[0];
   const activeRouteId = text(activeExecution?.route_id ?? currentJourney?.route_id);
+  const combined = snapshot.combinations?.find(p => p.seller_id === workerId && p.work_date === day && p.status === 'confirmed'
+    && (!activeRouteId || activeRouteId === p.primary_route_id));
   const catalog = index.routes;
   const routes = new Map<string, MonitorRow>();
   for (const assignment of assignments) {
@@ -116,6 +120,9 @@ function projectWorkerFromIndex(snapshot: MonitorSnapshot, workerId: string, ind
     const extra = snapshot.recoveries?.find(r=>r.seller_id===workerId&&r.status==='approved'&&r.target_date===day);
     if(extra?.target_route_id&&catalog.has(extra.target_route_id)){routes.clear();routes.set(extra.target_route_id,catalog.get(extra.target_route_id)!);}
   }
+  if (combined) {
+    routes.clear(); routes.set(combined.primary_route_id, { id: combined.primary_route_id, name: combined.name, owner_operator_id: combined.operator_id });
+  }
   const routeProgress = [...routes.values()].map(route => {
     const fixed = getOperationalRouteStoresForDate(rows('route_stores').filter(row => row.route_id === route.id).map(row => ({
       ...row, stores: stores.get(text(row.store_id)) ?? row.stores,
@@ -124,10 +131,11 @@ function projectWorkerFromIndex(snapshot: MonitorSnapshot, workerId: string, ind
       && p.operator_id === route.owner_operator_id && p.work_date === day);
     const assigned = applyDailyOrder(fixed as unknown as RouteStoreStop[], daily as unknown as DailyRouteOrder ?? null, day);
     const isProspector = snapshot.workers.find(w => w.id === workerId)?.roles.includes('Prospector');
-    const dayStops = isProspector && snapshot.routePlanningProtocol === 1 ? applyRecoveryStops(buildProspectorDayStops({
+    const plannedStops = combined?.primary_route_id === route.id ? combinationProgressStops(combined) : isProspector && snapshot.routePlanningProtocol === 1 ? buildProspectorDayStops({
       userId: workerId, route: route as unknown as RouteSummary, stops: assigned, prospects: rows('prospects'),
       stores: rows('stores'), visits: withRecoveryVisitDates(own('visits'), snapshot.recoveries ?? []), workDate: day,
-    }), snapshot.recoveries ?? [], route as unknown as RouteSummary, workerId, day) : assigned;
+    }) : assigned;
+    const dayStops = applyRecoveryStops(plannedStops, snapshot.recoveries ?? [], route as unknown as RouteSummary, workerId, day);
     const itinerary = rows('prospector_day_itineraries').find(p => p.route_id === route.id && p.seller_id === workerId
       && p.operator_id === route.owner_operator_id && p.work_date === day);
     const stops = applyItinerary(dayStops, isProspector ? itinerary as unknown as ProspectorItinerary ?? null : null);
@@ -136,9 +144,9 @@ function projectWorkerFromIndex(snapshot: MonitorSnapshot, workerId: string, ind
     const progress = unique.map(stop => {
       const visit = effectiveVisits.filter(v => v.store_id === stop.store_id && v.route_id === route.id)
         .sort((a, b) => text(b.arrival_at ?? b.created_at).localeCompare(text(a.arrival_at ?? a.created_at)))[0];
-      const state = !visit || visit.status === 'pendiente' ? 'Pendiente' : ['cerrada','completada','FINALIZADA'].includes(visit.status) ? 'Finalizada'
+      const state = stop.combination_completed ? 'Finalizada' : !visit || visit.status === 'pendiente' ? 'Pendiente' : ['cerrada','completada','FINALIZADA'].includes(visit.status) ? 'Finalizada'
         : visit.status === 'reenviada_al_final' ? 'Al final' : 'En visita';
-      return { storeId: stop.store_id, name: storeName(stop.store_id), state,
+      return { storeId: stop.store_id, name: stop.stores?.name ?? storeName(stop.store_id), state,
         kind: stop.stop_kind ?? 'route', recoveryDate: stop.recovery_source_date, outcome: text((visit as unknown as MonitorRow)?.final_outcome), at: text(visit?.departure_at ?? visit?.arrival_at) };
     });
     const points = routeMapStops(unique, []), kinds = new Map(unique.map(s => [s.id, s.stop_kind ?? 'route']));

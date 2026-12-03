@@ -11,7 +11,7 @@ function Viewport({ stops, road }: { stops: RouteMapStop[]; road?: RoadRoute | n
   const positions = [...stops.flatMap(stop => stop.position ? [stop.position] : []), ...(road?.segments.flatMap(s => s.positions) ?? [])];
   const signature = JSON.stringify(positions);
   const fit = () => { if (positions.length) map.fitBounds(positions, { padding: [36, 36], maxZoom: 16, animate: false }); };
-  useEffect(fit, [map, signature]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(fit, [map, signature]);
   useEffect(() => {
     const observer = new ResizeObserver(() => map.invalidateSize());
     observer.observe(map.getContainer());

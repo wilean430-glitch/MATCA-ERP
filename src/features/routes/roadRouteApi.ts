@@ -3,12 +3,13 @@ import { offlineDb } from '@/lib/offline/db';
 import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
 import { withLocalReadDeadline } from '@/lib/offline/localReadDeadline';
 
-import { validRoadRoute, type RoadRoute, type RoadScope, type RoadStop } from './roadRouteModel';
+import { MAX_ROAD_STOPS, validRoadRoute, type RoadRoute, type RoadScope, type RoadStop } from './roadRouteModel';
 export type { RoadRoute, RoadScope, RoadStop } from './roadRouteModel';
 export { validRoadRoute } from './roadRouteModel';
 const cacheKey = (actor: string, scope: RoadScope) => `road-route:v1:${actor}:${scope.mode}:${scope.routeId}:${scope.sellerId}:${scope.operatorId}:${scope.workDate}`;
 export async function requestRoadRoute(scope: RoadScope, stops: RoadStop[], origin: [number, number]): Promise<RoadRoute> {
   const identity = getSyncIdentity();
+  if (stops.length > MAX_ROAD_STOPS) throw new Error(`Este recorrido tiene ${stops.length} paradas. El cálculo por calles admite hasta ${MAX_ROAD_STOPS}; Administración debe ajustar la combinación. No se quitaron tiendas.`);
   if (!identity.userId || !navigator.onLine) throw new Error('Sin conexion. Se conserva el recorrido confirmado.');
   const { data, error } = await supabase.auth.getSession(); assertSyncIdentity(identity);
   if (error || !data.session?.access_token || data.session.user.id !== identity.userId) throw new Error('Inicia sesion para calcular el recorrido.');
@@ -20,7 +21,7 @@ export async function requestRoadRoute(scope: RoadScope, stops: RoadStop[], orig
     assertSyncIdentity(identity);
     const result = await response.json(); assertSyncIdentity(identity);
     if (!response.ok) throw new Error(typeof result.error === 'string' ? result.error : 'El calculo por calles no se completo.');
-    if (!validRoadRoute(result, scope, stops)) throw new Error('Cambian las tiendas o sus ubicaciones. Sincroniza antes de calcular.');
+    if (!validRoadRoute(result, scope, stops)) throw Object.assign(new Error('Las paradas o ubicaciones cambiaron. Pulsa Actualizar recorrido y calcula una propuesta nueva; el recorrido confirmado se conserva.'), { code: 'ROUTE_CHANGED' });
     return result;
   } catch (error) {
     assertSyncIdentity(identity);

@@ -1,15 +1,16 @@
+import { readRecoverySnapshot } from '@/features/recovery/recoveryApi';
 import { supabase } from '@/lib/supabase/client';
 import { getSyncIdentity, assertSyncIdentity } from '@/lib/offline/syncIdentity';
 import type { MonitorSnapshot } from './operationalMonitor';
-import { readRecoverySnapshot } from '@/features/recovery/recoveryApi';
 
 export async function readOperationalMonitor(): Promise<MonitorSnapshot> {
   const identity = getSyncIdentity();
   if (!identity.userId || !navigator.onLine) throw new Error('Sin conexion para consultar monitoreo.');
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    const { data, error } = await Promise.race([
-      Promise.resolve(supabase.rpc('operational_monitor_live', { p_actor_id: identity.userId })),
+    const [{ data, error }, combinations] = await Promise.race([
+      Promise.all([Promise.resolve(supabase.rpc('operational_monitor_live', { p_actor_id: identity.userId })),
+        Promise.resolve(supabase.rpc('route_combination_monitor', { p_actor: identity.userId }))]),
       new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('La consulta excedio el tiempo de espera.')), 12000); }),
     ]);
     assertSyncIdentity(identity);
@@ -32,6 +33,12 @@ export async function readOperationalMonitor(): Promise<MonitorSnapshot> {
         || !Number.isFinite(row.latitude) || !Number.isFinite(row.longitude) || Math.abs(row.latitude) > 90 || Math.abs(row.longitude) > 180
         || !Number.isFinite(row.accuracy_m) || !Number.isFinite(Date.parse(row.located_at ?? '')))))) {
       throw new Error('El servidor no confirmo las ubicaciones.');
+    }
+    assertSyncIdentity(identity);
+    if (combinations.error && combinations.error.code !== 'PGRST202') throw combinations.error;
+    if (!combinations.error) {
+      if (combinations.data?.actor_id !== identity.userId || !Array.isArray(combinations.data.plans)) throw new Error('No se confirmó el recorrido combinado de Monitoreo.');
+      result.combinations = combinations.data.plans;
     }
     try {
       const recoveries = await readRecoverySnapshot(); assertSyncIdentity(identity);

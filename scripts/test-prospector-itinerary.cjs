@@ -39,7 +39,7 @@ async function run(){
  const other='other';identity.setSyncIdentity(other);assert.equal(await r.readProspectorItinerary('route',seller,date,false),null);identity.setSyncIdentity(seller);
  network.onLine=true;lost=true;const recovered=await r.confirmProspectorItinerary({...input,revision:1,store_ids:stops.map(s=>s.store_id)});
  assert.equal(recovered.revision,2);assert.equal(writes,2,'lost ACK does not retry write');
- deny=true;await assert.rejects(r.confirmProspectorItinerary({...input,revision:2}),/Permission/);deny=false;
+ deny=true;await assert.rejects(r.confirmProspectorItinerary({...input,revision:2}),/No tienes permiso/);deny=false;
  const calendar=m.applyItinerary([stops[0],stops[1],stop('new',2),stops[3]],saved);
  assert.equal(calendar.length,4);assert.equal(calendar.at(-1).id,'new');assert.ok(calendar.some(s=>s.id==='new'));assert.ok(!calendar.some(s=>s.id==='p-near'));
  assert.equal(await db.syncQueue.count(),0);assert.equal(await db.routeStops.count(),0);assert.equal(await db.sales.count(),0);

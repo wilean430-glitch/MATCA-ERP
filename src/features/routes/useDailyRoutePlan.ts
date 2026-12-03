@@ -6,6 +6,7 @@ import { readDailyRouteOrder, saveDailyRouteOrder } from './dailyRouteOrders';
 import { type DailyRouteOrder } from './dailyRouteOrderModel';
 import { cacheRoadRoute, readCachedRoadRoute, requestRoadRoute, type RoadRoute, type RoadScope } from './roadRouteApi';
 import type { RouteMapStop } from './routeMapModel';
+import { visibleRoadRoute } from './visibleRoadRoute';
 
 type Draft={stops:RouteMapStop[];origin:[number,number];revision:number;source:string;date:string;road:RoadRoute};
 export function useDailyRoutePlan(routeId:string,sellerId:string,operatorId:string,viewerId:string,stops:RouteMapStop[]) {
@@ -83,7 +84,7 @@ export function useDailyRoutePlan(routeId:string,sellerId:string,operatorId:stri
   const applied=rank?[...stops].sort((a,b)=>rank.get(a.id)!-rank.get(b.id)!).map((stop,index)=>({...stop,number:index+1})):stops;
   const shown=draft?.source===source?draft.stops:applied;
   const candidateRoad=draft?.source===source?draft.road:road;
-  const shownRoad=candidateRoad&&JSON.stringify(candidateRoad.storeIds)===JSON.stringify(shown.map(s=>s.storeId??s.id))?candidateRoad:null;
+  const shownRoad=visibleRoadRoute(candidateRoad,shown);
   return {stops:shown,origin:draft?.source===source?draft.origin:null,road:shownRoad,
     date,busy,message,preview:Boolean(draft),active:Boolean(active),propose,cancel,confirm,
     disabled:!sellerId || !viewerId || !stops.some(stop=>stop.position)};
