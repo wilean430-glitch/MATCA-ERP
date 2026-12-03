@@ -1,4 +1,3 @@
-import { localReviewEnabled, ReviewDot } from '@/features/review/ReviewChanges';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { ChevronDown, Menu, X } from 'lucide-react';
@@ -40,7 +39,7 @@ export function AdminNavigation() {
   function destination(item: NavigationItem) {
     const Icon = item.icon;
     const active = adminItemMatches(item, pathname, search);
-    return <Link key={item.path} to={item.path} className={`admin-destination${active ? ' selected' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={18} /><span>{item.label}</span>{['/reportes','/equipo','/prospectistas','/reprogramaciones','/monitoreo'].includes(item.path) && <ReviewDot />}</Link>;
+    return <Link key={item.path} to={item.path} className={`admin-destination${active ? ' selected' : ''}`} aria-current={active ? 'page' : undefined}><Icon size={18} /><span>{item.label}</span></Link>;
   }
   return <>
     <div className="admin-mobile-bar"><button className="admin-menu-trigger" ref={trigger} aria-expanded={open} aria-controls="admin-menu" onClick={() => setOpen(true)}><span className="admin-menu-icon"><Menu size={19} strokeWidth={1.8} /></span><span className="admin-menu-label">Menú</span><ChevronDown size={13} className="admin-menu-chevron" aria-hidden="true" /></button><span className="admin-mobile-location">{current?.label ?? 'Administración'}</span></div>
@@ -49,7 +48,6 @@ export function AdminNavigation() {
       <div className="admin-nav-heading"><div><small>MATCA</small><strong>Administración</strong></div><button className="admin-drawer-close" onClick={() => setOpen(false)} aria-label="Cerrar menú"><X size={20} /></button></div>
       <nav aria-label="Navegación principal" className="admin-nav-scroll">
         {destination(adminHome)}
-        {localReviewEnabled && <Link to="/revision" className="admin-destination review-nav-link"><ReviewDot /><span>Cambios por revisar</span></Link>}
         <p className="admin-nav-caption">ESPACIOS DE TRABAJO</p>
         {adminNavigationGroups.map(group => { const Icon = group.icon; return <div className="admin-nav-group" key={group.id}>
           <button className={`admin-group-toggle${activeGroup === group.id ? ' current-group' : ''}`} aria-expanded={expanded === group.id} aria-controls={`nav-${group.id}`} onClick={() => setExpanded(expanded === group.id ? null : group.id)}><Icon size={19} /><span>{group.label}</span><ChevronDown size={15} className={expanded === group.id ? 'rotated' : ''} /></button>

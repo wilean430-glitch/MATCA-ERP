@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { ReviewNotice } from '@/features/review/ReviewChanges';
 import { BadgeDollarSign, Boxes, Brain, HandCoins, Route, Save } from 'lucide-react';
 import {
   buildProspectistIntelligence,
@@ -111,7 +110,8 @@ export function ProspectistManagementPage({ personId, embedded = false }: { pers
       ]);
       const savedRules = rulesResult.data;
       const savedPayments = paymentsResult.data;
-      const firstConfigurableProfile = requestedPerson ? commercialProfiles.find(p => isConfigurableCommercialProfile(p) && getProfileUserId(p) === requestedPerson) ?? null : commercialProfiles.find(isConfigurableCommercialProfile) ?? null;
+      const configured = (p: LocalRecord) => isConfigurableCommercialProfile(p) || Boolean(savedRules[getProfileUserId(p)]);
+      const firstConfigurableProfile = requestedPerson ? commercialProfiles.find(p => configured(p) && getProfileUserId(p) === requestedPerson) ?? null : commercialProfiles.find(configured) ?? null;
       const firstId = firstConfigurableProfile ? getProfileUserId(firstConfigurableProfile) : '';
 
       setData({
@@ -139,7 +139,7 @@ export function ProspectistManagementPage({ personId, embedded = false }: { pers
   }, [personId, operations]);
 
   const profileSource = data.managedUsers.length > 0 ? data.managedUsers : data.authProfiles;
-  const visibleProfiles = useMemo(() => profileSource.filter(isConfigurableCommercialProfile), [profileSource]);
+  const visibleProfiles = useMemo(() => profileSource.filter(p => isConfigurableCommercialProfile(p) || Boolean(rules[getProfileUserId(p)])), [profileSource, rules]);
   const selectedProfile = visibleProfiles.find((profile) => getProfileUserId(profile) === selectedId) ?? null;
   const selectedName = selectedProfile ? getProfileName(selectedProfile) : 'Selecciona una persona';
   const selectedPayments = useMemo(() => payments.filter((payment) => payment.userId === selectedId), [payments, selectedId]);
@@ -212,7 +212,6 @@ export function ProspectistManagementPage({ personId, embedded = false }: { pers
 
   return (
     <div className={`page prospectist-page ${embedded ? "commission-embedded" : ""}`}>
-      {!embedded && <ReviewNotice section="commissions"/>}
       {!embedded && <header className="products-page-hero">
         <div>
           <p className="section-kicker">EQUIPO</p>

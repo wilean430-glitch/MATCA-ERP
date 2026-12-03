@@ -1,3 +1,4 @@
+import {DenueSyncBridge} from '@/features/denue/DenueSyncBridge';
 import { useEffect } from 'react';
 import { Outlet } from 'react-router-dom';
 import { Day1DataEpochBanner } from '@/components/feedback/Day1DataEpochBanner';
@@ -32,7 +33,7 @@ export function AppShell() {
 
   return (
     <div className="app-shell">
-      <AppHeader />
+      <AppHeader /><DenueSyncBridge />
       <div className={`app-frame ${primaryRole === 'Administrador' ? 'admin-frame' : ''}`}>
         <RoleNavigation />
         <section className="app-content">

@@ -35,11 +35,9 @@ export const adminNavigationGroups: Array<{ id: string; label: string; icon: typ
     { label: 'Monitoreo', path: '/monitoreo', icon: Map },
     { label: 'Reprogramaciones', path: '/reprogramaciones', icon: History },
     { label: 'Tiendas', path: '/tiendas', icon: Store },
-    { label: 'Rutas', path: '/rutas', icon: Route, activePaths: ['/asignaciones-ruta'] },
+    { label: 'Rutas', path: '/rutas', icon: Route },
     { label: 'Cargas', path: '/carga', icon: Truck },
     { label: 'Liquidaciones', path: '/liquidaciones', icon: ClipboardCheck },
-    { label: 'Ventas y reportes', path: '/reportes', icon: BarChart3, activePaths: ['/ventas'] },
-    { label: 'Cambios', path: '/cambios', icon: ClipboardList },
     { label: 'Mapa comercial', path: '/mapa-comercial', icon: Map },
   ] },
   { id: 'supply', label: 'Producción y almacén', icon: Factory, items: [
@@ -51,11 +49,12 @@ export const adminNavigationGroups: Array<{ id: string; label: string; icon: typ
     { label: 'Productos', path: '/productos', icon: Boxes },
   ] },
   { id: 'people', label: 'Equipo', icon: Users, items: [
-    { label: 'Personal', path: '/equipo', icon: Users, activePaths: ['/equipo/produccion', '/equipo-produccion'] },
-    { label: 'Comisiones', path: '/prospectistas', icon: Wallet },
+    { label: 'Personal', path: '/equipo', icon: Users },
+    { label: 'Pagos y compensaciones', path: '/equipo/pagos', icon: Wallet },
     { label: 'Usuarios', path: '/usuarios', icon: Users },
   ] },
   { id: 'management', label: 'Administración', icon: Settings, items: [
+    { label: 'Reportes', path: '/reportes', icon: BarChart3 },
     { label: 'Socios', path: '/socios', icon: Users },
     { label: 'Permisos de tiendas', path: '/permisos-edicion-tiendas', icon: ClipboardCheck },
     { label: 'Cesiones', path: '/solicitudes-cesion', icon: ClipboardCheck },
@@ -75,16 +74,19 @@ export function adminItemMatches(item: NavigationItem, pathname: string, search 
 
 export const navigationByRole: Record<AppRole, NavigationItem[]> = {
   Vendedor: [
+    {label:'Recorridos extra',path:'/recorridos-extra',icon:Route},
     { label: 'Operacion', path: '/operacion', icon: ClipboardList },
     { label: 'Inventario', path: '/inventario', icon: Boxes },
     { label: 'Sync', path: '/sync', icon: Wifi },
   ],
   Supervisor: [
+    { label: 'Cargas', path: '/carga', icon: Truck },
     { label: 'Produccion', path: '/produccion', icon: Factory },
     { label: 'Equipo', path: '/equipo', icon: Users },
     { label: 'Monitoreo', path: '/monitoreo', icon: Map },
     { label: 'Reprogramaciones', path: '/reprogramaciones', icon: History },
     { label: 'Rutas', path: '/rutas', icon: Route },
+    {label:'Clientes nuevos · DENUE',path:'/mapa-comercial/clientes-nuevos',icon:Map},
     { label: 'Permisos de tiendas', path: '/permisos-edicion-tiendas', icon: ClipboardCheck },
     { label: 'Liquidaciones', path: '/liquidaciones', icon: ClipboardCheck },
     { label: 'Reportes', path: '/reportes', icon: BarChart3 },
@@ -92,6 +94,7 @@ export const navigationByRole: Record<AppRole, NavigationItem[]> = {
   ],
   Administrador: [adminHome, ...adminNavigationGroups.flatMap(group => group.items), adminSync],
   Prospector: [
+    {label:'Recorridos extra',path:'/recorridos-extra',icon:Route},
     { label: 'Mi dia', path: '/prospectos', icon: Store },
     { label: 'Ruta', path: '/ruta', icon: Route },
     { label: 'Mapa comercial', path: '/mapa-comercial', icon: Map },
