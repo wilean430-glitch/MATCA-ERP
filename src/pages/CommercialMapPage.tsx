@@ -2,8 +2,8 @@ import './commercial-map-opportunities.css';
 import {Link} from 'react-router-dom';
 import { useStableDataState } from '@/lib/react/useStableDataState';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import L, { type LatLngBoundsExpression } from 'leaflet';
-import { MapContainer, Marker, Popup, TileLayer, useMap } from 'react-leaflet';
+import { type LatLngBoundsExpression } from 'leaflet';
+import { MapContainer, TileLayer } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
 import { CheckCircle2, Clock3, Edit, Eye, LocateFixed, MapPin, Navigation, RefreshCw, Route, Search, ShieldAlert, Store } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -13,6 +13,11 @@ import type { CommercialMapStore } from '@/domain/stores/storeDuplicateDetection
 import { normalizeStoreText } from '@/domain/stores/storeDuplicateDetection';
 import { supabase } from '@/lib/supabase/client';
 import { getSyncIdentity } from '@/lib/offline/syncIdentity';
+import { CommercialStoreMarkers, CommercialStorePopup } from '@/features/commercial-map/CommercialStoreMarkers';
+import { CommercialMapLocation } from '@/features/commercial-map/CommercialMapLocation';
+import { CommercialMapView } from '@/features/commercial-map/CommercialMapView';
+import { validCoordinates } from '@/features/commercial-map/mapModel';
+import '@/features/commercial-map/commercial-map-local.css';
 
 type StoreKind = 'own' | 'matca' | 'partner' | 'missingGps';
 type StoreFilter = 'own' | 'matca' | 'partner' | 'missingGps';
@@ -75,6 +80,8 @@ export function CommercialMapPage() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState<string | null>(null);
   const [selectedStoreId, setSelectedStoreId] = useState<string | null>(null);
+  const [storeFocus,setStoreFocus]=useState<{id:string;request:number}|null>(null);
+  const pickStore=useCallback((id:string)=>{setSelectedStoreId(id);setStoreFocus(previous=>({id,request:(previous?.request??0)+1}));},[]);
   const [activeFilters, setActiveFilters] = useState<StoreFilter[]>(['own', 'matca', 'partner', 'missingGps']);
   const [searchTerm, setSearchTerm] = useState('');
   const [editPermissions, setEditPermissions] = useStableDataState<Record<string, { status: string; expiresAt: string | null; consumedAt: string | null }>>({});
@@ -130,7 +137,7 @@ export function CommercialMapPage() {
 
   useEffect(() => {
     mounted.current = true;
-    setSnapshot(null); setEditPermissions({}); setSelectedStoreId(null);
+    setSnapshot(null); setEditPermissions({}); setSelectedStoreId(null);setStoreFocus(null);
     void loadCommercialMap();
     return () => { mounted.current = false; sequence.current += 1; pending.current = null; };
   }, [loadCommercialMap]);
@@ -144,9 +151,11 @@ export function CommercialMapPage() {
       return getStoreSearchText(store).includes(normalizedSearch);
     });
   }, [activeFilters, normalizedSearch, stores]);
-  const storesWithGps = filteredStores.filter((store) => hasGps(store));
-  const storesWithoutGps = filteredStores.filter((store) => !hasGps(store));
-  const mapBounds = getLeafletBounds(storesWithGps);
+  const storesWithGps = useMemo(()=>filteredStores.filter(hasGps),[filteredStores]);
+  const storesWithoutGps = useMemo(()=>filteredStores.filter(store=>!hasGps(store)),[filteredStores]);
+  const mapBounds = useMemo(()=>getLeafletBounds(storesWithGps),[storesWithGps]);
+  const focusedStore=storeFocus?storesWithGps.find(store=>store.store_id===storeFocus.id):null;
+  const cameraFocus=useMemo(()=>focusedStore&&storeFocus?{id:focusedStore.store_id,position:[focusedStore.latitude!,focusedStore.longitude!] as [number,number],request:storeFocus.request}:null,[focusedStore,storeFocus]);
   const selectedStore = filteredStores.find((store) => store.store_id === selectedStoreId) ?? filteredStores[0] ?? null;
 
   useEffect(() => {
@@ -166,6 +175,7 @@ export function CommercialMapPage() {
   }
 
   function resetView() {
+    setStoreFocus(null);
     setViewReset(value => value + 1);
     setSelectedStoreId(filteredStores[0]?.store_id ?? null);
   }
@@ -205,7 +215,7 @@ export function CommercialMapPage() {
             </button>
           ) : null}
           <button type="button" onClick={resetView} style={actionButtonStyle} className="commercial-map-center-button">
-            <LocateFixed size={16} /> Centrar
+            <LocateFixed size={16} /> Ver tiendas
           </button>
         </div>
       </div>
@@ -228,7 +238,7 @@ export function CommercialMapPage() {
         </label>
         <button type="button" onClick={resetView} style={actionButtonStyle} className="commercial-map-toolbar-center">
           <LocateFixed size={16} />
-          Centrar
+          Ver tiendas
         </button>
       </section>
 
@@ -264,47 +274,16 @@ export function CommercialMapPage() {
         <div style={cardStyle} className="commercial-map-card">
           {loading && <p role="status">{hasSnapshot ? 'Actualizando mapa…' : 'Cargando mapa...'}</p>}
 
+          {hasSnapshot && storesWithGps.length === 0 && <p className="commercial-map-no-coordinates">No hay tiendas con GPS para estos filtros. Puedes consultar tu ubicación.</p>}
           {hasSnapshot && (
             <div className="commercial-map-canvas">
-              {storesWithGps.length === 0 && (
-                <div className="commercial-map-empty">
-                  <div>
-                    <MapPin size={36} />
-                    <p>No hay tiendas con coordenadas GPS para dibujar en el mapa.</p>
-                  </div>
-                </div>
-              )}
-
-              {storesWithGps.length > 0 && (
-                <MapContainer center={getMapCenter(storesWithGps)} zoom={13} style={{ height: '100%', width: '100%' }} scrollWheelZoom>
-                  <TileLayer
-                    attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-                    url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-                  />
-                  <FitVisibleMarkers bounds={mapBounds} reset={viewReset} />
-                  {selectedStore && hasGps(selectedStore) ? <CenterSelectedStore store={selectedStore} /> : null}
-                  {storesWithGps.map((store) => {
-                    const kind = getStoreKind(store);
-                    const selected = selectedStore?.store_id === store.store_id;
-                    return (
-                      <Marker
-                        key={store.store_id}
-                        position={[Number(store.latitude), Number(store.longitude)]}
-                        icon={createStoreMarkerIcon(kind, selected)}
-                        eventHandlers={{ click: () => setSelectedStoreId(store.store_id) }}
-                      >
-                        <Popup>
-                          <strong>{store.store_name}</strong>
-                          <br />
-                          {store.owner_operator_name}
-                          <br />
-                          {getKindLabel(kind)}
-                        </Popup>
-                      </Marker>
-                    );
-                  })}
-                </MapContainer>
-              )}
+              <MapContainer key={scope} center={getMapCenter(storesWithGps.length ? storesWithGps : stores)} zoom={13} style={{ height: '100%', width: '100%' }} scrollWheelZoom>
+                <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+                <CommercialMapView bounds={mapBounds} reset={viewReset} focus={cameraFocus}/>
+                <CommercialStoreMarkers stores={storesWithGps} selectedId={selectedStore?.store_id ?? null} onSelect={pickStore}/>
+                {focusedStore && storeFocus && <CommercialStorePopup key={storeFocus.request} store={focusedStore}/>}
+                <CommercialMapLocation/>
+              </MapContainer>
             </div>
           )}
         </div>
@@ -330,14 +309,14 @@ export function CommercialMapPage() {
             title="Tiendas con GPS"
             stores={storesWithGps}
             selectedStoreId={selectedStore?.store_id ?? null}
-            onSelect={setSelectedStoreId}
+            onSelect={pickStore}
           />
 
           <StoreList
             title="Tiendas sin GPS"
             stores={storesWithoutGps}
             selectedStoreId={selectedStore?.store_id ?? null}
-            onSelect={setSelectedStoreId}
+            onSelect={pickStore}
           />
         </aside>
       </section>
@@ -507,15 +486,8 @@ function getKindColor(kind: StoreKind) {
   return '#64748b';
 }
 
-function getKindInitial(kind: StoreKind) {
-  if (kind === 'own') return 'P';
-  if (kind === 'matca') return 'M';
-  if (kind === 'partner') return 'S';
-  return 'G';
-}
-
 function hasGps(store: CommercialMapStore) {
-  return Number.isFinite(Number(store.latitude)) && Number.isFinite(Number(store.longitude));
+  return validCoordinates(store.latitude, store.longitude);
 }
 
 function getStoreSearchText(store: CommercialMapStore) {
@@ -558,64 +530,4 @@ function getMapCenter(stores: CommercialMapStore[]): [number, number] {
   );
 
   return [totals.latitude / points.length, totals.longitude / points.length];
-}
-
-function FitVisibleMarkers({ bounds, reset }: { bounds: LatLngBoundsExpression | null; reset: number }) {
-  const map = useMap();
-  const signature = JSON.stringify(bounds);
-
-  useEffect(() => {
-    if (!bounds) return;
-    map.fitBounds(bounds, { padding: [34, 34], maxZoom: 16 });
-  }, [signature, map, reset]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return null;
-}
-
-function CenterSelectedStore({ store }: { store: CommercialMapStore }) {
-  const map = useMap();
-  const { store_id: id, latitude, longitude } = store;
-
-  useEffect(() => {
-    if (!hasGps(store)) return;
-    map.flyTo([Number(store.latitude), Number(store.longitude)], Math.max(map.getZoom(), 15), {
-      duration: 0.45,
-    });
-  }, [map, id, latitude, longitude]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  return null;
-}
-
-function createStoreMarkerIcon(kind: StoreKind, selected: boolean) {
-  const size = selected ? 38 : 30;
-  const color = getKindColor(kind);
-  const label = getKindInitial(kind);
-
-  return L.divIcon({
-    className: '',
-    iconSize: [size, size],
-    iconAnchor: [size / 2, size],
-    popupAnchor: [0, -size],
-    html: `
-      <div style="
-        width:${size}px;
-        height:${size}px;
-        border-radius: 999px 999px 999px 4px;
-        transform: rotate(-45deg);
-        background:${color};
-        border:${selected ? 4 : 3}px solid ${selected ? '#0f172a' : '#fff'};
-        box-shadow:0 10px 24px rgba(15,23,42,.28);
-        display:grid;
-        place-items:center;
-      ">
-        <span style="
-          transform: rotate(45deg);
-          color:#fff;
-          font-size:11px;
-          font-weight:900;
-          line-height:1;
-        ">${label}</span>
-      </div>
-    `,
-  });
 }
