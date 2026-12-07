@@ -45,7 +45,8 @@ async function run() {
     await actor('Prospector'); check((await update()).rows.length,1,'reproduce original permission hole');
     await db.exec('reset role'); await db.query("update routes set name='Original' where id=$1",[route]);
     const beforeBodies = (await db.query("select proname,prosrc from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and proname=any($1::text[]) order by proname",[baseline.functions.slice(0,9).map(f=>f.proname)])).rows;
-    const sql = fs.readFileSync('review/route-permissions.sql','utf8');
+    // Versioned, local-only input. Never depend on an untracked review directory.
+    const sql = fs.readFileSync('scripts/fixtures/security/route-permissions.sql','utf8');
     await db.exec(sql); await db.exec(sql); // candidate must be safely repeatable
     for (const key of ['Prospector','Vendedor','Produccion','Socio','foreignSupervisor','inactiveAdmin','inactiveProspector','withdrawnProspector',null]) {
       await actor(key); check((await update()).rows.length,0,key+' cannot update routes');
@@ -91,11 +92,11 @@ async function run() {
     check((await db.query('select total::text total from sales where id=$1',[sale])).rows[0].total,'112.00','sale unchanged');
     const config = await db.query("select proname,proconfig from pg_proc p join pg_namespace n on n.oid=p.pronamespace where n.nspname='public' and proname=any($1::text[])",[baseline.functions.filter(f=>f.nspname==='public'||!f.nspname).filter(f=>f.proname!=='save_fixed_route').map(f=>f.proname)]);
     for (const row of config.rows) check(row.proconfig?.some(v=>/^search_path=/.test(v)),true,row.proname+' fixed search path');
-    await db.exec(fs.readFileSync('review/rollback-route-permissions.sql','utf8'));
+    await db.exec(fs.readFileSync('scripts/fixtures/security/rollback-route-permissions.sql','utf8'));
     check((await db.query("select count(*)::integer n from pg_policies where schemaname='public' and tablename='routes' and policyname='route_editor_update_boundary'")).rows[0].n,0,'rollback removes only the new policy');
     await actor('Prospector'); check((await update()).rows.length,1,'rollback restores original permission behavior in the isolated fixture');
     await db.exec('reset role'); check((await db.query('select total::text total from sales where id=$1',[sale])).rows[0].total,'112.00','rollback also leaves sale unchanged');
-    const report = { passed:true, assertions, database:'isolated in-memory PGlite', hostedWrites:0, roleMatrix:Object.keys(people), reviewSql:'review/route-permissions.sql', sqlSha256:createHash('sha256').update(sql).digest('hex'), routeHoleReproducedBeforeFix:true, repeatable:true, normalRpcPreserved:true, accountWithdrawalCovered:true, inactiveOperatorCovered:true, rollbackTested:true };
+    const report = { passed:true, assertions, database:'isolated in-memory PGlite', hostedWrites:0, roleMatrix:Object.keys(people), reviewSql:'scripts/fixtures/security/route-permissions.sql', sqlSha256:createHash('sha256').update(sql).digest('hex'), routeHoleReproducedBeforeFix:true, repeatable:true, normalRpcPreserved:true, accountWithdrawalCovered:true, inactiveOperatorCovered:true, rollbackTested:true };
     fs.mkdirSync('outputs/verification',{recursive:true}); fs.writeFileSync('outputs/verification/security.json',JSON.stringify(report,null,2)); console.log(JSON.stringify(report));
   } finally { await db.close(); }
 }
