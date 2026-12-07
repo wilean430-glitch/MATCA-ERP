@@ -1,0 +1,15 @@
+const assert = require('node:assert/strict');
+const { fixture } = require('./test-sync-recovery.cjs');
+const { recoveryRouteChoice } = fixture().load('@/features/recovery/recoveryGroups');
+const request = {seller_id:'seller',operator_id:'op'};
+const regular = {id:'tuesday',seller_id:'seller',owner_operator_id:'op',visit_day:'martes'};
+const combined = {id:'monday-primary',seller_id:'seller',owner_operator_id:'op',visit_day:'lunes',work_date:'2026-12-01'};
+const snapshot = {requests:[],routes:[regular,combined]};
+assert.equal(recoveryRouteChoice(snapshot,request,'2026-12-01').chosen,combined.id);
+assert.equal(recoveryRouteChoice(snapshot,request,'2026-12-08').chosen,regular.id,'combined route never leaks into next week');
+assert.equal(recoveryRouteChoice(snapshot,request,'2026-11-30').options.length,0,'combined route is not a permanent Monday assignment');
+assert.equal(recoveryRouteChoice(snapshot,{...request,seller_id:'other'},'2026-12-01').options.length,0);
+assert.equal(recoveryRouteChoice(snapshot,{...request,operator_id:'other'},'2026-12-01').options.length,0);
+assert.equal(recoveryRouteChoice(snapshot,request,'2026-12-01',regular.id).chosen,combined.id,'uses actual combined itinerary');
+assert.equal(recoveryRouteChoice({...snapshot,routes:[regular]},request,'2026-12-01').chosen,regular.id);
+console.log('PASS combined destination: exact date, same worker/operator, correct primary route, no future reassignment.');

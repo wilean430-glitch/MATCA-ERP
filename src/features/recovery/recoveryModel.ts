@@ -10,7 +10,7 @@ export type RecoveryRequest = {
   created_at: string; reviewed_at: string | null; completed_visit_id?: string | null; continued_by_id?: string | null;
   store?: NonNullable<RouteStoreStop['stores']>; seller_name?: string;
 };
-export type RecoveryRoute = RouteSummary & { seller_id: string; owner_operator_id: string; };
+export type RecoveryRoute = RouteSummary & { seller_id: string; owner_operator_id: string; work_date?: string; };
 export type RecoverySnapshot = { protocol: 1; actor_id: string; snapshot_at: string; requests: RecoveryRequest[]; routes: RecoveryRoute[]; };
 export const recoveryReasons = { not_reached: 'No alcancé a visitarla', temporarily_closed: 'Cerrada temporalmente', shopkeeper_absent: 'No estaba el encargado' };
 export const recoveryStatuses = { pending: 'Por autorizar', approved: 'Autorizada', cancelled: 'Cancelada' };

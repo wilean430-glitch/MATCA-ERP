@@ -1115,6 +1115,36 @@
         "integration"
       ],
       "critical": true
+    },
+    {
+      "id": "test-visit-recoveries",
+      "file": "scripts/test-visit-recoveries.cjs",
+      "categories": ["regression", "routes", "unit"],
+      "critical": true
+    },
+    {
+      "id": "test-visit-recoveries-api",
+      "file": "scripts/test-visit-recoveries-api.cjs",
+      "categories": ["regression", "routes", "offline", "synchronization"],
+      "critical": true
+    },
+    {
+      "id": "test-visit-recoveries-db",
+      "file": "scripts/test-visit-recoveries-db.cjs",
+      "categories": ["regression", "routes", "integration"],
+      "critical": true
+    },
+    {
+      "id": "test-reprogramming-combined-choice",
+      "file": "scripts/test-reprogramming-combined-choice.cjs",
+      "categories": ["regression", "routes", "unit"],
+      "critical": true
+    },
+    {
+      "id": "test-reprogramming-compatible-db",
+      "file": "scripts/test-reprogramming-compatible-db.cjs",
+      "categories": ["regression", "routes", "integration"],
+      "critical": true
     }
   ]
 }

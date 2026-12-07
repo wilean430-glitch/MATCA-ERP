@@ -99,5 +99,10 @@
   "test-visit-start-transaction.cjs",
   "test-connected-production-client.cjs",
   "test-delivery-local-guard.cjs",
-  "test-recovered-routes-with-reprogramming.cjs"
+  "test-recovered-routes-with-reprogramming.cjs",
+  "test-visit-recoveries.cjs",
+  "test-visit-recoveries-api.cjs",
+  "test-visit-recoveries-db.cjs",
+  "test-reprogramming-combined-choice.cjs",
+  "test-reprogramming-compatible-db.cjs"
 ]

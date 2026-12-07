@@ -9,7 +9,9 @@ assert.equal(JSON.stringify(apply().map(s=>s.store_id)),JSON.stringify(['regular
 assert.equal(apply([r],'2026-10-22').length,1);assert.equal(apply([{...r,status:'pending'}]).length,1);
 for(const extra of [{seller_id:'other'},{operator_id:'foreign'},{target_route_id:'other'},{store:{...store('trial'),operative_status:'inactiva'}},{store:{...store('trial'),owner_operator_id:'foreign'}}])assert.equal(apply([{...r,...extra}]).length,1);
 assert.equal(apply([r,r],'2026-10-21',[stop('trial','prospect')]).length,1,'same stop never duplicated');
-assert.equal(JSON.stringify(apply([{...r,prospect_id:null}],'2026-10-21',[stop('regular'),stop('other-prospect','prospect')]).map(s=>s.store_id)),JSON.stringify(['regular','trial','other-prospect']),'route group stays ahead of prospects');
+// The recovered app already allows nearby prospects between regular stores.
+// Reprogramming appends an extra without undoing that confirmed mixed order.
+assert.equal(JSON.stringify(apply([{...r,prospect_id:null}],'2026-10-21',[stop('regular'),stop('other-prospect','prospect')]).map(s=>s.store_id)),JSON.stringify(['regular','other-prospect','trial']),'confirmed mixed order is retained');
 assert.equal(apply([{...r,target_route_id:'other'}],'2026-10-21',[stop('trial')]).length,0,'one destination even when regular route also contains the shop');
 const p={id:'p',store_id:'trial',prospectist_user_id:'seller',suggested_route_id:'tuesday',visit_day:'martes',status:'EN_PRUEBA',first_sale_at:'2026-10-06T19:00:00Z'};
 const visit={id:'recovered',seller_id:'seller',operator_id:'op',store_id:'trial',route_id:'wednesday',status:'cerrada',arrival_at:'2026-10-21T18:00:00Z',departure_at:'2026-10-21T19:00:00Z',final_outcome:'SIN_VENTA'};

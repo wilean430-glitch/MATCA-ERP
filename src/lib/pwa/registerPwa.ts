@@ -1,5 +1,5 @@
 const UPDATE_EVENT = 'matca:pwa-update-available';
-export const APP_RELEASE = '2026.12.01-visit.start.1';
+export const APP_RELEASE = '2026.12.07-recovery.reprogramming.1';
 
 let refreshing = false;
 let updateRequested = false;

@@ -29,7 +29,12 @@ export function trialSchedule(prospect: Row, visits: Row[] = [], workDate = busi
   const end = firstDue ? addCalendarDays(firstDue, 14) : null;
   const closed = canonicalCommercialRows(visits).filter(visit =>
     visit.seller_id === prospect.prospectist_user_id && visit.store_id === prospect.store_id
-    && !visit.sync_unavailable_at && Boolean(visit.departure_at) && ['cerrada', 'completada', 'completed', 'closed'].includes(String(visit.status))
+    && !visit.sync_unavailable_at && Boolean(visit.departure_at) && ['cerrada', 'completada', 'completed', 'closed', 'FINALIZADA'].includes(String(visit.status))
+    && !['TIENDA_CERRADA', 'TENDERO_AUSENTE', 'NO_ESTABA_TENDERO'].includes(String(visit.final_outcome ?? '').toUpperCase())
+    // A logical calendar slot cannot give credit before the actual visit happened.
+    && calendarDate(visit.arrival_at ?? visit.created_at)
+    && calendarDate(visit.arrival_at ?? visit.created_at)! <= workDate
+    && Date.parse(String(visit.arrival_at ?? visit.created_at)) <= Date.now()
     && visitDate(visit)
     && weekdayForDate(visitDate(visit)!) === visitDay)
     .map(visit => ({ visit, date: visitDate(visit)! }))

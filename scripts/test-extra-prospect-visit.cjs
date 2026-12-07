@@ -27,9 +27,12 @@ const domain=flow.mapLocalVisitToDomain({visit:selected,sellerId:'seller',routeI
 assert.equal(domain.state,'PENDIENTE');assert.equal(domain.attempts.length,0);assert.equal(domain.startedAt,null);
 const prospect={id:'p',prospectist_user_id:'seller',store_id:'esquinita',suggested_route_id:'tuesday',
   status:'EN_PRUEBA',visit_day:'martes',first_sale_at:'2026-10-07T00:53:25Z'};
-const before=trial.trialSchedule(prospect,[old],'2026-10-20'),after=trial.trialSchedule(prospect,[old,extra],'2026-10-20');
+assert.equal(trial.trialSchedule(prospect,[old],'2026-10-20').dueToday,true,'absent shopkeeper never completes the trial followup');
+// An explicitly additional visit can also follow a genuinely attended shop.
+const attended={...old,final_outcome:'SIN_VENTA'};
+const before=trial.trialSchedule(prospect,[attended],'2026-10-20'),after=trial.trialSchedule(prospect,[attended,extra],'2026-10-20');
 assert.equal(before.dueToday,false);assert.equal(after.dueToday,true);assert.equal(after.onTodaysPlan,true);
 assert.equal(after.nextDue,before.nextDue,'additional visit does not rewrite quincenal calendar');
-assert.equal(trial.trialSchedule(prospect,[old,extra],'2026-10-21').dueToday,false,'not on Wednesday');
+assert.equal(trial.trialSchedule(prospect,[attended,extra],'2026-10-21').dueToday,false,'not on Wednesday');
 assert.equal(f.writes.length,0);
 console.log('PASS: explicit additional prospect visit becomes pending today, preserves two attempts and terminal parent, rejects cross-scope/stale linkage, selects new pending visit and preserves trial calendar without financial writes.');
