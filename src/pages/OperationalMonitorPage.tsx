@@ -20,6 +20,7 @@ import '@/features/prospector/itinerary-settings.css';
 const ProspectorItineraryAdmin = lazy(() => import('@/features/prospector/ProspectorItineraryAdmin').then(module => ({ default: module.ProspectorItineraryAdmin })));
 
 const RoutePreviewMap = lazy(() => import('@/features/routes/RoutePreviewMap'));
+const VisitReviewPanel = lazy(() => import('@/features/visits/VisitReviewPanel').then(m=>({default:m.VisitReviewPanel})));
 
 const money = (value: number) => value.toLocaleString('es-MX', { style: 'currency', currency: 'MXN' });
 const date = (value: unknown) => value ? new Date(String(value)).toLocaleString('es-MX', { timeZone: 'America/Mexico_City' }) : 'Sin registro';
@@ -154,6 +155,7 @@ function WorkerDetail({ worker, data, elapsed, view }: { worker: MonitorWorker; 
         <div className="monitor-location-meta"><span><Clock3 size={16} /> {date(location?.located_at ?? location?.received_at)}</span><span>{location?.accuracy_m !== null && location?.accuracy_m !== undefined ? `Precision: ±${Math.round(location.accuracy_m)} m` : 'Sin precision reportada'}</span></div><Journey view={view} />
       </section> : null}
       {tab === 'Resumen' && worker.roles.includes('Prospector') && <JourneyControlPanel key={'journey-'+worker.id} sellerId={worker.id}/>}
+      {tab === 'Resumen' && <Suspense fallback={<p role="status">Preparando revisión de visitas…</p>}><VisitReviewPanel key={'visit-review-'+worker.id} sellerId={worker.id}/></Suspense>}
       {tab === 'Resumen' && worker.roles.includes('Prospector') && <section className="op-monitor-section">
         {compensation.error && <p role="alert" className="op-monitor-warning">{compensation.error} {compensation.data ? 'Se conserva el ultimo historial confirmado.' : ''}</p>}
         {compensation.account && compensation.data ? <CommissionHistory key={worker.id} account={compensation.account} at={compensation.data.snapshotAt}/>

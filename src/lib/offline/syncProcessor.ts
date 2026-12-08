@@ -169,6 +169,7 @@ const candidateColumnsByEntity: Record<string, string[]> = {
   ],
   visit: [
     'id',
+    'repeat_of_visit_id',
     'client_uuid',
     'visit_number',
     'store_id',
@@ -503,7 +504,8 @@ const candidateColumnsByEntity: Record<string, string[]> = {
 
 const dependenciesByEntity: Record<string, Array<{ field: string; parentEntity: string; parentLocalTable: (typeof syncEntities)[number]['localTable' ] }>> = {
   prospect: [{ field: 'first_sale_id', parentEntity: 'sale', parentLocalTable: 'sales' }],
-  visit: [{ field: 'prospect_id', parentEntity: 'prospect', parentLocalTable: 'prospects' }],
+  visit: [{ field: 'prospect_id', parentEntity: 'prospect', parentLocalTable: 'prospects' },
+    { field: 'repeat_of_visit_id', parentEntity: 'visit', parentLocalTable: 'visits' }],
   prospect_followup: [{ field: 'prospect_id', parentEntity: 'prospect', parentLocalTable: 'prospects' }],
   sale: [
     { field: 'visit_id', parentEntity: 'visit', parentLocalTable: 'visits' },
@@ -675,6 +677,12 @@ async function getRemotePayload(record: SyncQueueRecord) {
   }
   const localRecord = await getLocalRecordForPayload(record);
   const merged = mergeRemotePayload(record, localRecord);
+  if (record.entityName === 'visit') {
+    // Administrative closure metadata belongs exclusively to the reviewed server RPC.
+    delete merged.administrative_closed_at;
+    delete merged.administrative_closed_by;
+    delete merged.administrative_close_reason;
+  }
   if (record.entityName === 'prospect') {
     merged.name = merged.commercial_name || merged.name;
     merged.contact_name ??= merged.responsible;
@@ -702,7 +710,8 @@ async function getRemotePayload(record: SyncQueueRecord) {
   }
   const payload = pickPayloadColumns(merged, [...columns]);
   const protectedFields: Record<string, string[]> = {
-    visit: guardedVisitSyncEnabled ? ['domain_state', 'final_outcome', 'no_sale_reason', 'tendero_ausente_reason', 'closed_store_photo_id', 'attempts'] : [],
+    visit: [...(guardedVisitSyncEnabled ? ['domain_state', 'final_outcome', 'no_sale_reason', 'tendero_ausente_reason', 'closed_store_photo_id', 'attempts'] : []),
+      ...(merged.repeat_of_visit_id ? ['repeat_of_visit_id'] : [])],
     warehouse_order: ['kind','operator_id','created_by','document'],
     warehouse_movement: ['batch_id','product_id','operator_id','delta','actor_user_id','reason'],
     operator_inventory_transfer: ['product_id','owner_operator_id','source_operator_id','target_operator_id','quantity','status','requested_by','confirmed_by'],
@@ -973,6 +982,10 @@ async function resolveDependencies(record: SyncQueueRecord) {
 
     const parent = await findLocalRecord(dependency.parentLocalTable, String(dependencyValue));
     if (!parent) continue;
+
+    if (record.entityName === 'visit' && dependency.field === 'repeat_of_visit_id' && parent.sync_status !== 'synced') {
+      return { ready: false, payload: nextPayload, reason: 'La visita anterior debe sincronizar su cierre antes de enviar la siguiente.' };
+    }
 
     const parentRemoteId = parent.remote_id ? String(parent.remote_id) : null;
     // An acknowledged parent still exists remotely while a later edit is pending.

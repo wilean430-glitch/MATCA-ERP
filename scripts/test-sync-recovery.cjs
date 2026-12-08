@@ -161,7 +161,7 @@ function fixture({ sourceRoot = 'src', saleProspectColumn = false, deniedTable =
     await db.syncQueue.update(id, { status, errorMessage: status === 'error' ? 'previous error' : null });
     return row;
   }
-  return { db, remote, writes, control, load, processor, seed };
+  return { db, remote, writes, control, load, processor, seed, columns };
 }
 
 async function graphTest(saleProspectColumn) {

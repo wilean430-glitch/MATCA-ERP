@@ -12,8 +12,10 @@ function compile(file, dependencies = {}) {
 const period = compile('src/domain/seller-operation/journeyPeriod.ts');
 const selection = compile('src/features/seller/visit/currentJourneyVisit.ts',{'@/domain/seller-operation/journeyPeriod':period});
 const progress = compile('src/features/seller/operation/sellerRouteProgress.ts');
+const lifecycle = compile('src/features/seller/visit/visitLifecycle.ts',{'@/domain/seller-operation/journeyPeriod':period});
 const flow = compile('src/features/seller/visit/sellerVisitFlow.ts', {
   '@/features/seller/operation/sellerRouteProgress':progress,
+  '@/features/seller/visit/visitLifecycle':lifecycle,
   '@/lib/offline/offlineTypes':{createLocalId:()=> 'new-visit'}
 });
 const journey={id:'today',seller_id:'cicero',operator_id:'matca',started_at:'2026-10-14T21:10:57Z',status:'active'};
@@ -52,7 +54,8 @@ assert.equal(selection.visitsForDirectStoreEntry([{...closedLastWeek,status:'FIN
 assert.equal(selection.visitsForDirectStoreEntry([{...pendingDirect,domain_state:'FINALIZADA'}],directNow).length,0);
 assert.equal(selection.visitsForDirectStoreEntry([{...pendingDirect,deleted_at:directNow}],directNow).length,0);
 const page=fs.readFileSync('src/pages/VisitPage.tsx','utf8');
-assert.ok(page.includes('findCurrentJourneyVisit(currentJourneyVisits, String(storeId))'));
+assert.equal(flow.mapLocalVisitToDomain({visit:{id:'cancelled',status:'cancelada'},sellerId:'admin',routeId:'',storeId:'bakery'}).state,'FINALIZADA','legacy cancellations remain terminal and cannot absorb another sale');
+assert.ok(page.includes('selectVisitEntry(entryRows,'),'entry must consider the active visit and explicit independent-repeat intent');
 assert.ok(page.includes('setRouteVisits(currentJourneyVisits)'));
 assert.ok(page.includes("if (mappedVisit.state === 'FINALIZADA')"),'reopening a closed page rebuilds its next-stop summary');
 assert.ok(!page.includes('getNextStopByRouteOrder'));

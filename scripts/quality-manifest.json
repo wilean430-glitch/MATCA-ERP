@@ -1188,6 +1188,42 @@
       ],
       "critical": true,
       "timeoutMs": 180000
+    },
+    {
+      "id": "visit-lifecycle-local",
+      "file": "scripts/test-visit-lifecycle.cjs",
+      "categories": [
+        "unit",
+        "integration",
+        "offline",
+        "synchronization",
+        "regression",
+        "routes"
+      ],
+      "critical": true
+    },
+    {
+      "id": "visit-lifecycle-postgres",
+      "file": "scripts/test-visit-lifecycle-postgres.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "routes",
+        "sales"
+      ],
+      "critical": true
+    },
+    {
+      "id": "visit-lifecycle-browser",
+      "file": "scripts/test-visit-lifecycle-browser.mjs",
+      "categories": [
+        "integration",
+        "regression",
+        "routes",
+        "offline"
+      ],
+      "timeoutMs": 180000,
+      "critical": true
     }
   ]
 }

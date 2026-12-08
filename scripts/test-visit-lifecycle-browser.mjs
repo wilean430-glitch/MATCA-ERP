@@ -1,0 +1,58 @@
+import assert from 'node:assert/strict';import fs from 'node:fs/promises';import {createRequire} from 'node:module';
+import {createVisitLifecycleBrowser,ids} from './fixtures/visit-lifecycle-browser.mjs';
+const require=createRequire(import.meta.url),{chromium}=require('C:/Users/Leonardo/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright');
+const server=await createVisitLifecycleBrowser({preview:process.argv.includes('--serve')});await server.listen();const origin='http://127.0.0.1:'+server.httpServer.address().port;
+await fs.mkdir('outputs/visit-lifecycle',{recursive:true});
+if(process.argv.includes('--serve')){console.log('LOCAL_REVIEW_URL='+origin+'/admin');await fs.writeFile('outputs/visit-lifecycle/preview-url.txt',origin+'/admin');await new Promise(()=>{});}
+const browser=await chromium.launch({channel:'msedge',headless:true,args:['--no-proxy-server']}),results=[];
+async function test(name,run,width=390){const context=await browser.newContext({viewport:{width,height:950}}),page=await context.newPage(),errors=[],dialogs=[],external=[];
+ await context.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin===origin)return r.continue();external.push(u.origin);return r.abort();});
+ // No test-only onLine override: exercise exactly what the interactive preview does.
+ page.on('pageerror',e=>errors.push(e.message));page.on('dialog',async d=>{dialogs.push(d.message());await d.accept();});
+ try{await run(page);assert.deepEqual(errors,[]);assert.deepEqual(dialogs,[]);assert.deepEqual(external,[]);assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));results.push({name,width,passed:true});console.log('PASS '+name+' '+width);}
+ catch(e){console.log((await page.locator('body').innerText()).slice(-5000));await page.screenshot({path:'outputs/visit-lifecycle/browser-failure.png',fullPage:true});throw e;}
+ finally{await context.close();}}
+const visitUrl=origin+'/visits/'+ids.store+'?routeId='+ids.route;
+const fingerprint=page=>page.evaluate(async()=>JSON.stringify(await Promise.all([window.qaDb.sales.toArray(),window.qaDb.saleItems.toArray(),window.qaDb.payments.toArray(),window.qaDb.inventory.toArray()])));
+async function review(page){await page.goto(origin+'/admin');await page.getByRole('button',{name:'Revisar visita',exact:true}).click();}
+async function fillReview(page){await page.getByLabel('Motivo del cierre').fill('Revisado: el trabajador terminó y confirmó su sincronización.');await page.getByRole('checkbox').check();}
+try{
+ for(const width of [390,320,1440])await test('review reason, origin confirmation, audit and unchanged finance',async page=>{
+  await review(page);const before=await fingerprint(page),confirm=page.getByRole('button',{name:'Confirmar cierre antiguo',exact:true});assert(await confirm.isDisabled());
+  await fillReview(page);await page.screenshot({path:'outputs/visit-lifecycle/admin-'+width+'.png',fullPage:true});await confirm.evaluate(b=>{b.click();b.click();});
+  await page.getByText('Visita antigua cerrada. Sus ventas, cobros y movimientos quedaron iguales.',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.qaReviewWrites),1);assert.equal(await fingerprint(page),before);
+  await page.reload();await page.getByRole('heading',{name:'Historial de cierres administrativos',exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Revisar visita',exact:true}).count(),0);
+ },width);
+ await test('lost acknowledgement recovers existing closure from history',async page=>{await review(page);await fillReview(page);await page.evaluate(()=>window.qaLostAck=true);
+  await page.getByRole('button',{name:'Confirmar cierre antiguo',exact:true}).click();await page.getByText('No se recibió confirmación. Actualiza el historial antes de reintentar.',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Actualizar revisión',exact:true}).click();await page.getByRole('heading',{name:'Historial de cierres administrativos'}).waitFor();assert.equal(await page.evaluate(()=>window.qaReviewWrites),1);
+ });
+ await test('offline and newly arrived data do not fake a close',async page=>{await review(page);await fillReview(page);await page.evaluate(()=>window.qaOffline=true);
+  await page.getByRole('button',{name:'Confirmar cierre antiguo',exact:true}).click();await page.getByText('Conecta el equipo para revisar o confirmar un cierre antiguo.',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.qaReviewWrites),0);
+  await page.evaluate(()=>{window.qaOffline=false;window.qaCloseError=true;});await page.getByRole('button',{name:'Confirmar cierre antiguo',exact:true}).click();await page.getByText('Llegaron datos nuevos. Actualiza y revisa otra vez antes de cerrar.',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.qaReviewWrites),0);
+ });
+ await test('late snapshot cannot replace a different collaborator',async page=>{await review(page);await page.evaluate(()=>window.qaReadDelay=350);await page.getByRole('button',{name:'Actualizar revisión',exact:true}).click();
+  await page.getByRole('button',{name:'Cambiar colaborador de ejemplo'}).click();await page.getByText('No hay visitas antiguas pendientes para esta consulta.',{exact:true}).waitFor();assert.equal(await page.getByRole('button',{name:'Revisar visita',exact:true}).count(),0);
+ });
+ await test('ancient unfinished visit no longer blocks today and reload resumes',async page=>{await page.goto(visitUrl+'&case=past');const start=page.getByRole('button',{name:'Ya llegue / Iniciar visita',exact:true});await start.waitFor();const before=await fingerprint(page);
+  await start.evaluate(b=>{b.click();b.click();});await page.getByRole('heading',{name:'Que paso en esta visita?',exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.qaDb.visits.count()),2);assert.equal(await fingerprint(page),before);
+  const current=await page.evaluate(async()=> (await window.qaDb.visits.toArray()).find(v=>v.id!==window.qaIds.old).id);await page.reload();await page.getByRole('heading',{name:'Que paso en esta visita?',exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.qaDb.visits.count()),2);
+  assert.equal(await page.evaluate(async()=> (await window.qaDb.visits.toArray()).find(v=>v.id!==window.qaIds.old).id),current);
+ });
+ await test('independent second visit, previous receipt, double tap and offline reload',async page=>{
+  await page.goto(visitUrl+'&case=repeat');await page.getByRole('heading',{name:'VISITA YA FINALIZADA',exact:true}).waitFor();const before=await fingerprint(page),parent=await page.evaluate(()=>window.qaDb.visits.get(window.qaIds.parent));
+  await page.getByRole('button',{name:'Iniciar otra visita en esta tienda',exact:true}).click();await page.getByRole('dialog',{name:'Otra visita en la misma tienda'}).waitFor();await page.screenshot({path:'outputs/visit-lifecycle/repeat-confirmation.png',fullPage:true});
+  await page.getByRole('button',{name:'Preparar otra visita',exact:true}).click();const start=page.getByRole('button',{name:'Ya llegue / Iniciar visita',exact:true});await start.waitFor();await start.evaluate(b=>{b.click();b.click();});
+  await page.getByRole('heading',{name:'Que paso en esta visita?',exact:true}).waitFor();assert.equal(await fingerprint(page),before);assert.deepEqual(await page.evaluate(()=>window.qaDb.visits.get(window.qaIds.parent)),parent);
+  const child=await page.evaluate(async()=> (await window.qaDb.visits.toArray()).find(v=>v.repeat_of_visit_id===window.qaIds.parent));assert(child);assert.notEqual(child.id,parent.id);
+  await page.getByRole('button',{name:'Ver visita anterior',exact:true}).click();await page.getByRole('heading',{name:'VISITA YA FINALIZADA',exact:true}).waitFor();assert.equal(await fingerprint(page),before);
+  await page.getByRole('button',{name:'Continuar visita actual',exact:true}).click();await page.getByRole('heading',{name:'Que paso en esta visita?',exact:true}).waitFor();
+  await page.goto(visitUrl+'&case=repeat&repeatVisit='+ids.parent);await page.getByRole('heading',{name:'Que paso en esta visita?',exact:true}).waitFor();await page.reload();await page.getByRole('heading',{name:'Que paso en esta visita?',exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.qaDb.visits.count()),3);
+  await page.screenshot({path:'outputs/visit-lifecycle/repeat-active.png',fullPage:true});assert.equal(await fingerprint(page),before);
+  await page.getByRole('button',{name:'Registrar venta o cambios',exact:true}).click();await page.getByText('Flujo comercial',{exact:true}).waitFor();
+  await page.getByRole('button',{name:'Ver visita anterior',exact:true}).click();await page.getByRole('heading',{name:'VISITA YA FINALIZADA',exact:true}).waitFor();
+  await page.getByRole('button',{name:'Continuar visita actual',exact:true}).click();await page.getByText('Flujo comercial',{exact:true}).waitFor();
+  assert.equal(await fingerprint(page),before);assert.equal(await page.evaluate(()=>window.qaDb.visits.count()),3);
+ });
+ await fs.writeFile('outputs/visit-lifecycle/browser-results.json',JSON.stringify({passed:true,results,scope:'Actual VisitPage, review UI, Dexie and local repositories; simulated review RPC; all external network denied; no real operations'},null,2));
+}finally{await browser.close();server.httpServer.closeAllConnections();await server.close();}

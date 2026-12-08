@@ -84,7 +84,9 @@ import { getCachedStoreVisitsForSeller, getCachedVisits, saveLocalVisit } from '
 import { getSellerJourneys, prepareSellerJourney, type JourneyPreparation } from '@/lib/offline/localJourneyRepository';
 import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
 import { latestJourney } from '@/domain/seller-operation/journeyPeriod';
-import { visitsInCurrentJourney, findCurrentJourneyVisit, visitsForDirectStoreEntry } from '@/features/seller/visit/currentJourneyVisit';
+import { visitsInCurrentJourney, visitsForDirectStoreEntry } from '@/features/seller/visit/currentJourneyVisit';
+import { selectVisitEntry, scopedVisits, visitAliases, visitIsFinished } from '@/features/seller/visit/visitLifecycle';
+import { RepeatVisitDialog } from '@/features/visits/RepeatVisitDialog';
 import { assertDirectWarehouseAvailability } from '@/lib/offline/directWarehouseAvailability';
 import { processSyncQueue, startAutoSync } from '@/lib/offline/syncProcessor';
 import { supabase } from '@/lib/supabase/client';
@@ -632,6 +634,8 @@ export function VisitPage() {
   const { storeId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const resumeVisitId = searchParams.get('resumeVisit') ?? '';
+  const repeatVisitId = searchParams.get('repeatVisit') ?? '';
+  const viewVisitId = searchParams.get('viewVisit') ?? '';
   const navigate = useNavigate();
   const { profile, user, currentOperator, currentMembership, operatorContext, primaryRole } = useAuth();
   const routeId = searchParams.get('routeId') ?? '';
@@ -643,6 +647,11 @@ export function VisitPage() {
   const [store, setStore] = useState<Record<string, unknown> | null>(null);
   const [olderDirectVisit, setOlderDirectVisit] = useState(false);
   const [olderDirectVisitId, setOlderDirectVisitId] = useState('');
+  const [repeatOfVisitId, setRepeatOfVisitId] = useState<string | null>(null);
+  const [administrativeClosed, setAdministrativeClosed] = useState(false);
+  const [viewingPreviousWithActive, setViewingPreviousWithActive] = useState(false);
+  const [newVisitDialogOpen, setNewVisitDialogOpen] = useState(false);
+  const visitLoadGeneration = useRef(0);
   const [products, setProducts] = useState<Record<string, unknown>[]>([]);
   const [operatorProducts, setOperatorProducts] = useState<Record<string, unknown>[]>([]);
   const [sales, setSales] = useState<Record<string, unknown>[]>([]);
@@ -777,6 +786,8 @@ export function VisitPage() {
   const attemptNumber = domainVisit?.state === 'EN_SEGUNDO_INTENTO' || domainVisit?.state === 'REENVIADA_AL_FINAL' ? 2 : 1;
 
   const loadVisit = useCallback(async () => {
+    const token=++visitLoadGeneration.current,identity=getSyncIdentity();
+    const isCurrent=()=>token===visitLoadGeneration.current && identity.userId===getSyncIdentity().userId && identity.generation===getSyncIdentity().generation;
     if (!storeId || !user?.id) {
       setLoading(false);
       return;
@@ -784,7 +795,7 @@ export function VisitPage() {
 
     setLoading(true);
     try {
-      const [cachedStore, cachedProducts, cachedSales, cachedSaleItems, cachedPayments, cachedInventory, rawCachedStops, cachedVisits, cachedChanges, cachedChangeItems, cachedOperatorProducts, journeys] = await Promise.all([
+      const [cachedStore, cachedProducts, cachedSales, cachedSaleItems, cachedPayments, cachedInventory, rawCachedStops, cachedVisits, cachedChanges, cachedChangeItems, cachedOperatorProducts, journeys, storeVisits] = await Promise.all([
         getCachedStore(String(storeId)).catch(() => null),
         getCachedProducts().catch(() => []),
         getCachedSales(String(storeId)).catch(() => []),
@@ -799,12 +810,15 @@ export function VisitPage() {
         getCachedChangeItems().catch(() => []),
         operationOperatorId ? getOperatorProducts(operationOperatorId).catch(() => []) : Promise.resolve([]),
         getSellerJourneys(user.id),
+        getCachedStoreVisitsForSeller(String(storeId), user.id),
       ]);
+      if(!isCurrent())return;
       const journey = latestJourney(journeys.filter(row => row.status === 'active'
         && (!operationOperatorId || !row.operator_id || row.operator_id === operationOperatorId)));
       const dayPlan = primaryRole === 'Prospector' && routeId ? await loadCachedProspectorDayPlan(user.id, routeId,
         rawCachedStops as unknown as RouteStoreStop[], cachedVisits as unknown as RouteVisit[], journey?.started_at ? new Date(String(journey.started_at)) : new Date())
         : { stops: rawCachedStops as unknown as RouteStoreStop[], visits: cachedVisits as unknown as RouteVisit[] };
+      if(!isCurrent())return;
       const cachedStops = dayPlan.stops;
       const currentJourneyVisits = routeId
         ? visitsInCurrentJourney(dayPlan.visits, journey)
@@ -826,24 +840,21 @@ export function VisitPage() {
       setInventoryRecords(cachedInventory);
       setRouteStops(cachedStops as unknown as RouteStoreStop[]);
       setRouteVisits(currentJourneyVisits);
-      setOlderDirectVisit(!routeId && dayPlan.visits.some(visit => visit.store_id === storeId && visit.seller_id === user.id
-        && !visit.deleted_at && !currentJourneyVisits.includes(visit)
-        && !['cerrada', 'completada', 'finalizada'].includes(String(visit.status).toLowerCase())
-        && String((visit as RouteVisit & { domain_state?: string }).domain_state).toUpperCase() !== 'FINALIZADA'));
-      const previousDirect = !routeId ? dayPlan.visits.filter(visit => visit.store_id === storeId && visit.seller_id === user.id
-        && (!operationOperatorId || visit.operator_id === operationOperatorId) && !visit.deleted_at
-        && !['cerrada','completada','finalizada'].includes(String(visit.status).toLowerCase())
-        && String((visit as RouteVisit & { domain_state?: string }).domain_state).toUpperCase() !== 'FINALIZADA')
-        .sort((a,b) => Date.parse(b.arrival_at ?? b.created_at) - Date.parse(a.arrival_at ?? a.created_at)) : [];
-      setOlderDirectVisitId(previousDirect[0]?.id ?? '');
+      const entryRows = [...dayPlan.visits, ...storeVisits] as unknown as Record<string, unknown>[];
+      const entry = selectVisitEntry(entryRows, {seller: user.id, operator: operationOperatorId ?? '', store: String(storeId),
+        journey: routeId ? journey : null, repeatOf: repeatVisitId});
+      setOlderDirectVisit(entry.historical.length > 0);
+      setOlderDirectVisitId(String(entry.historical[0]?.remote_id ?? entry.historical[0]?.id ?? ''));
 
       const loadedStore = navigator.onLine
         ? await refreshRemoteStoreData(
           String(storeId),
           scopedCachedSales,
           cachedSaleItems.filter((item) => scopedSaleIds.has(String(item.sale_id ?? ''))),
+          isCurrent,
         ) ?? cachedStore
         : cachedStore;
+      if(!isCurrent())return;
       if (loadedStore && !storeBelongsToOperator(loadedStore, operationOperatorId)) {
         setScreenState('VISIT_ALREADY_CLOSED');
         setCompletion({
@@ -862,19 +873,25 @@ export function VisitPage() {
         return;
       }
 
-      const currentVisit = (!routeId && resumeVisitId ? previousDirect.find(visit => visit.id === resumeVisitId) : null)
-        ?? findCurrentJourneyVisit(currentJourneyVisits, String(storeId));
+      const viewed = viewVisitId ? scopedVisits(entryRows, user.id, operationOperatorId ?? '', String(storeId))
+        .find(v => visitAliases(v).includes(viewVisitId) && visitIsFinished(v)) : null;
+      const currentVisit = viewed ?? entry.visit;
+      setViewingPreviousWithActive(Boolean(viewed && entry.visit && !visitIsFinished(entry.visit)));
+      setRepeatOfVisitId(currentVisit?.repeat_of_visit_id ? String(currentVisit.repeat_of_visit_id) : entry.repeatOf);
+      setAdministrativeClosed(Boolean(currentVisit?.administrative_closed_at));
       const mappedVisit = mapLocalVisitToDomain({
         visit: currentVisit as unknown as Record<string, unknown> | null,
         sellerId: user.id,
-        routeId,
+        routeId: currentVisit ? String(currentVisit.route_id ?? '') : routeId,
         storeId: String(storeId),
       });
 
       setDomainVisit(mappedVisit);
       const snapshot = await readVisitFlowSnapshot(flowSnapshotKey, mappedVisit.id);
+      if(!isCurrent())return;
       const cancelledSale = scopedCachedSales.find(sale=>String(sale.visit_id)===mappedVisit.id && String(sale.status)==='cancelada');
       const cancelAudit = cancelledSale ? await offlineDb.recoverySnapshots.get('sale-cancellation:'+String(cancelledSale.local_id ?? cancelledSale.id)) : null;
+      if(!isCurrent())return;
       let recoveredCancelReason = '';
       if (cancelAudit?.userId === user.id) { try { const audit=JSON.parse(cancelAudit.value);if(audit.visitId===mappedVisit.id) recoveredCancelReason=String(audit.reason ?? ''); } catch { /* Keep invalid local audit data out of the form. */ } }
       setCancelledPurchaseReason(snapshot?.cancelledPurchaseReason ?? recoveredCancelReason);
@@ -942,6 +959,8 @@ export function VisitPage() {
         setLastReceiptPrintChannel(null);
         setPaymentMessage('');
         setCommercialStep('CHANGES');
+        setCashReceived('');
+        setSelectedPaymentMethod('EFECTIVO');
       }
       setChangeDrafts(mapPersistedChangesToDrafts(cachedChanges, cachedChangeItems, cachedProducts, mappedVisit.id));
       setScreenState(currentSale && mappedVisit.state !== 'FINALIZADA' ? 'COMMERCIAL_FLOW' : resolveScreenState(mappedVisit, Boolean(currentVisit)));
@@ -960,15 +979,21 @@ export function VisitPage() {
           total: Number(currentSale?.total ?? 0), finishedAt: mappedVisit.finishedAt ?? '',
         });
       } else setCompletion(null);
+    } catch (error) {
+      if(!isCurrent())return;
+      setDomainVisit(null);
+      setScreenState('STORE_INFO');
+      setVisitStartNotice((error as {message?: string}).message ?? 'No se pudo recuperar la visita. Tus registros se conservan.');
     } finally {
-      setLoading(false);
+      if(isCurrent())setLoading(false);
     }
-  }, [operationOperatorId, routeId, storeId, user?.id, resumeVisitId]);
+  }, [operationOperatorId, routeId, storeId, user?.id, resumeVisitId, repeatVisitId, viewVisitId]);
 
   useEffect(() => startAutoSync(), []);
 
   useEffect(() => {
     void loadVisit();
+    return()=>{visitLoadGeneration.current++;};
   }, [loadVisit]);
 
   useEffect(() => {
@@ -980,6 +1005,7 @@ export function VisitPage() {
     currentStoreId: string,
     localSalesToPreserve: Record<string, unknown>[] = [],
     localSaleItemsToPreserve: Record<string, unknown>[] = [],
+    isCurrent: () => boolean = () => true,
   ) {
     const [{ data: storeData }, { data: productsData }, { data: salesData }] = await Promise.all([
       supabase.from('stores').select('*, store_locations(*)').eq('id', currentStoreId).maybeSingle(),
@@ -992,10 +1018,12 @@ export function VisitPage() {
     const { data: saleItemsData } = saleIds.length > 0
       ? await supabase.from('sale_items').select('*').in('sale_id', saleIds)
       : { data: [] };
+    if(!isCurrent())return null;
 
     if (storeData) setStore(storeData as Record<string, unknown>);
     if (productsData) {
       await cacheProducts(productsData as Record<string, unknown>[]);
+      if(!isCurrent())return null;
       setProducts(productsData as Record<string, unknown>[]);
     }
     if (salesData) {
@@ -2058,6 +2086,11 @@ export function VisitPage() {
       if (result.message) alert(result.message);
     } catch (error) {
       if (mutationIdentity.userId !== getSyncIdentity().userId || mutationIdentity.generation !== getSyncIdentity().generation) return;
+      if ((error as {code?: string})?.code === 'VISIT_ALREADY_OPEN') {
+        await loadVisit();
+        setVisitStartNotice('Se recuperó la visita que ya estaba abierta. Puedes continuar sin duplicarla.');
+        return;
+      }
       const message = error && typeof error === 'object' && 'message' in error
         && typeof error.message === 'string' && error.message.trim()
         ? error.message
@@ -2081,6 +2114,7 @@ export function VisitPage() {
     await saveLocalVisit({
       ...toLocalVisitPayloadWithProspect(visit, prospectId || null),
       operator_id: operationOperatorId,
+      ...(repeatOfVisitId ? {repeat_of_visit_id: repeatOfVisitId} : {}),
       ...(/^\d{1,20}$/.test(denueBusinessId)?{idempotency_key:'denue-first-sale:'+denueBusinessId+':'+visit.id}:{}),
     }, preparation);
     void processSyncQueue();
@@ -2169,12 +2203,24 @@ export function VisitPage() {
 
   return (
     <div className="visit-page" style={pageStyle}>
-      {olderDirectVisit && <section style={panelStyle}><p role="status">Hay una visita anterior pendiente en esta tienda. La visita de hoy se registra por separado.</p>
-        {olderDirectVisitId && !resumeVisitId && <button type="button" style={secondaryButtonStyle} onClick={() => {
-          const next = new URLSearchParams(searchParams); next.set('resumeVisit', olderDirectVisitId); setSearchParams(next);
-        }}>Continuar visita pendiente anterior</button>}
-        {resumeVisitId && <p>Estas continuando la visita anterior. Su venta y cobro se conservan.</p>}
+      {screenState === 'STORE_INFO' && visitStartNotice && <section style={panelStyle}><p role="status">{visitStartNotice}</p>
+        {!domainVisit && <button type="button" style={secondaryButtonStyle} onClick={() => void loadVisit()}>Reintentar recuperar visita</button>}</section>}
+      <RepeatVisitDialog open={newVisitDialogOpen} busy={saving} onCancel={() => setNewVisitDialogOpen(false)} onConfirm={() => {
+        if (!domainVisit || saving) return;
+        setNewVisitDialogOpen(false);
+        const next = new URLSearchParams(searchParams); next.delete('viewVisit'); next.delete('resumeVisit'); next.delete('denueBusinessId');
+        next.set('repeatVisit', domainVisit.id); setSearchParams(next);
+      }}/>
+      {olderDirectVisit && <section style={panelStyle}><p role="status">Hay una visita antigua pendiente de revisión. Puedes trabajar hoy por separado; sus registros se conservan.</p>
+        {['Administrador', 'Supervisor'].includes(primaryRole ?? '') ? <button type="button" style={secondaryButtonStyle}
+          onClick={() => navigate(`/visitas/antiguas?sellerId=${user?.id ?? ''}&visitId=${olderDirectVisitId}`)}>Revisar visita antigua</button>
+          : <p>Administración o supervisión puede revisarla y registrar su cierre.</p>}
       </section>}
+      {repeatOfVisitId && <section style={panelStyle}><p>Esta visita es independiente. La visita anterior y su remisión se conservan.</p>
+        <button type="button" style={secondaryButtonStyle} onClick={() => {
+          if(screenState==='COMMERCIAL_FLOW')try{persistVisitFlowSnapshot({});}catch{alert('No se pudo conservar el borrador. Guarda la captura antes de consultar otra visita.');return;}
+          const next=new URLSearchParams(searchParams);next.set('viewVisit',repeatOfVisitId);setSearchParams(next);
+        }}>Ver visita anterior</button></section>}
       {screenState !== 'VISIT_DONE' && screenState !== 'VISIT_REQUEUED' && screenState !== 'VISIT_ALREADY_CLOSED' && (
         <StoreInfoPanel store={store} location={currentLocation} commercialInfo={commercialInfo} />
       )}
@@ -2193,7 +2239,7 @@ export function VisitPage() {
             ) : <p role="status">Esta tienda no tiene ubicacion GPS registrada.</p>}
           </div>
           {primaryRole === 'Prospector' && domainVisit && user && operationOperatorId && routeId && ['TIENDA_CERRADA','TENDERO_AUSENTE','NO_ESTABA_TENDERO'].includes(String(domainVisit.finalOutcome)) && <div style={{padding:'0 22px 22px'}}><RecoveryProposal key={domainVisit.id} name={String(store?.name ?? 'Tienda')} source={{seller_id:user.id,operator_id:operationOperatorId,store_id:String(storeId),source_route_id:routeId,source_date:businessDateKey(domainVisit.startedAt ?? completion?.finishedAt ?? new Date()),source_visit_id:domainVisit.id,reason:domainVisit.finalOutcome==='TIENDA_CERRADA'?'temporarily_closed':'shopkeeper_absent'}}/></div>}
-          <button type="button" onClick={() => void beginVisit()} disabled={saving} style={primaryButtonStyle}>
+          <button type="button" onClick={() => void beginVisit()} disabled={saving || !domainVisit} style={primaryButtonStyle}>
             {saving ? 'Iniciando...' : 'Ya llegue / Iniciar visita'}
           </button>
         </section>
@@ -3006,7 +3052,8 @@ export function VisitPage() {
                   {completion?.title ?? 'VISITA YA FINALIZADA'}
                 </h1>
                 <p style={{ margin: '10px 0 0', color: '#475569', fontSize: '18px' }}>
-                  {completion?.message ?? 'Esta tienda ya tiene una visita cerrada y no puede abrirse nuevamente.'}
+                  {administrativeClosed ? 'Visita antigua regularizada por Administración o Supervisión. Sus registros se conservaron.'
+                    : completion?.message ?? 'Esta visita ya terminó y se conserva en el historial.'}
                 </p>
               </div>
             </div>
@@ -3020,6 +3067,13 @@ export function VisitPage() {
             <VisitCompleteStat icon={<PackageCheck size={22} />} label="Productos cambiados" value={completion?.productsChanged ?? 0} />
             <VisitCompleteStat icon={<Clock3 size={22} />} label="Hora de cierre" value={completion?.finishedAt ? new Date(completion.finishedAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '--:--'} />
           </div>
+          {storeOwnershipAllowed && viewingPreviousWithActive && <div style={{padding:'0 22px 20px'}}><button type="button" style={primaryButtonStyle} onClick={()=>{
+            const next=new URLSearchParams(searchParams);next.delete('viewVisit');setSearchParams(next);
+          }}>Continuar visita actual</button></div>}
+          {storeOwnershipAllowed && !viewingPreviousWithActive && !administrativeClosed && domainVisit?.state === 'FINALIZADA' && businessDateKey(domainVisit.startedAt ?? '') === businessDateKey() && <div style={{padding:'0 22px 20px'}}>
+            <button type="button" style={primaryButtonStyle} disabled={saving} onClick={() => setNewVisitDialogOpen(true)}>Iniciar otra visita en esta tienda</button>
+            <p>Se creará una visita nueva. La venta anterior no se reabre ni se modifica.</p>
+          </div>}
           {isChangesOnlyReason(domainVisit?.noSaleReason) && <div style={{padding:'0 22px 22px'}}>
             <button type="button" onClick={() => void printChangesOnly()} style={secondaryButtonStyle}><Printer size={18} /> Imprimir comprobante de cambios</button>
             {paymentMessage && <p role="status">{paymentMessage}</p>}

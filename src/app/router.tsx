@@ -41,6 +41,7 @@ const MultiOperatorIntegrityPage = deferredPage(() => import('@/pages/MultiOpera
 const AdminItineraryPage = deferredPage(() => import('@/pages/AdminItineraryPage').then(module => ({ default: module.AdminItineraryPage })));
 const StoresPage = deferredPage(() => import('@/pages/StoresPage').then(module => ({ default: module.StoresPage })));
 const VisitPage = deferredPage(() => import('@/pages/VisitPage').then(module => ({ default: module.VisitPage })));
+const VisitReviewsPage = deferredPage(() => import('@/features/visits/VisitReviewPanel').then(module => ({default:module.VisitReviewsPage})));
 const OperationPage = deferredPage(() => import('@/pages/OperationPage').then(module => ({ default: module.OperationPage })));
 const RouteExecutionPage = deferredPage(() => import('@/pages/RouteExecutionPage').then(module => ({ default: module.RouteExecutionPage })));
 const RouteCombinationAdmin = deferredPage(() => import('@/features/routes/combinations/RouteCombinationAdmin').then(module => ({ default: module.RouteCombinationAdmin })));
@@ -166,6 +167,7 @@ export const router = createBrowserRouter([
       { path: 'mapa-comercial', element: requireRoles(COMMERCIAL_MAP_ROLES, <CommercialMapPage />) },
       { path: 'solicitudes-cesion', element: requireRoles(ADMIN_SOCIO, <StoreTransferRequestsPage />) },
       { path: 'integridad-multioperador', element: requireRoles(ADMIN_SOCIO, <MultiOperatorIntegrityPage />) },
+      { path: 'visitas/antiguas', element: requireRoles(ADMIN_SUPERVISOR, <VisitReviewsPage />) },
       { path: 'rutas', element: requireRoles(ADMIN_SUPERVISOR, <RoutesPage />) },
       { path: 'rutas/combinar', element: requireRoles(ADMIN_SUPERVISOR, <RouteCombinationAdmin />) },
       { path: 'asignaciones-ruta', element: requireRoles(ADMIN, <Navigate to="/rutas" replace />) },

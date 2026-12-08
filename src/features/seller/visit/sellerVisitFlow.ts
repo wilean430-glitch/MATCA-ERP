@@ -11,6 +11,7 @@ import {
 } from '@/domain/seller-operation';
 import { calculateSellerRouteProgress } from '@/features/seller/operation/sellerRouteProgress';
 import { createLocalId } from '@/lib/offline/offlineTypes';
+import { visitIsFinished } from '@/features/seller/visit/visitLifecycle';
 
 export type VisitOutcome = StoreVisitFinalOutcome;
 
@@ -54,7 +55,7 @@ export function mapLocalVisitToDomain(input: {
   const attempts = parseAttempts(input.visit?.attempts);
   const domainState = String(input.visit?.domain_state ?? '');
   const status = String(input.visit?.status ?? '');
-  const state = domainState || mapVisitStatusToDomainState(status, attempts.length);
+  const state = visitIsFinished(input.visit ?? {}) ? 'FINALIZADA' : domainState || mapVisitStatusToDomainState(status, attempts.length);
 
   return {
     id: String(input.visit?.id ?? input.visit?.local_id ?? createLocalId('visit')),

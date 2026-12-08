@@ -105,5 +105,7 @@
   "test-visit-recoveries-db.cjs",
   "test-reprogramming-combined-choice.cjs",
   "test-reprogramming-compatible-db.cjs",
-  "test-route-close-review.cjs"
+  "test-route-close-review.cjs",
+  "test-visit-lifecycle.cjs",
+  "test-visit-lifecycle-postgres.cjs"
 ]

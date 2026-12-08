@@ -14,7 +14,7 @@ async function fixture(run){
  try{await run({db,seller,operator,route,identity,visits,journeys,payload,active,setHook:h=>hook=h,calls:()=>hookCalls,load});}finally{db.close();await db.delete();}
 }
 async function test(name,fn){await fixture(fn);results.push(name);console.log('PASS '+name);}
-(async()=>{
+async function run(){
  await test('normal route: delayed preparation then atomic journey + visit + real outbox',async f=>{await f.visits.saveLocalVisit(f.payload());assert.equal(await f.db.visits.count(),1);assert.equal(await f.db.sellerJourneys.count(),1);assert.equal(await f.db.syncQueue.count(),2);assert.equal(f.calls(),1);});
  await test('combined route: delayed acknowledgement cached outside transaction',async f=>{f.setHook(()=>f.active());await f.visits.saveLocalVisit(f.payload());assert.equal(await f.db.visits.count(),1);assert.equal(await f.db.syncQueue.count(),1);});
  await test('active normal/combined journey continues offline without remote preparation',async f=>{await f.active();f.setHook(()=>{throw Error('offline');});await f.visits.saveLocalVisit(f.payload());assert.equal(f.calls(),0);});
@@ -36,6 +36,8 @@ async function test(name,fn){await fixture(fn);results.push(name);console.log('P
  await test('previous-day journey and foreign operator/route are rejected',async f=>{const j=await f.active({started_at:'2025-01-01T15:00:00Z'});await assert.rejects(f.visits.saveLocalVisit(f.payload()),/anterior abierta/);await f.db.sellerJourneys.update(j.id,{started_at:new Date().toISOString()});await assert.rejects(f.visits.saveLocalVisit(f.payload({operator_id:crypto.randomUUID()})),/otro operador/);await assert.rejects(f.visits.saveLocalVisit(f.payload({route_id:crypto.randomUUID()})),/otra ruta/);assert.equal(await f.db.visits.count(),0);});
  await test('finish journey stays local and works inside closure transaction',async f=>{const j=await f.active();await f.db.transaction('rw',f.db.sellerJourneys,f.db.syncQueue,async()=>await f.journeys.finishSellerJourney(f.seller,new Date().toISOString(),j.id));assert.equal((await f.db.sellerJourneys.get(j.id)).status,'completed');assert.equal(f.calls(),0);});
  fs.mkdirSync(path.resolve(__dirname,'../outputs/visit-start'),{recursive:true});fs.writeFileSync(path.resolve(__dirname,'../outputs/visit-start/transaction-results.json'),JSON.stringify({scope:'Actual local repositories, Dexie and outbox; disposable IndexedDB; network simulated; no hosted mutations',passed:results.length,results},null,2));
-})().catch(e=>{console.error(e);process.exitCode=1});
+}
+module.exports={fixture};
+if(require.main===module)run().catch(e=>{console.error(e);process.exitCode=1});
 
 

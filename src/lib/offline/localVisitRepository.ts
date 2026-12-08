@@ -5,6 +5,8 @@ import Dexie from 'dexie';
 import { ensureLocalSellerJourney, prepareSellerJourney, type JourneyPreparation } from '@/lib/offline/localJourneyRepository';
 import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
 import { cacheRemoteRows } from '@/lib/offline/remoteCache';
+import { scopedVisits, visitAliases, visitIsCurrent, visitIsFinished } from '@/features/seller/visit/visitLifecycle';
+import { businessDateKey } from '@/domain/seller-operation/journeyPeriod';
 
 function toRemotePayload(payload: Record<string, unknown>) {
   const {
@@ -43,13 +45,13 @@ async function findExistingVisit(localId: string, payload: Record<string, unknow
 }
 
 const opening = (status: unknown) => ['en_curso', 'en_proceso', 'active', 'pendiente', 'reenviada_al_final'].includes(String(status ?? 'en_curso').toLowerCase());
-const terminal = (status: unknown) => ['cerrada', 'completada', 'completed', 'closed', 'finalizada'].includes(String(status ?? '').toLowerCase());
 function assertVisitOwner(existing: Record<string, unknown> | null, payload: Record<string, unknown>, actor: string) {
   if (payload.seller_id && payload.seller_id !== actor || existing?.seller_id && existing.seller_id !== actor) throw new Error('La visita pertenece a otra cuenta. Actualiza la sesión.');
   if (!existing) return;
-  for (const key of ['store_id', 'operator_id', 'route_id']) if (existing[key] != null && payload[key] !== undefined && existing[key] !== payload[key]) throw new Error('La tienda, ruta u operador de una visita guardada no puede cambiar.');
+  if (existing.administrative_closed_at && !sameRequestedFields(existing,payload)) throw new Error('Esta visita antigua ya fue regularizada. Su historial se conserva; inicia otra visita por separado.');
+  for (const key of ['store_id', 'operator_id', 'route_id', 'repeat_of_visit_id']) if (existing[key] != null && payload[key] !== undefined && existing[key] !== payload[key]) throw new Error('La tienda, ruta, visita anterior u operador de una visita guardada no puede cambiar.');
   if (existing.deleted_at || existing.sync_unavailable_at) throw new Error('Esta visita ya no está disponible para editarse. Actualiza la ruta.');
-  if (terminal(existing.status) && opening(payload.status)) throw new Error('Esta visita ya terminó. Actualiza la tienda para iniciar una visita nueva autorizada.');
+  if (visitIsFinished(existing) && opening(payload.status)) throw new Error('Esta visita ya terminó. Actualiza la tienda para iniciar una visita nueva autorizada.');
 }
 function sameRequestedFields(existing: Record<string, unknown>, payload: Record<string, unknown>) {
   const ignored = new Set(['id', 'local_id', 'remote_id', 'sync_status', 'sync_error', 'created_offline_at', 'updated_offline_at', 'updated_at']);
@@ -84,11 +86,21 @@ export async function saveLocalVisit(payload: Record<string, unknown>, prepared?
   if (existing && sameRequestedFields(existing, payload)) return existing;
   if (!existing && payload.seller_id && opening(payload.status)) {
     if (!preparation) throw new Error('Actualiza la jornada antes de iniciar la visita.');
-    const other = (await offlineDb.visits.where('store_id').equals(String(payload.store_id ?? '')).toArray())
-      .find(v => v.seller_id === payload.seller_id && v.operator_id === payload.operator_id && !v.deleted_at && !v.sync_unavailable_at
-        && ['en_curso', 'en_proceso', 'active'].includes(String(v.status)));
-    if (other) throw new Error('Ya hay una visita abierta en esta tienda. Actualiza para continuarla sin duplicarla.');
-    await ensureLocalSellerJourney(preparation);
+    const journey = await ensureLocalSellerJourney(preparation);
+    const scoped = scopedVisits(await offlineDb.visits.where('store_id').equals(String(payload.store_id ?? '')).toArray(),
+      String(payload.seller_id), String(payload.operator_id ?? ''), String(payload.store_id ?? ''));
+    const other = scoped.find(v => !visitIsFinished(v) && visitIsCurrent(v, journey));
+    if (other) throw Object.assign(new Error('La visita actual ya está abierta. Se continuará esa misma visita.'), {code: 'VISIT_ALREADY_OPEN', visitId: other.id});
+    if (payload.repeat_of_visit_id) {
+      const parent = scoped.find(v => visitAliases(v).includes(String(payload.repeat_of_visit_id)));
+      if (!parent || !visitIsFinished(parent) || parent.administrative_closed_at
+        || parent.operator_id !== payload.operator_id
+        || businessDateKey(String(parent.arrival_at ?? parent.created_at)) !== businessDateKey(String(payload.arrival_at ?? now))
+        || new Date(String(payload.arrival_at ?? now)).getTime() < new Date(String(parent.departure_at ?? parent.created_at)).getTime())
+        throw new Error('La visita anterior debe estar terminada antes de comenzar otra.');
+      if (scoped.some(v => visitAliases(parent).includes(String(v.repeat_of_visit_id ?? ''))))
+        throw Object.assign(new Error('La siguiente visita ya existe. Actualiza para continuarla.'), {code: 'VISIT_ALREADY_OPEN'});
+    }
   }
   const localId = String(existing?.local_id ?? existing?.id ?? requestedId);
   const existingRemoteId = existing?.remote_id;
