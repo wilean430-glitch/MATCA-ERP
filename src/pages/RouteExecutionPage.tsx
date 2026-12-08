@@ -1,5 +1,4 @@
 import { RecoveryBoard } from '@/features/recovery/RecoveryBoard';
-import { RouteRecoveryPanel } from '@/features/recovery/RouteRecoveryPanel';
 import { RECOVERIES_CHANGED, readRecoverySnapshot } from '@/features/recovery/recoveryApi';
 import { getAssignedRoutesForDate } from '@/domain/routes/fixedRouteAssignments';
 import { useStableDataState } from '@/lib/react/useStableDataState';
@@ -94,6 +93,13 @@ export function RouteExecutionPage() {
   const [journey, setJourney] = useStableDataState<JourneyPeriod|null>(null);
   const [gpsEnabled, setGpsEnabled] = useState(false);
   const [autoOpening, setAutoOpening] = useState(false);
+  const [itineraryReviewActive, setItineraryReviewActive] = useState(false);
+  const itineraryReviewRef = useRef(false);
+  const onItineraryReviewChange = useCallback((active: boolean) => {
+    // A GPS callback may already be queued when calculation starts.
+    itineraryReviewRef.current = active;
+    setItineraryReviewActive(active);
+  }, []);
   const [creatingDevRoute, setCreatingDevRoute] = useState(false);
   const [pendingLoad, setPendingLoad] = useStableDataState<Record<string, unknown> | null>(null);
   const [pendingLoadItems, setPendingLoadItems] = useStableDataState<Record<string, unknown>[]>([]);
@@ -298,6 +304,10 @@ export function RouteExecutionPage() {
   const openVisit = useCallback(
     (stop: RouteStoreStop, activation: VisitActivation) => {
       if (!assignment || autoOpening) return;
+      if (itineraryReviewRef.current) {
+        if (activation === 'MANUAL') setRouteLoadMessage('Confirma o cancela la propuesta del recorrido antes de abrir una visita.');
+        return;
+      }
       if (isPreviousJourney && !window.confirm('Esta ruta pertenece a una jornada anterior sin terminar. ¿Continuar la visita en esa jornada anterior?')) return;
 
       setAutoOpening(true);
@@ -326,7 +336,7 @@ export function RouteExecutionPage() {
 
   const arrival = useArrivalDetection({
     target,
-    enabled: gpsEnabled && isRouteActive && !isPreviousJourney && Boolean(progress.nextStop),
+    enabled: gpsEnabled && isRouteActive && !isPreviousJourney && !itineraryReviewActive && Boolean(progress.nextStop),
     radiusMeters: arrivalSettings.radiusMeters,
     minSeconds: arrivalSettings.minSeconds,
     onArrived: () => {
@@ -393,7 +403,7 @@ export function RouteExecutionPage() {
     }
   }
 
-  if (!loading && routeState === 'ROUTE_COMPLETED') return <><OperationPage />{primaryRole === 'Prospector' && user && assignment && operationOperatorId && <RouteRecoveryPanel sellerId={user.id} operatorId={operationOperatorId} routeId={assignment.route_id} sourceDate={businessDateKey(execution?.started_at ?? new Date())} stops={stops} visits={visits}/>}</>;
+  if (!loading && routeState === 'ROUTE_COMPLETED') return <OperationPage />;
 
   if (loading) {
     return (
@@ -522,11 +532,10 @@ export function RouteExecutionPage() {
       </section>
       )}
 
-      {primaryRole === 'Prospector' && assignment && user && operationOperatorId && <RouteRecoveryPanel sellerId={user.id} operatorId={operationOperatorId} routeId={assignment.route_id} sourceDate={businessDateKey(execution?.started_at ?? new Date())} stops={stops} visits={visits}/>}
       {primaryRole === 'Prospector' && assignment && <ProspectorDayMap stops={stops} workDate={businessDateKey(execution?.started_at ?? new Date())}
         routeId={assignment.route_id} sellerId={user?.id} operatorId={operationOperatorId ?? undefined} started={isRouteActive} completed={routeState === 'ROUTE_COMPLETED'}
         visits={progressVisits}
-        onConfirmed={setStops} onRefresh={() => void loadRoute(false)} />}
+        onConfirmed={setStops} onRefresh={() => void loadRoute(false)} onReviewStateChange={onItineraryReviewChange} />}
 
       {routeState === 'ROUTE_ASSIGNED' && assignment && !pendingLoad && !loadReceived && (
         <section style={panelStyle}>
@@ -573,7 +582,7 @@ export function RouteExecutionPage() {
                 )}
                 {!target && <p role="status">Esta tienda no tiene ubicacion GPS registrada.</p>}
 
-                <button type="button" onClick={() => openVisit(progress.nextStop!, 'MANUAL')} style={{ ...secondaryButtonStyle, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
+                <button type="button" disabled={itineraryReviewActive} onClick={() => openVisit(progress.nextStop!, 'MANUAL')} style={{ ...secondaryButtonStyle, display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px' }}>
                   <MapPin size={20} /> Ya llegue / Iniciar visita
                 </button>
               </div>

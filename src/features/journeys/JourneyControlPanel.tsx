@@ -2,14 +2,17 @@ import { offlineDb } from '@/lib/offline/db';
 import { isLiquidationConfirmed } from '@/domain/routes/liquidationMessages';
 import { readRecoveredJourneys } from '@/features/liquidations/recoveredJourneys';
 import { Link } from 'react-router-dom';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, Clock3, LockKeyhole, Route, ShieldCheck } from 'lucide-react';
 import { businessDateKey, type JourneyPeriod } from '@/domain/seller-operation/journeyPeriod';
 import { journeyCommand, readJourneyControl, startAuthorizedJourney, type JourneyControl } from './journeyControlApi';
 import './journey-lifecycle.css';
 
-export function JourneyControlPanel({sellerId,operatorId,journey,onChanged,onStart,onFinish,pendingStores=0}: {
+export type JourneyFinishControls = { onConfirm: () => Promise<void>; onBack: () => void; busy: boolean };
+
+export function JourneyControlPanel({sellerId,operatorId,journey,onChanged,onStart,onFinish,pendingStores=0,renderFinishReview}: {
  pendingStores?:number;
+ renderFinishReview?: (controls: JourneyFinishControls) => ReactNode;
  sellerId:string;operatorId?:string|null;journey?:JourneyPeriod|null;onChanged?:()=>void;onStart?:()=>Promise<boolean|void>;onFinish?:()=>Promise<boolean|void>;
 }) {
  const [snapshot,setSnapshot]=useState<JourneyControl|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
@@ -104,7 +107,10 @@ export function JourneyControlPanel({sellerId,operatorId,journey,onChanged,onSta
    {dialog==='finish'&&<p>Inicio de la jornada: {journey?.started_at?businessDateKey(journey.started_at):'por verificar'} · {pendingStores} tiendas pendientes.</p>}
    {actionFeedback}
    {dialog!=='start'&&dialog!=='finish'&&<label>Motivo<textarea autoFocus maxLength={240} value={reason} onChange={e=>setReason(e.target.value)}/></label>}
-   <div className="journey-card-actions"><button type="button" className="journey-primary" disabled={busy||(dialog!=='start'&&dialog!=='finish'&&reason.trim().length<3)} onClick={()=>void perform(()=>dialog==='finish'&&onFinish?onFinish():dialog==='start'&&request?startAuthorizedJourney(request.id):dialog==='annul'&&live?journeyCommand('annul',{journey_id:live.id,reason}):journeyCommand('request',{operator_id:operatorId,reason}),dialog==='finish'?'Jornada terminada · Pendiente de liquidar. Tu resumen sigue guardado.':dialog==='start'?'Jornada adicional iniciada.':dialog==='annul'?'Inicio vacío anulado con registro de auditoría.':'Solicitud enviada para autorización.')}>{busy?(dialog==='finish'?'Cerrando jornada…':'Confirmando…'):dialog==='finish'?'Confirmar cierre de jornada':dialog==='start'?'Confirmar inicio adicional':dialog==='annul'?'Anular inicio vacío':'Enviar solicitud'}</button><button type="button" disabled={busy} className="journey-secondary" onClick={()=>setDialog(null)}>Volver</button></div>
+   {dialog==='finish'&&renderFinishReview&&onFinish ? renderFinishReview({
+    onConfirm:()=>perform(onFinish,'Jornada terminada · Pendiente de liquidar. Tu resumen sigue guardado.'),
+    onBack:()=>setDialog(null),busy,
+   }) : <div className="journey-card-actions"><button type="button" className="journey-primary" disabled={busy||(dialog!=='start'&&dialog!=='finish'&&reason.trim().length<3)} onClick={()=>void perform(()=>dialog==='finish'&&onFinish?onFinish():dialog==='start'&&request?startAuthorizedJourney(request.id):dialog==='annul'&&live?journeyCommand('annul',{journey_id:live.id,reason}):journeyCommand('request',{operator_id:operatorId,reason}),dialog==='finish'?'Jornada terminada · Pendiente de liquidar. Tu resumen sigue guardado.':dialog==='start'?'Jornada adicional iniciada.':dialog==='annul'?'Inicio vacío anulado con registro de auditoría.':'Solicitud enviada para autorización.')}>{busy?(dialog==='finish'?'Cerrando jornada…':'Confirmando…'):dialog==='finish'?'Confirmar cierre de jornada':dialog==='start'?'Confirmar inicio adicional':dialog==='annul'?'Anular inicio vacío':'Enviar solicitud'}</button><button type="button" disabled={busy} className="journey-secondary" onClick={()=>setDialog(null)}>Volver</button></div>}
   </section></div>}
  </section>;
 }

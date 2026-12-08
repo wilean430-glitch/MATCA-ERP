@@ -104,5 +104,6 @@
   "test-visit-recoveries-api.cjs",
   "test-visit-recoveries-db.cjs",
   "test-reprogramming-combined-choice.cjs",
-  "test-reprogramming-compatible-db.cjs"
+  "test-reprogramming-compatible-db.cjs",
+  "test-route-close-review.cjs"
 ]

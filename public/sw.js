@@ -1,4 +1,4 @@
-const CACHE_VERSION = 'matca-erp-v2026-12-07-recovery-reprogramming-1';
+const CACHE_VERSION = 'matca-erp-v2026-12-07-route-close-confirmation-1';
 const STATIC_CACHE = `${CACHE_VERSION}-static`;
 const BUILD_ASSETS = [];
 const APP_SHELL = [

@@ -13,9 +13,10 @@ import { MAX_ROAD_STOPS, sameItineraryContent, shareRoadRoute, validRoadRoute } 
 import '@/features/routes/RoutePreviewMap.css';
 
 const RoutePreviewMap = lazy(() => import('@/features/routes/RoutePreviewMap'));
-export function ProspectorDayMap({ stops, workDate, routeId, sellerId, operatorId, visits = [], started = false, completed = false, onConfirmed, onRefresh }: {
+export function ProspectorDayMap({ stops, workDate, routeId, sellerId, operatorId, visits = [], started = false, completed = false, onConfirmed, onRefresh, onReviewStateChange }: {
   stops: RouteStoreStop[]; workDate: string; routeId?: string; sellerId?: string; operatorId?: string;
   visits?: RouteVisit[]; started?: boolean; completed?: boolean; onConfirmed?: (stops: RouteStoreStop[]) => void; onRefresh?: () => void;
+  onReviewStateChange?: (active: boolean) => void;
 }) {
   const [control, setControl] = useState<ItineraryControl | null>(null);
   const [plan, setPlan] = useState<ProspectorItinerary | null>(null);
@@ -23,7 +24,11 @@ export function ProspectorDayMap({ stops, workDate, routeId, sellerId, operatorI
   const [road, setRoad] = useState<RoadRoute | null>(null);
   const [pending, setPending] = useState<PendingItinerary | null>(null);
   const [busy, setBusy] = useState(false), [message, setMessage] = useState('');
+  const [reviewing, setReviewing] = useState(false);
+  const reviewingRef = useRef(false);
   const lock = useRef(false), generation = useRef(0);
+  useEffect(() => { onReviewStateChange?.(busy || reviewing || Boolean(pending)); }, [busy, reviewing, pending, onReviewStateChange]);
+  useEffect(() => () => { onReviewStateChange?.(false); }, [onReviewStateChange]);
   // Sync metadata and catalog text must not cancel an in-flight road request.
   // Only changes to the route, coordinates, membership or visit locks invalidate it.
   const signature = JSON.stringify([routeId, sellerId, operatorId, workDate,
@@ -42,15 +47,15 @@ export function ProspectorDayMap({ stops, workDate, routeId, sellerId, operatorI
     const token = ++generation.current; lock.current = false; setBusy(false); setDraft(null); setControl(null); setPlan(null); setRoad(null);
     if (!routeId || !sellerId || !operatorId) return;
     const refresh = async () => {
-      if (lock.current) return;
+      if (lock.current || reviewingRef.current) return;
       try {
         const [next, permissions, cachedRoad] = await Promise.all([
           readProspectorItinerary(routeId, sellerId, workDate), readItineraryControl(routeId, sellerId, operatorId, workDate).catch(error => { if (token === generation.current) setMessage(error instanceof Error ? error.message : 'No se pudo consultar el permiso. Pulsa Reintentar recorrido.'); return null; }),
           readCachedRoadRoute(roadScope, roadStops).catch(() => null),
         ]);
-        if (token !== generation.current) return;
+        if (token !== generation.current || lock.current || reviewingRef.current) return;
         const unresolved = await readPendingItinerary(routeId, sellerId, workDate);
-        if (token !== generation.current) return;
+        if (token !== generation.current || lock.current || reviewingRef.current) return;
         setPending(unresolved); setPlan(next); setControl(permissions); setRoad(cachedRoad ?? (validRoadRoute(next?.road_geometry, roadScope, roadStops) ? next!.road_geometry : null));
         if (unresolved) setMessage('Una confirmación quedó sin comprobar. El recorrido anterior se conserva; pulsa Comprobar guardado.');
         else if (next?.local_cache_failed) setMessage('El recorrido está guardado en el servidor, pero falta guardar su copia en este teléfono. Mantén conexión y actualiza antes de salir sin señal.');
@@ -64,6 +69,8 @@ export function ProspectorDayMap({ stops, workDate, routeId, sellerId, operatorI
   }, [signature]); // A changed visit invalidates the preview before confirmation.
   const propose = async () => {
     if (lock.current || pending || !routeId || !sellerId || !operatorId) return;
+    // Close the GPS gate synchronously, before any React render or async read.
+    reviewingRef.current = true; setReviewing(true); onReviewStateChange?.(true);
     const source = current.current, token = generation.current, identity = getSyncIdentity();
     lock.current = true; setBusy(true); setMessage('Obteniendo tu ubicación y calculando el recorrido por calles…'); setDraft(null);
     try {
@@ -101,7 +108,10 @@ export function ProspectorDayMap({ stops, workDate, routeId, sellerId, operatorI
       if (token === generation.current) {
         setPlan(result); setRoad(draft.road); setDraft(null); setMessage(result.local_cache_failed ? 'Recorrido guardado en el servidor. Falta guardar su copia en este teléfono; mantén conexión y actualiza antes de salir sin señal.' : 'Recorrido confirmado.');
         await cacheRoadRoute(roadScope, draft.road).catch(() => setMessage('Recorrido confirmado. No se guardo el mapa local; el orden sigue confirmado.'));
-        if (token === generation.current) onConfirmed?.(applyItinerary(stops, result));
+        if (token === generation.current) {
+          onConfirmed?.(applyItinerary(stops, result));
+          reviewingRef.current = false; setReviewing(false);
+        }
       }
     } catch (error) { if (token === generation.current) { setDraft(null); setMessage(error instanceof Error ? error.message : 'El recorrido no se confirmo.');
       setPending(await readPendingItinerary(routeId, sellerId, workDate).catch(() => null)); } }
@@ -117,6 +127,7 @@ export function ProspectorDayMap({ stops, workDate, routeId, sellerId, operatorI
       setRoad(validRoadRoute(result.road_geometry, roadScope, roadStops) ? result.road_geometry : null);
       setMessage(result.local_cache_failed ? 'Guardado comprobado en el servidor. Falta guardar su copia en este teléfono; mantén conexión y actualiza.' : 'Guardado comprobado. Puedes continuar con el recorrido confirmado.');
       onConfirmed?.(applyItinerary(stops, result));
+      reviewingRef.current = false; setReviewing(false);
     } catch (error) { if (token === generation.current) {
       setMessage(error instanceof Error ? error.message : 'No se pudo comprobar el guardado.');
       setPending(await readPendingItinerary(routeId, sellerId, workDate).catch(() => null));
@@ -137,14 +148,16 @@ export function ProspectorDayMap({ stops, workDate, routeId, sellerId, operatorI
     <p>{new Date(workDate + 'T12:00:00').toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' })} · {fixed} tiendas de ruta · {stops.length - fixed} prospectos</p>
     {routeId && <div className="itinerary-actions">
       {pending ? <button type="button" disabled={busy} onClick={() => void recover()}><Check size={18}/>{busy ? 'Comprobando...' : 'Comprobar guardado'}</button> : draft ? <><button type="button" disabled={busy} onClick={() => void confirm()}><Check size={18} />{busy ? 'Confirmando...' : 'Confirmar recorrido'}</button>
-        <button type="button" disabled={busy} onClick={() => setDraft(null)}><RotateCcw size={18} />Cancelar</button></>
+        <button type="button" disabled={busy} onClick={() => { setDraft(null); reviewingRef.current = false; setReviewing(false); setMessage('Propuesta cancelada. Se conserva el recorrido confirmado y su avance.'); }}><RotateCcw size={18} />Cancelar</button></>
         : <button type="button" disabled={busy || completed || stops.length > MAX_ROAD_STOPS || control?.can_optimize === false || workDate !== businessDateKey() || stops.length < 2 || !points.some(p => p.position && !locked.has(shown.find(s => s.id === p.id)!.store_id))}
           onClick={() => void propose()}><LocateFixed size={18} />{busy ? 'Calculando por calles...' : !control ? 'Reintentar recorrido' : started ? 'Recalcular pendientes' : 'Optimizar recorrido'}</button>}
       {control && !control.can_optimize && <span>Optimizacion desactivada por administracion.</span>}
       {draft && <strong>Propuesta por calles sin confirmar</strong>}
+      {reviewing && !draft && !pending && !busy && <button type="button" onClick={() => { reviewingRef.current = false; setReviewing(false); setMessage('Se conserva el recorrido confirmado y su avance.'); }}>Volver al recorrido actual</button>}
       {onRefresh && <button type="button" disabled={busy} onClick={() => { setDraft(null); onRefresh(); }}><RotateCcw size={18}/>Actualizar recorrido</button>}
     </div>}
     {message && <p role="status">{message}</p>}
+    {(reviewing || pending) && <p className="itinerary-review-notice">El GPS sigue disponible en el mapa. No se abrirán visitas automáticamente hasta terminar de revisar este recorrido.</p>}
     {stops.length > MAX_ROAD_STOPS && <p role="status">Este recorrido tiene {stops.length} paradas. El cálculo por calles admite hasta {MAX_ROAD_STOPS}. Administración debe ajustar la combinación; no se quitaron tiendas ni se reinició el avance.</p>}
     <Suspense fallback={<div className="route-map-empty" role="status">Cargando mapa…</div>}><RoutePreviewMap stops={points} origin={draft?.origin} roadMode roadRoute={shownRoad} /></Suspense>
     <ol aria-label="Orden de visitas del día">{points.map(point => <li key={point.id} data-kind={point.kind}>

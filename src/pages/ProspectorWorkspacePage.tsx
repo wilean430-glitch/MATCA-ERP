@@ -1317,7 +1317,6 @@ export function ProspectorWorkspacePage({ mode }: Props) {
             </section>
 
             <section id="prospector-liquidacion" style={gridStyle}>
-              {user && selectedJourney?.route_id && selectedJourney.operator_id && <JourneyRecoveryPanel sellerId={user.id} operatorId={String(selectedJourney.operator_id)} routeId={String(selectedJourney.route_id)} sourceDate={businessDateKey(String(selectedJourney.started_at))}/>}
               <Panel title="Resumen y liquidación de la jornada">
                 <div style={liquidationAmountStyle}>
                   <span style={metricTitleStyle}>Estimado por entregar a MATCA</span>
@@ -1331,7 +1330,10 @@ export function ProspectorWorkspacePage({ mode }: Props) {
                   <SmallStat label="Cambios recibidos / entregados" value={`${dailyChangeSummary.received} / ${dailyChangeSummary.delivered} piezas`} />
                 </div>
                 {user && <JourneyControlPanel sellerId={user.id} operatorId={selectedJourney?.operator_id ?? primaryRoute?.owner_operator_id ?? ownerScope[0]} journey={selectedJourney}
-                  pendingStores={routeCapacity.pending} onChanged={()=>void loadWorkspace(true)} onStart={handleBeginJourney} onFinish={handleFinishJourney}/>}
+                  pendingStores={routeCapacity.pending} onChanged={()=>void loadWorkspace(true)} onStart={handleBeginJourney} onFinish={handleFinishJourney}
+                  renderFinishReview={selectedJourney?.route_id && selectedJourney.operator_id ? controls => <JourneyRecoveryPanel
+                    sellerId={user.id} operatorId={String(selectedJourney.operator_id)} routeId={String(selectedJourney.route_id)}
+                    sourceDate={businessDateKey(String(selectedJourney.started_at))} finish={controls} /> : undefined}/>}
 
               </Panel>
             </section>
