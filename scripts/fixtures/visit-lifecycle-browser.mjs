@@ -46,6 +46,7 @@ export const supabase={from(){throw Error('Hosted data access forbidden in this 
  let result=window.qaReviews.history.find(h=>h.visit_id===body.visit_id);
  if(!result){const row=window.qaReviews.rows.find(r=>r.visit.id===body.visit_id);if(!row)return {data:null,error:{message:'Actualiza la revisión.'}};
  result={id:'fixture-closure',visit_id:row.visit.id,seller_id:row.visit.seller_id,operator_id:row.visit.operator_id,store_id:row.visit.store_id,closed_by:actor,closed_at:new Date().toISOString(),reason:body.reason,before_visit:row.visit,after_visit:{...row.visit,status:'cerrada',domain_state:'FINALIZADA'},evidence:row.evidence,store_name:row.store_name,closed_by_name:'Administración de ejemplo'};
+ result.after_visit={...result.after_visit,administrative_closed_at:result.closed_at,administrative_closed_by:actor,administrative_close_reason:body.reason};
  window.qaReviews.rows=window.qaReviews.rows.filter(r=>r.visit.id!==body.visit_id);window.qaReviews.history.unshift(result);window.qaReviewWrites++;
  await db.visits.update(body.visit_id,{status:'cerrada',domain_state:'FINALIZADA',administrative_closed_at:result.closed_at,administrative_closed_by:actor,administrative_close_reason:body.reason});
  localStorage.setItem('qa-lifecycle-review',JSON.stringify(window.qaReviews));}

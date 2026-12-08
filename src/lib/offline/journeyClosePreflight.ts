@@ -6,7 +6,7 @@ export async function assertJourneyVisitsReady(journey: JourneyPeriod | null, op
   if (!journey || !operatorId) return;
   const identity = getSyncIdentity();
   const rows = canonicalCommercialRows(await offlineDb.visits.where('seller_id').equals(journey.seller_id).toArray());
-  const visit = rows.find(v => !v.sync_unavailable_at && !['anulado','anulada','anulado_por_admin'].includes(String(v.status).toLowerCase()) && v.operator_id === operatorId
+  const visit = rows.find(v => !v.sync_unavailable_at && !v.administrative_closed_at && !['anulado','anulada','anulado_por_admin'].includes(String(v.status).toLowerCase()) && v.operator_id === operatorId
     && isInJourneyPeriod(String(v.arrival_at ?? v.created_at ?? ''), journey)
     && (!['cerrada', 'completada'].includes(String(v.status)) || v.domain_state !== 'FINALIZADA'));
   if (!visit) { assertSyncIdentity(identity); return; }

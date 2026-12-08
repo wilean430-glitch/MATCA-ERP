@@ -151,7 +151,7 @@ export async function getCachedStoreVisitsForSeller(storeId: string, sellerId: s
 
 export async function getCachedOpenVisit(storeId: string, sellerId: string) {
   const visits = await offlineDb.visits.where('store_id').equals(storeId).toArray();
-  return visits.filter(row => !row.sync_unavailable_at).find((visit) => visit.seller_id === sellerId && visit.status === 'en_curso') ?? null;
+  return visits.filter(row => !row.sync_unavailable_at && !row.administrative_closed_at).find((visit) => visit.seller_id === sellerId && visit.status === 'en_curso') ?? null;
 }
 
 export async function cacheRemoteVisits(visits: Record<string, unknown>[]) {

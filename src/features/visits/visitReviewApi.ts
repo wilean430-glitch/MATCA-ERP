@@ -53,7 +53,8 @@ export async function closeOldVisit(row: VisitReviewRow,reason: string,confirmed
   if (!closure?.id || closure.visit_id!==row.visit.id || closure.operator_id!==row.visit.operator_id || closure.seller_id!==row.visit.seller_id
     || closure.store_id!==row.visit.store_id || !Number.isFinite(Date.parse(closure.closed_at)) || closure.reason!==reason.trim()
     || closure.closed_by!==getSyncIdentity().userId || !validEvidence(closure.evidence)
-    || closure.after_visit?.id!==row.visit.id || closure.after_visit.status!=='cerrada' || closure.after_visit.domain_state!=='FINALIZADA') throw new Error('No se pudo verificar el cierre. Actualiza el historial antes de reintentar.');
+    || closure.after_visit?.id!==row.visit.id || closure.after_visit.administrative_closed_by!==closure.closed_by
+    || closure.after_visit.administrative_closed_at!==closure.closed_at || closure.after_visit.administrative_close_reason!==closure.reason) throw new Error('No se pudo verificar el cierre. Actualiza el historial antes de reintentar.');
   return closure;
 }
 

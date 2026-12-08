@@ -41,7 +41,9 @@ async function run(){
   assert.throws(()=>h.selectVisitEntry([{...parent,operator_id:'foreign'}],scope),/visita terminada de hoy/);
  });
  await test('administratively closed local visit cannot become an editable operation',async f=>{
-  const parent=f.payload({status:'cerrada',domain_state:'FINALIZADA',administrative_closed_at:'2020-01-01T12:00:00Z'});await f.db.visits.put({...parent,local_id:parent.id,sync_status:'synced'});
+  const parent=f.payload({status:'en_curso',domain_state:'EN_PRIMER_INTENTO',administrative_closed_at:'2020-01-01T12:00:00Z'});await f.db.visits.put({...parent,local_id:parent.id,sync_status:'synced'});
+  assert.equal(await f.visits.getCachedOpenVisit(parent.store_id,f.seller),null);
+  assert.equal(f.load('@/features/seller/visit/visitLifecycle').visitIsFinished(parent),true);
   const before=await f.db.visits.get(parent.id);await assert.rejects(f.visits.saveLocalVisit({...parent,no_sale_reason:'new edit'}),/ya fue regularizada/);
   assert.deepEqual(await f.db.visits.get(parent.id),before);assert.equal(await f.db.syncQueue.count(),0);
  });

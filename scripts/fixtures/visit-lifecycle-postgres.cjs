@@ -43,6 +43,15 @@ async function fixture(){
  await db.exec(guard.slice(start,guard.indexOf('end $$;',start)+8));
  await db.exec('create trigger guard_additional_journey_visit before insert or update on public.visits for each row execute function sync_private.guard_additional_journey_visit()');
  await db.exec(read('20261208052311_visit_lifecycle_review.sql'));
+ await db.exec(`create table public.route_closures(id uuid primary key,journey_id uuid,seller_id uuid,operator_id uuid,sync_manifest jsonb,daily_closure_status text,daily_closure_snapshot jsonb,started_at timestamptz,closed_at timestamptz,deleted_at timestamptz);
+ create table public.journey_historical_recoveries(id uuid primary key,seller_id uuid,summary jsonb,original_finished_at timestamptz,administrative_finished_at timestamptz);
+ grant select on public.route_closures,public.journey_historical_recoveries,public.seller_journeys to authenticated;
+ alter table public.seller_journeys add column finished_at timestamptz;`);
+ await db.exec(fs.readFileSync(path.join(__dirname,'migrations/guard_sealed_journey_write_20261208.sql'),'utf8'));
+ for(const table of ['visits','sales','sale_items','payments','movements','change_headers','change_items','seller_journeys'])await db.exec(`create trigger guard_sealed_journey_write before insert or update or delete on public.${table} for each row execute function sync_private.guard_sealed_journey_write()`);
+ const manifest=read('20261016165748_journey_completeness_seal.sql');
+ await db.exec(manifest.slice(manifest.indexOf('create function sync_private.manifest_time'),manifest.indexOf('create function sync_private.verify_journey_manifest')));
+ await db.exec(read('20261208145559_visit_lifecycle_sealed_metadata.sql'));
  async function actor(id,role='authenticated'){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role '+role);}
  async function insert(table,row){const keys=Object.keys(row);await db.query(`insert into public.${table}(${keys.join(',')}) values(${keys.map((_,i)=>'$'+(i+1)).join(',')})`,Object.values(row));}
  async function visit(extra={}){await actor(null,'postgres');const row={id:randomUUID(),seller_id:seller,operator_id:operator,store_id:store,route_id:route,status:'en_curso',domain_state:'EN_PRIMER_INTENTO',arrival_at:'2020-01-02T12:00:00Z',created_at:'2020-01-02T12:00:00Z',...extra};await insert('visits',row);return row;}
