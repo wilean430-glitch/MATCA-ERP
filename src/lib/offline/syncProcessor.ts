@@ -1109,9 +1109,8 @@ async function ensurePendingRecordsAreQueued() {
     const records = (await table.toArray()) as Array<Record<string, unknown>>;
     const unsynced = records.filter((record) => record.sync_status === 'pending' || record.sync_status === 'error');
 
-    if (entity.entityName === 'inventory') continue;
-
     for (const record of unsynced) {
+      if (entity.entityName === 'inventory' && !record.store_id) continue;
       const localId = String(record.local_id ?? record.id ?? '');
       if (!localId) continue;
 
