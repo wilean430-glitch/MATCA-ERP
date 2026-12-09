@@ -1,0 +1,32 @@
+# Portero de MATCA-ERP: revisa solo, en cada push y en cada PR a main,
+# que el build y las pruebas pasen. No despliega nada y no usa secretos.
+# El lint corre en modo aviso (no bloquea) hasta que Codex confirme que
+# pasa hoy en main; entonces se quita el continue-on-error.
+name: CI
+
+on:
+  push:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - name: Instalar dependencias
+        run: npm ci
+      - name: Build (incluye typecheck)
+        run: npm run build
+      - name: Pruebas de Sync
+        run: npm run test:sync
+      - name: Lint (aviso por ahora, no bloquea)
+        run: npm run lint
+        continue-on-error: true
