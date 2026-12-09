@@ -1,0 +1,1281 @@
+{
+  "schemaVersion": 1,
+  "projectRef": "kvccjejzoyboeombabhs",
+  "capturedAt": "2026-12-08T16:12:21.345Z",
+  "source": "Read-only Supabase schema_migrations and official migration fetch; production history was not repaired or changed",
+  "baseCommit": "76c25329509936b77056179a2a192176ffa9542c",
+  "baselineRequired": true,
+  "originalFiles": [
+    {
+      "original": "supabase/migrations/2026-07-15_add_product_fields.sql",
+      "current": "supabase/migration-archive/legacy/2026-07-15_add_product_fields.sql",
+      "classification": "legacy",
+      "originalSha256": "fd5fc6a29250a5b29918279d1e3958dd2d01a90e6828f9df0db68ee15b32165d"
+    },
+    {
+      "original": "supabase/migrations/2026-07-28_01_consolidate_route_operations.sql",
+      "current": "supabase/migration-archive/legacy/2026-07-28_01_consolidate_route_operations.sql",
+      "classification": "legacy",
+      "originalSha256": "462693b36fc391fb19d18f9fdb35de15da8d6a6c15a68937d83ea7aaba894294"
+    },
+    {
+      "original": "supabase/migrations/2026-07-28_02_consolidate_route_receptions_and_closures.sql",
+      "current": "supabase/migration-archive/legacy/2026-07-28_02_consolidate_route_receptions_and_closures.sql",
+      "classification": "legacy",
+      "originalSha256": "b2c529f34200387faed183c924c6d6198267188ce9819526552f7e719912160b"
+    },
+    {
+      "original": "supabase/migrations/2026-07-28_03_consolidate_profiles_and_avatars.sql",
+      "current": "supabase/migration-archive/legacy/2026-07-28_03_consolidate_profiles_and_avatars.sql",
+      "classification": "legacy",
+      "originalSha256": "037b57a75a89fae4395e8cf4127b9a6f4a44f56f81d056659d8f2025b7dc3f5d"
+    },
+    {
+      "original": "supabase/migrations/2026-07-28_04_smart_planning_production_and_loads.sql",
+      "current": "supabase/migration-archive/legacy/2026-07-28_04_smart_planning_production_and_loads.sql",
+      "classification": "legacy",
+      "originalSha256": "56c294463378353d5d4f021a2f2d1386ebb6d89b6e5dcbdfccd0123595497dec"
+    },
+    {
+      "original": "supabase/migrations/2026-07-28_05_archive_routes.sql",
+      "current": "supabase/migration-archive/legacy/2026-07-28_05_archive_routes.sql",
+      "classification": "legacy",
+      "originalSha256": "e54da0f96c586373c143af8fcb2f004a4bf2a3429e5a89590855f545450f2320"
+    },
+    {
+      "original": "supabase/migrations/2026-08-07_01_complete_stores_commercial_fields.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-07_01_complete_stores_commercial_fields.sql",
+      "classification": "legacy",
+      "originalSha256": "5dec70407b6a295ea0941d1de991a80a2302ad50da1135173497adee4b2acd36"
+    },
+    {
+      "original": "supabase/migrations/2026-08-08_01_consolidate_products_master_catalog.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-08_01_consolidate_products_master_catalog.sql",
+      "classification": "legacy",
+      "originalSha256": "8ad1449dfe1c8f0e5a4fa1a87883e2e023ac14fe82e974a115b30014f6a71905"
+    },
+    {
+      "original": "supabase/migrations/2026-08-08_02_prospector_v1_core.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-08_02_prospector_v1_core.sql",
+      "classification": "legacy",
+      "originalSha256": "1a952876412023f59d5b27064db3be698fdc4a3db8710d17e47833b1ee6fefc1"
+    },
+    {
+      "original": "supabase/migrations/2026-08-25_01_multi_operator_partner_v1.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-25_01_multi_operator_partner_v1.sql",
+      "classification": "legacy",
+      "originalSha256": "98a392acd708b02f6d7ede6f80d86646fbfede4dc8ef17d89801d3ec43c7b252"
+    },
+    {
+      "original": "supabase/migrations/2026-08-27_01_stores_multi_operator_ownership.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-27_01_stores_multi_operator_ownership.sql",
+      "classification": "legacy",
+      "originalSha256": "e8c90c33650168a4048b71ed3db9cab58a4cdca6d020610595fafa2a0717fcb5"
+    },
+    {
+      "original": "supabase/migrations/2026-08-28_01_repair_prospector_v1_schema.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-28_01_repair_prospector_v1_schema.sql",
+      "classification": "legacy",
+      "originalSha256": "a2d6835e3cd821a3f84853e360307899a268f27676efc8459b966ad90b0d5e46"
+    },
+    {
+      "original": "supabase/migrations/2026-08-31_01_routes_multi_operator_ownership.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-31_01_routes_multi_operator_ownership.sql",
+      "classification": "legacy",
+      "originalSha256": "34acd39878849648070a35e0b613f3c696c63cdaebce967fd72611afd31a2421"
+    },
+    {
+      "original": "supabase/migrations/2026-08-31_02_route_assignments_operator_guard.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-31_02_route_assignments_operator_guard.sql",
+      "classification": "legacy",
+      "originalSha256": "b0be8a1647a7bf358007b58273e0d2bc3e46351e458252dd27cf93ef1e73f918"
+    },
+    {
+      "original": "supabase/migrations/2026-08-31_03_commercial_store_map_rpc.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-31_03_commercial_store_map_rpc.sql",
+      "classification": "legacy",
+      "originalSha256": "25505d19d66b22ba4473cc8ac7704878283dcadbc84715d0e77aad6d28011f72"
+    },
+    {
+      "original": "supabase/migrations/2026-08-31_04_store_transfer_requests.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-31_04_store_transfer_requests.sql",
+      "classification": "legacy",
+      "originalSha256": "7de43576e611a696beca9fcf14c993ab7426c5e8dbafc114f190b73a8f6e58b5"
+    },
+    {
+      "original": "supabase/migrations/2026-08-31_05_store_transfer_review_rpcs.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-31_05_store_transfer_review_rpcs.sql",
+      "classification": "legacy",
+      "originalSha256": "dac073b615b5a963552800f82beae0f27c6038d1ecb457e06d03dc6d4c1c20fd"
+    },
+    {
+      "original": "supabase/migrations/2026-08-31_06_store_transfer_execution_rpc.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-31_06_store_transfer_execution_rpc.sql",
+      "classification": "legacy",
+      "originalSha256": "0cc1136524d4fe90b506b4eec87d87c02d7d32a4da55795e79c867dee570afc0"
+    },
+    {
+      "original": "supabase/migrations/2026-08-31_07_multi_operator_integrity_report_rpc.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-31_07_multi_operator_integrity_report_rpc.sql",
+      "classification": "legacy",
+      "originalSha256": "500cb0d9e39440af2d5f4504b046cb0987f13448f9998f9706f629060c4182af"
+    },
+    {
+      "original": "supabase/migrations/2026-08-31_08_operation_multi_operator_guards.sql",
+      "current": "supabase/migration-archive/legacy/2026-08-31_08_operation_multi_operator_guards.sql",
+      "classification": "legacy",
+      "originalSha256": "7a1e7ddc90242980cb1aa9f52e9b3f0cc14d61bbfc6bef4b38c887eaec304927"
+    },
+    {
+      "original": "supabase/migrations/2026-09-01_01_fixed_routes_intelligent_fields.sql",
+      "current": "supabase/migration-archive/legacy/2026-09-01_01_fixed_routes_intelligent_fields.sql",
+      "classification": "legacy",
+      "originalSha256": "47d2de2f0ce03c254d584ab10add726c0d6d4777c53d9f89c92c5cf3a79dc1e7"
+    },
+    {
+      "original": "supabase/migrations/2026-09-16_01_prospectist_shared_commissions.sql",
+      "current": "supabase/migration-archive/legacy/2026-09-16_01_prospectist_shared_commissions.sql",
+      "classification": "legacy",
+      "originalSha256": "5c0d6209584c18ed1133274e2d7db502d0440e50d541c79a8e3f61927570f5b7"
+    },
+    {
+      "original": "supabase/migrations/2026-09-16_02_assign_fixed_route_to_user.sql",
+      "current": "supabase/migration-archive/legacy/2026-09-16_02_assign_fixed_route_to_user.sql",
+      "classification": "legacy",
+      "originalSha256": "fba55763003ad3bffa2ea71e2d757f9c761e34bb97db7d4459d02ee52a4040a4"
+    },
+    {
+      "original": "supabase/migrations/2026-09-30_01_prospectist_trial_and_route_waitlist.sql",
+      "current": "supabase/migration-archive/legacy/2026-09-30_01_prospectist_trial_and_route_waitlist.sql",
+      "classification": "legacy",
+      "originalSha256": "55a85988edc86adc2176e12b3f9bdb2ff77ee95b2f875f3574de8d46c7d99ad4"
+    },
+    {
+      "original": "supabase/migrations/2026-09-30_02_store_edit_permission_requests.sql",
+      "current": "supabase/migration-archive/legacy/2026-09-30_02_store_edit_permission_requests.sql",
+      "classification": "legacy",
+      "originalSha256": "97c04168146ef9052b0f8ff10c1d9a01940cf3fd1034de795264ac55f153e3bb"
+    },
+    {
+      "original": "supabase/migrations/2026-10-06_01_store_visit_cycle_start.sql",
+      "current": "supabase/migration-archive/legacy/2026-10-06_01_store_visit_cycle_start.sql",
+      "classification": "legacy",
+      "originalSha256": "9644facf05a0559363940cbbd157943dc9c0648ad42c74d10f6394668c1e09db"
+    },
+    {
+      "original": "supabase/migrations/2026-10-07_01_explicit_seller_journeys.sql",
+      "current": "supabase/migration-archive/legacy/2026-10-07_01_explicit_seller_journeys.sql",
+      "classification": "legacy",
+      "originalSha256": "362a045e200e5f460e65d377cab18b86957abecadc934792ec8a166c9e87a377"
+    },
+    {
+      "original": "supabase/migrations/2026-10-07_02_sale_document_evidence.sql",
+      "current": "supabase/migration-archive/legacy/2026-10-07_02_sale_document_evidence.sql",
+      "classification": "legacy",
+      "originalSha256": "12a2bdbd8d7066bd5db956efce937d14c955e5f0b215551aaf60dbd60faf8fd1"
+    },
+    {
+      "original": "supabase/migrations/20261010061458_sync_reception_contract.sql",
+      "current": "supabase/migrations/20261010071616_sync_reception_contract.sql",
+      "classification": "renamed",
+      "originalSha256": "725bc112290f556abe54db6a263e86b511fa0b7372dcdd08dd06a6571e9974ba"
+    },
+    {
+      "original": "supabase/migrations/20261010073901_sync_atomic_sale.sql",
+      "current": "supabase/migrations/20261010074550_sync_atomic_sale.sql",
+      "classification": "renamed",
+      "originalSha256": "d95c383d3a5776be3cdaa02417011e2493a15838f78ada8132751b147fb35fd5"
+    },
+    {
+      "original": "supabase/migrations/20261010081047_sync_operational_contract.sql",
+      "current": "supabase/migrations/20261010140206_sync_operational_contract.sql",
+      "classification": "renamed",
+      "originalSha256": "db05a1979863abbf1fd6abb3af51bbce95b5d6b404fb881a0e99086ad6bbe3ff"
+    },
+    {
+      "original": "supabase/migrations/20261010082223_sync_atomic_sale_updates.sql",
+      "current": "supabase/migrations/20261010084726_sync_atomic_sale_updates.sql",
+      "classification": "renamed",
+      "originalSha256": "8a4d482122eeacf03d6452658c6bbe3f8e53cdaa28f1007f5793764628f739ed"
+    },
+    {
+      "original": "supabase/migrations/20261010082229_sync_profile_permissions.sql",
+      "current": "supabase/migrations/20261011051816_sync_profile_permissions.sql",
+      "classification": "renamed",
+      "originalSha256": "41b779a4e3049fad0554a68e1c95049a29537ed329bbfee4402a5e44a03fed7c"
+    },
+    {
+      "original": "supabase/migrations/20261010084835_sync_shared_planning.sql",
+      "current": "supabase/migrations/20261010140220_sync_shared_planning.sql",
+      "classification": "renamed",
+      "originalSha256": "ba93fa9bc783b2378dcaa32bed37547e9ca37cf9eb8c29ca7639a4c5d0b7ebe8"
+    },
+    {
+      "original": "supabase/migrations/20261010140430_sync_atomic_seller_load.sql",
+      "current": "supabase/migrations/20261011051203_sync_atomic_seller_load.sql",
+      "classification": "renamed",
+      "originalSha256": "dfe40145d10281ad46bdc135a0cf2ea95d2a8818654b2f644439dbfa3ba6686e"
+    },
+    {
+      "original": "supabase/migrations/20261010143943_sync_atomic_write_guards.sql",
+      "current": "supabase/migrations/20261011133846_sync_atomic_write_guards.sql",
+      "classification": "renamed",
+      "originalSha256": "8ff8e1d9b267e0cb963826a6551cdabad16412fa95e6638cbd9692cdcc7bc6d4"
+    },
+    {
+      "original": "supabase/migrations/20261010212410_sync_warehouse_offline_completion.sql",
+      "current": "supabase/migrations/20261010212651_sync_warehouse_offline_completion.sql",
+      "classification": "renamed",
+      "originalSha256": "a717d02a622ca16b1916a9918ab79c1824c0e2d7001b9835f35b16005996677d"
+    },
+    {
+      "original": "supabase/migrations/20261010212618_sync_inventory_precision.sql",
+      "current": "supabase/migrations/20261010212658_sync_inventory_precision.sql",
+      "classification": "renamed",
+      "originalSha256": "c5e0c44d7da75872b19cbd0ce66dec57a517cfd5725fc0420eabdce5578c6a24"
+    },
+    {
+      "original": "supabase/migrations/20261010212905_sync_atomic_smart_production.sql",
+      "current": "supabase/migrations/20261011051149_sync_atomic_smart_production.sql",
+      "classification": "renamed",
+      "originalSha256": "f719077f8c6908862d0d7b853c2405d1855f6539299a92a213d3ab8da2d5b852"
+    },
+    {
+      "original": "supabase/migrations/20261010223530_sync_transfer_target_catalog.sql",
+      "current": "supabase/migrations/20261011051155_sync_transfer_target_catalog.sql",
+      "classification": "renamed",
+      "originalSha256": "f00a39d3220477f4bffbae47b1f97bba1927999e092414938ac524f27504c1b1"
+    },
+    {
+      "original": "supabase/migrations/20261011052110_sync_warehouse_movement_notes.sql",
+      "current": "supabase/migrations/20261011052214_sync_warehouse_movement_notes.sql",
+      "classification": "renamed",
+      "originalSha256": "d0b0e812bdcf3d5cb3a7c40abe3f65867a13942c1df3d0199f15fdccb2ce00e0"
+    },
+    {
+      "original": "supabase/migrations/20261011052357_sync_production_demand_projection.sql",
+      "current": "supabase/migrations/20261011052603_sync_production_demand_projection.sql",
+      "classification": "renamed",
+      "originalSha256": "36b812c77ee66a48458317622d3c10dc4d4699334a5e96337eaf6854cde9d812"
+    },
+    {
+      "original": "supabase/migrations/20261011053109_sync_purchase_amount_precision.sql",
+      "current": "supabase/migrations/20261011053201_sync_purchase_amount_precision.sql",
+      "classification": "renamed",
+      "originalSha256": "d36ffa005b7ae8841a91d75656020897a88e53f8953d7b1591d81bf3d121adc0"
+    },
+    {
+      "original": "supabase/migrations/20261012201634_sync_sale_generated_identity.sql",
+      "current": "supabase/migrations/20261012202250_sync_sale_generated_identity.sql",
+      "classification": "renamed",
+      "originalSha256": "b7cb639d1d3572d491441b41d9c6549aad522c625dfeb6d32a076535ff0d5580"
+    },
+    {
+      "original": "supabase/migrations/20261012204837_route_liquidation_inventory_return.sql",
+      "current": "supabase/migrations/20261012205812_route_liquidation_inventory_return.sql",
+      "classification": "renamed",
+      "originalSha256": "de5858cf7716ea58dfe9567fb57c9fb4e1e85b58b307aa89dfa37ab21b7da48d"
+    },
+    {
+      "original": "supabase/migrations/20261014231239_liquidation_physical_count_contract.sql",
+      "current": "supabase/migrations/20261014232733_liquidation_physical_count_contract.sql",
+      "classification": "renamed",
+      "originalSha256": "7efe977c0db486799aec15bfaa25c163318a05a8a901f8141a36d50173c3fec1"
+    },
+    {
+      "original": "supabase/migrations/20261014234913_liquidation_issue_categories.sql",
+      "current": "supabase/migrations/20261015003643_liquidation_issue_categories.sql",
+      "classification": "renamed",
+      "originalSha256": "4dcb62b8e81931f809f64a3fdc7c6e5745ccf3f9e435313abfb2bfe119446408"
+    },
+    {
+      "original": "supabase/migrations/20261015001749_liquidation_immutable_confirmation.sql",
+      "current": "supabase/migrations/20261015003749_liquidation_immutable_confirmation.sql",
+      "classification": "renamed",
+      "originalSha256": "153349a5ff11b150db11147277ca2d9934a48c32c229c1662393499c7bbf6b75"
+    },
+    {
+      "original": "supabase/migrations/20261015012845_sync_bounded_business_conflicts.sql",
+      "current": "supabase/migrations/20261015013940_sync_bounded_business_conflicts.sql",
+      "classification": "renamed",
+      "originalSha256": "c5414e72c5dfbf0f978d0a3f653bcb39b5a51ef719c89d3f7e7c238147716851"
+    },
+    {
+      "original": "supabase/migrations/20261015050212_sync_visit_domain_contract.sql",
+      "current": "supabase/migrations/20261015052256_sync_visit_domain_contract.sql",
+      "classification": "renamed",
+      "originalSha256": "4fe205f33eaee86501b964841f76cc91bc603049edc3d774171e2eccf773ff91"
+    },
+    {
+      "original": "supabase/migrations/20261015052910_sync_visit_legacy_attempts_json.sql",
+      "current": "supabase/migrations/20261015053144_sync_visit_legacy_attempts_json.sql",
+      "classification": "renamed",
+      "originalSha256": "e51641b1afb085ad9d75960a0eb0a3e40fce1567c846f15261164aa72273e863"
+    },
+    {
+      "original": "supabase/migrations/20261015144603_pull_sync_delta.sql",
+      "current": "supabase/migrations/20261015152918_pull_sync_delta.sql",
+      "classification": "renamed",
+      "originalSha256": "db00d5af18c0e8af9f6015376647ba28799723f4f676ef473fb2fe65f205737c"
+    },
+    {
+      "original": "supabase/migrations/20261015161914_sync_device_health.sql",
+      "current": "supabase/migrations/20261015202505_sync_device_health.sql",
+      "classification": "renamed",
+      "originalSha256": "f346cb3aec78d6faa54885a6a5ca428795a639aa6f5ddef2bd51451cdfd238d7"
+    },
+    {
+      "original": "supabase/migrations/20261015222202_operational_monitor_snapshot.sql",
+      "current": "supabase/migrations/20261016030234_operational_monitor_snapshot.sql",
+      "classification": "renamed",
+      "originalSha256": "f6147c8791755ee62e3d7945a21d7a3b7e11d28d9bfdca61bdecbb92af915e32"
+    },
+    {
+      "original": "supabase/migrations/20261016031729_field_location_monitoring.sql",
+      "current": "supabase/migrations/20261016035620_field_location_monitoring.sql",
+      "classification": "renamed",
+      "originalSha256": "abfad0ec0aaf22f36acd3b6f6ec07cc5b1a0f0ac0e382df006ddba0fc45deda9"
+    },
+    {
+      "original": "supabase/migrations/20261016165748_journey_completeness_seal.sql",
+      "current": "supabase/migrations/20261016221224_journey_completeness_seal.sql",
+      "classification": "renamed",
+      "originalSha256": "2c9a0ade24d5dc794acad620a331369c6607c1a78340067b5b8b6a20e89f0aed"
+    },
+    {
+      "original": "supabase/migrations/20261016171955_direct_sale_visit_audit.sql",
+      "current": "supabase/migrations/20261016172336_direct_sale_visit_audit.sql",
+      "classification": "renamed",
+      "originalSha256": "3f4edf7effac071500187d55bfb7b3b62ed5c30547762ac12d158e3a768994ad"
+    },
+    {
+      "original": "supabase/migrations/20261016173212_sync_visit_null_deleted_metadata.sql",
+      "current": "supabase/migrations/20261016173330_sync_visit_null_deleted_metadata.sql",
+      "classification": "renamed",
+      "originalSha256": "0ac16dd83be1731034fd8882ef746797c3825e07675b7a199e76eba742d04c34"
+    },
+    {
+      "original": "supabase/migrations/20261017024303_route_daily_orders.sql",
+      "current": "supabase/migrations/20261017031324_route_daily_orders.sql",
+      "classification": "renamed",
+      "originalSha256": "a9f2c48573e2621c0eb3b2d3394db0ababc7d5fca3f6e8e3a5236454f572ad98"
+    },
+    {
+      "original": "supabase/migrations/20261019212621_admin_seller_inventory_adjustment.sql",
+      "current": "supabase/migrations/20261019213120_admin_seller_inventory_adjustment.sql",
+      "classification": "renamed",
+      "originalSha256": "d43dbc5827ea4eabe219e3fdd2831d7078c72d15149defda38118acf33a040d2"
+    },
+    {
+      "original": "supabase/migrations/20261020201208_prospect_trial_review.sql",
+      "current": "supabase/migrations/20261020204446_prospect_trial_review.sql",
+      "classification": "renamed",
+      "originalSha256": "31262df0d3fd2f2b7773eb25d0e60ed52ffd8c7bd442d780280716f2d86b7cc1"
+    },
+    {
+      "original": "supabase/migrations/20261021170742_prospector_day_itinerary.sql",
+      "current": "supabase/migrations/20261021172743_prospector_day_itinerary.sql",
+      "classification": "renamed",
+      "originalSha256": "cf328d901e36a652a8f3ba9c85c116cbf5bc6aea0b413e76fdf910b22bd4423b"
+    },
+    {
+      "original": "supabase/migrations/20261021175032_monitor_prospector_itinerary.sql",
+      "current": "supabase/migrations/20261021180008_monitor_prospector_itinerary.sql",
+      "classification": "renamed",
+      "originalSha256": "0766daa0c947a2643c7659eb0a9e2bdf3b9bf699474d4163a80761a53d35ca6e"
+    },
+    {
+      "original": "supabase/migrations/20261021185426_explicit_route_visit_calendar.sql",
+      "current": "supabase/migrations/20261021193511_explicit_route_visit_calendar.sql",
+      "classification": "renamed",
+      "originalSha256": "f5b7180858268888274fb3d3f44d45a3857a8432d825b74dfe326292fbbacf14"
+    },
+    {
+      "original": "supabase/migrations/20261022041715_prospectist_weekly_compensation.sql",
+      "current": "supabase/migrations/20261022045451_prospectist_weekly_compensation.sql",
+      "classification": "renamed",
+      "originalSha256": "fbb75435218280d2b27c01b4b071703ab09cf83896c438bf20aad1466e35d44d"
+    },
+    {
+      "original": "supabase/migrations/20261023190821_production_staff_workspace.sql",
+      "current": "supabase/migrations/20261023195531_production_staff_workspace.sql",
+      "classification": "renamed",
+      "originalSha256": "7fcae2d0acd258c9d20a624b0a033edd495c48354da4df444a293e7725784317"
+    },
+    {
+      "original": "supabase/migrations/20261023203033_team_directory_snapshot.sql",
+      "current": "supabase/migrations/20261023204509_team_directory_snapshot.sql",
+      "classification": "renamed",
+      "originalSha256": "991c8b8e6772f88dd420a7ec5eb4f926df9571ef5c231fd4e5948927ab364bb8"
+    },
+    {
+      "original": "supabase/migrations/20261026230723_monitor_active_route.sql",
+      "current": "supabase/migrations/20261027150612_monitor_active_route.sql",
+      "classification": "renamed",
+      "originalSha256": "ef78561a60d4def7b4182c6a3d83370d47b2e186e0b7aed46e7a3f88dabddfd3"
+    },
+    {
+      "original": "supabase/migrations/20261027202605_road_route_access.sql",
+      "current": "supabase/migrations/20261027202605_road_route_access.sql",
+      "classification": "aligned",
+      "originalSha256": "ac240f3b82efffa5bb2cecc257a88fa9b821e8266337dd178079012a06ea6217"
+    },
+    {
+      "original": "supabase/migrations/20261103230432_visit_recovery_requests.sql",
+      "current": "supabase/migration-archive/superseded/20261103230432_visit_recovery_requests.sql",
+      "classification": "superseded",
+      "originalSha256": "2b8eec9395da25c76d7528a96595385ff9f805bbf3e21f4de31e743540bceb80"
+    },
+    {
+      "original": "supabase/migrations/20261104215222_enable_cron_temporary_routes.sql",
+      "current": "supabase/migrations/20261104215524_enable_cron_temporary_routes.sql",
+      "classification": "renamed",
+      "originalSha256": "a0e3d0a159bca86591e3f7d1277bfd3e936ff6f68de809e89c27da97a85d5b96"
+    },
+    {
+      "original": "supabase/migrations/20261104220243_mixed_prospector_road_order.sql",
+      "current": "supabase/migrations/20261104222354_mixed_prospector_road_order.sql",
+      "classification": "renamed",
+      "originalSha256": "b7a8449a375ded0cd5bb7bbd3fb82356a9ae3819b7966ff8430915ee2fa847ad"
+    },
+    {
+      "original": "supabase/migrations/20261105151514_canonical_prospect_road_gps.sql",
+      "current": "supabase/migrations/20261105151748_canonical_prospect_road_gps.sql",
+      "classification": "renamed",
+      "originalSha256": "defd3eca0d8eb1e577da1f8dc5d451a77822220815c228cd2e67c86c72606887"
+    },
+    {
+      "original": "supabase/migrations/20261105155126_controlled_additional_journeys.sql",
+      "current": "supabase/migrations/20261105161707_controlled_additional_journeys.sql",
+      "classification": "renamed",
+      "originalSha256": "4450a79c6f1658f6ab7957cf869c3f09d0d8b435030b6e054cdb75189fe2a749"
+    },
+    {
+      "original": "supabase/migrations/20261105162148_additional_journey_visit_replay.sql",
+      "current": "supabase/migrations/20261105162653_additional_journey_visit_replay.sql",
+      "classification": "renamed",
+      "originalSha256": "dabcc5e22e7e605434c1584e3bea47a2cf0c23086b80ca16428a984e3b0404da"
+    },
+    {
+      "original": "supabase/migrations/20261106203932_statement_permission_initplans.sql",
+      "current": "supabase/migrations/20261106212050_statement_permission_initplans.sql",
+      "classification": "renamed",
+      "originalSha256": "272c9197b95c615ae736ca41030e6c74cc449d9c1aa01ab836fa44003d7045ad"
+    },
+    {
+      "original": "supabase/migrations/20261107192950_production_staff_scoped_reads.sql",
+      "current": "supabase/migrations/20261107201301_production_staff_scoped_reads.sql",
+      "classification": "renamed",
+      "originalSha256": "87ba40261e34edcb1a3dff50118511c317ac276c8c6248994b5536e43529f97e"
+    },
+    {
+      "original": "supabase/migrations/20261108053243_compensation_period_read_optimization.sql",
+      "current": "supabase/migrations/20261108053716_compensation_period_read_optimization.sql",
+      "classification": "renamed",
+      "originalSha256": "72dc5c34aa9d58df82c36e6eb8f1d5cd83f19e1a8279ab3bb27e903bdf5073c7"
+    },
+    {
+      "original": "supabase/migrations/20261108060506_sync_snapshot_store_locations_once.sql",
+      "current": "supabase/migrations/20261108060805_sync_snapshot_store_locations_once.sql",
+      "classification": "renamed",
+      "originalSha256": "dd630fdb0616c6387298b16869890e5a7fc2acfe3df37f0c780434289d824b1b"
+    },
+    {
+      "original": "supabase/migrations/20261108062017_historical_owner_permission_fast_path.sql",
+      "current": "supabase/migrations/20261108062253_historical_owner_permission_fast_path.sql",
+      "classification": "renamed",
+      "originalSha256": "bffa963f3ff52bc61f3b2dac9000682a056f0a8e9ef985ae3c85c76bd142d564"
+    },
+    {
+      "original": "supabase/migrations/20261108145240_sync_repair_receipts.sql",
+      "current": "supabase/migrations/20261108150551_sync_repair_receipts.sql",
+      "classification": "renamed",
+      "originalSha256": "1e0430ef42f779ff9037a854047adf3fe45ef5404f2d48c87bff556fbf1950a3"
+    },
+    {
+      "original": "supabase/migrations/20261113160458_product_inventory_atomic_save.sql",
+      "current": "supabase/migrations/20261113161407_product_inventory_atomic_save.sql",
+      "classification": "renamed",
+      "originalSha256": "f25f7682ce068553cd027a8c6e5d60ec3ed3f01d54ffcc2822c0cb913e044f08"
+    },
+    {
+      "original": "supabase/migrations/20261113173756_admin_personal_visit_itinerary.sql",
+      "current": "supabase/migrations/20261113173756_admin_personal_visit_itinerary.sql",
+      "classification": "aligned",
+      "originalSha256": "209d5106c2e4e65d35115d96f8a341c1d994b599eb73d07bfe89ff671be4c201"
+    },
+    {
+      "original": "supabase/migrations/20261117192341_denue_commercial_workspace.sql",
+      "current": "supabase/migrations/20261117192341_denue_commercial_workspace.sql",
+      "classification": "aligned",
+      "originalSha256": "c92eb2a60b02a50385a1e838bf725d2cb33d098785e2c16c9215ae21c8694801"
+    },
+    {
+      "original": "supabase/migrations/20261117205537_prospect_store_gps_copy.sql",
+      "current": "supabase/migrations/20261117205537_prospect_store_gps_copy.sql",
+      "classification": "aligned",
+      "originalSha256": "7d976cdc5e0769456fbbf443f006074602deffe8f0c5ebf28546f38ba8e435d0"
+    },
+    {
+      "original": "supabase/migrations/20261118202824_denue_road_origin_alias.sql",
+      "current": "supabase/migrations/20261118202824_denue_road_origin_alias.sql",
+      "classification": "aligned",
+      "originalSha256": "7b7e06b7b194fa732559674f12f7600c154aa63562d4cad12f42485a20b099bd"
+    },
+    {
+      "original": "supabase/migrations/20261207191606_visit_recoveries_combined_compatible.sql",
+      "current": "supabase/migrations/20261207191606_visit_recoveries_combined_compatible.sql",
+      "classification": "aligned",
+      "originalSha256": "45fd8b86dc144d5bc628c77709571cca0a1d26158d02cd9a8ec8dee150eabd17"
+    },
+    {
+      "original": "supabase/migrations/20261208052311_visit_lifecycle_review.sql",
+      "current": "supabase/migrations/20261208052311_visit_lifecycle_review.sql",
+      "classification": "aligned",
+      "originalSha256": "7cf235191cb32a472c9be4b08951f84d76ae03c2a19699ad7f9e3c21a95000a3"
+    },
+    {
+      "original": "supabase/migrations/20261208145559_visit_lifecycle_sealed_metadata.sql",
+      "current": "supabase/migrations/20261208145559_visit_lifecycle_sealed_metadata.sql",
+      "classification": "aligned",
+      "originalSha256": "584059c181dee4decc908e1520ff014b050ca883680aedee15142e6ce05d67af"
+    }
+  ],
+  "installed": [
+    {
+      "version": "20261010071616",
+      "name": "sync_reception_contract",
+      "statement_count": 1,
+      "stored_md5": "6eb86d29637900237498a5a2fc888834",
+      "normalized_md5": "4019a08786863c52d1262a6e293c0d1f",
+      "joined_normalized_md5": "4019a08786863c52d1262a6e293c0d1f",
+      "filename": "20261010071616_sync_reception_contract.sql",
+      "localSha256": "725bc112290f556abe54db6a263e86b511fa0b7372dcdd08dd06a6571e9974ba"
+    },
+    {
+      "version": "20261010074550",
+      "name": "sync_atomic_sale",
+      "statement_count": 1,
+      "stored_md5": "e37f2ea8abf7e82fbff411a2a3195ead",
+      "normalized_md5": "f560aa58d3e94fa6e717e62bb16a5e60",
+      "joined_normalized_md5": "f560aa58d3e94fa6e717e62bb16a5e60",
+      "filename": "20261010074550_sync_atomic_sale.sql",
+      "localSha256": "d95c383d3a5776be3cdaa02417011e2493a15838f78ada8132751b147fb35fd5"
+    },
+    {
+      "version": "20261010084726",
+      "name": "sync_atomic_sale_updates",
+      "statement_count": 1,
+      "stored_md5": "54b8ccfdd0b94b5654b0f365c3dcb2e2",
+      "normalized_md5": "5bcdf46b884630b72d41708e49169319",
+      "joined_normalized_md5": "5bcdf46b884630b72d41708e49169319",
+      "filename": "20261010084726_sync_atomic_sale_updates.sql",
+      "localSha256": "8a4d482122eeacf03d6452658c6bbe3f8e53cdaa28f1007f5793764628f739ed"
+    },
+    {
+      "version": "20261010140206",
+      "name": "sync_operational_contract",
+      "statement_count": 1,
+      "stored_md5": "cd61a351a8f61bf9af3838320cb86a39",
+      "normalized_md5": "e6f2c3ed91eecd855e3c0bb5270bb3ea",
+      "joined_normalized_md5": "e6f2c3ed91eecd855e3c0bb5270bb3ea",
+      "filename": "20261010140206_sync_operational_contract.sql",
+      "localSha256": "db05a1979863abbf1fd6abb3af51bbce95b5d6b404fb881a0e99086ad6bbe3ff"
+    },
+    {
+      "version": "20261010140220",
+      "name": "sync_shared_planning",
+      "statement_count": 1,
+      "stored_md5": "1db19072cbfe37e7e6b53c77f369c941",
+      "normalized_md5": "cdafe0617a468ae458b462d0e27a3e29",
+      "joined_normalized_md5": "cdafe0617a468ae458b462d0e27a3e29",
+      "filename": "20261010140220_sync_shared_planning.sql",
+      "localSha256": "ba93fa9bc783b2378dcaa32bed37547e9ca37cf9eb8c29ca7639a4c5d0b7ebe8"
+    },
+    {
+      "version": "20261010212651",
+      "name": "sync_warehouse_offline_completion",
+      "statement_count": 1,
+      "stored_md5": "f0424e3ccde486deb2de259ae68defc5",
+      "normalized_md5": "fd274c34d480a5b9c90a363756120456",
+      "joined_normalized_md5": "fd274c34d480a5b9c90a363756120456",
+      "filename": "20261010212651_sync_warehouse_offline_completion.sql",
+      "localSha256": "a717d02a622ca16b1916a9918ab79c1824c0e2d7001b9835f35b16005996677d"
+    },
+    {
+      "version": "20261010212658",
+      "name": "sync_inventory_precision",
+      "statement_count": 1,
+      "stored_md5": "bc69fedf0e8f8eab1ac8bb1d9a1ecb9e",
+      "normalized_md5": "b83915f5a76f11bbebc6c39bf78a14fc",
+      "joined_normalized_md5": "b83915f5a76f11bbebc6c39bf78a14fc",
+      "filename": "20261010212658_sync_inventory_precision.sql",
+      "localSha256": "c5e0c44d7da75872b19cbd0ce66dec57a517cfd5725fc0420eabdce5578c6a24"
+    },
+    {
+      "version": "20261011051149",
+      "name": "sync_atomic_smart_production",
+      "statement_count": 1,
+      "stored_md5": "ab04345828bd7a2a57b6fdf17fb7432e",
+      "normalized_md5": "38c3ab7b72fbe0d73395ed21a30275fa",
+      "joined_normalized_md5": "38c3ab7b72fbe0d73395ed21a30275fa",
+      "filename": "20261011051149_sync_atomic_smart_production.sql",
+      "localSha256": "f719077f8c6908862d0d7b853c2405d1855f6539299a92a213d3ab8da2d5b852"
+    },
+    {
+      "version": "20261011051155",
+      "name": "sync_transfer_target_catalog",
+      "statement_count": 1,
+      "stored_md5": "af6382736f871359a6e8dbaa1f17e049",
+      "normalized_md5": "06b8b9a7b95b8cac4099906dfda7c48a",
+      "joined_normalized_md5": "06b8b9a7b95b8cac4099906dfda7c48a",
+      "filename": "20261011051155_sync_transfer_target_catalog.sql",
+      "localSha256": "f00a39d3220477f4bffbae47b1f97bba1927999e092414938ac524f27504c1b1"
+    },
+    {
+      "version": "20261011051203",
+      "name": "sync_atomic_seller_load",
+      "statement_count": 1,
+      "stored_md5": "df6ece7e0faa328a2888c412473574ad",
+      "normalized_md5": "41a5a843449974460e50643896f89d5a",
+      "joined_normalized_md5": "41a5a843449974460e50643896f89d5a",
+      "filename": "20261011051203_sync_atomic_seller_load.sql",
+      "localSha256": "dfe40145d10281ad46bdc135a0cf2ea95d2a8818654b2f644439dbfa3ba6686e"
+    },
+    {
+      "version": "20261011051816",
+      "name": "sync_profile_permissions",
+      "statement_count": 1,
+      "stored_md5": "85d8c010c7563a7a7c40fa2eb40144cf",
+      "normalized_md5": "d77df7ff79b66056a1cbdb6bbc19b25c",
+      "joined_normalized_md5": "d77df7ff79b66056a1cbdb6bbc19b25c",
+      "filename": "20261011051816_sync_profile_permissions.sql",
+      "localSha256": "41b779a4e3049fad0554a68e1c95049a29537ed329bbfee4402a5e44a03fed7c"
+    },
+    {
+      "version": "20261011052214",
+      "name": "sync_warehouse_movement_notes",
+      "statement_count": 1,
+      "stored_md5": "b76b44d9bd1cc23f64244b542a2a7557",
+      "normalized_md5": "80b7e9faafea8fd9b05c4864d3b5ded8",
+      "joined_normalized_md5": "80b7e9faafea8fd9b05c4864d3b5ded8",
+      "filename": "20261011052214_sync_warehouse_movement_notes.sql",
+      "localSha256": "d0b0e812bdcf3d5cb3a7c40abe3f65867a13942c1df3d0199f15fdccb2ce00e0"
+    },
+    {
+      "version": "20261011052603",
+      "name": "sync_production_demand_projection",
+      "statement_count": 1,
+      "stored_md5": "01e7b3038526136ba65f1d6d9e7be5ed",
+      "normalized_md5": "8a5820cc2225224cd563cc69006f3141",
+      "joined_normalized_md5": "8a5820cc2225224cd563cc69006f3141",
+      "filename": "20261011052603_sync_production_demand_projection.sql",
+      "localSha256": "36b812c77ee66a48458317622d3c10dc4d4699334a5e96337eaf6854cde9d812"
+    },
+    {
+      "version": "20261011053201",
+      "name": "sync_purchase_amount_precision",
+      "statement_count": 1,
+      "stored_md5": "c5e27e91ba55e5cbdd51db06ec1fd203",
+      "normalized_md5": "03f6a1abf84ce0a5d1b21fd067fca15e",
+      "joined_normalized_md5": "03f6a1abf84ce0a5d1b21fd067fca15e",
+      "filename": "20261011053201_sync_purchase_amount_precision.sql",
+      "localSha256": "d36ffa005b7ae8841a91d75656020897a88e53f8953d7b1591d81bf3d121adc0"
+    },
+    {
+      "version": "20261011133846",
+      "name": "sync_atomic_write_guards",
+      "statement_count": 1,
+      "stored_md5": "c847048cd5083a8f455f3c82cbfa0a8b",
+      "normalized_md5": "70d1831db365339398a66e5b9e18c880",
+      "joined_normalized_md5": "70d1831db365339398a66e5b9e18c880",
+      "filename": "20261011133846_sync_atomic_write_guards.sql",
+      "localSha256": "8ff8e1d9b267e0cb963826a6551cdabad16412fa95e6638cbd9692cdcc7bc6d4"
+    },
+    {
+      "version": "20261012202250",
+      "name": "sync_sale_generated_identity",
+      "statement_count": 1,
+      "stored_md5": "e19f070e00ddbe2543e3de1eb5ffd351",
+      "normalized_md5": "b8c3ac4e90abc9b8a193b3bf56ffdf89",
+      "joined_normalized_md5": "b8c3ac4e90abc9b8a193b3bf56ffdf89",
+      "filename": "20261012202250_sync_sale_generated_identity.sql",
+      "localSha256": "b7cb639d1d3572d491441b41d9c6549aad522c625dfeb6d32a076535ff0d5580"
+    },
+    {
+      "version": "20261012205812",
+      "name": "route_liquidation_inventory_return",
+      "statement_count": 1,
+      "stored_md5": "cee83b0bac631ec6a75dc9d2116ff51c",
+      "normalized_md5": "1727b6fe2567882c37d48637ea34cfe5",
+      "joined_normalized_md5": "1727b6fe2567882c37d48637ea34cfe5",
+      "filename": "20261012205812_route_liquidation_inventory_return.sql",
+      "localSha256": "de5858cf7716ea58dfe9567fb57c9fb4e1e85b58b307aa89dfa37ab21b7da48d"
+    },
+    {
+      "version": "20261014232733",
+      "name": "liquidation_physical_count_contract",
+      "statement_count": 1,
+      "stored_md5": "b3908f102e1c9d6114bf88fa61482c62",
+      "normalized_md5": "08f6d55e34dacfdb8190407034033616",
+      "joined_normalized_md5": "08f6d55e34dacfdb8190407034033616",
+      "filename": "20261014232733_liquidation_physical_count_contract.sql",
+      "localSha256": "7efe977c0db486799aec15bfaa25c163318a05a8a901f8141a36d50173c3fec1"
+    },
+    {
+      "version": "20261015003643",
+      "name": "liquidation_issue_categories",
+      "statement_count": 1,
+      "stored_md5": "57bed78bdf1a9a0e35cb9c2b40c944ef",
+      "normalized_md5": "521a6f4e222131759df15e3775c931aa",
+      "joined_normalized_md5": "521a6f4e222131759df15e3775c931aa",
+      "filename": "20261015003643_liquidation_issue_categories.sql",
+      "localSha256": "4dcb62b8e81931f809f64a3fdc7c6e5745ccf3f9e435313abfb2bfe119446408"
+    },
+    {
+      "version": "20261015003749",
+      "name": "liquidation_immutable_confirmation",
+      "statement_count": 1,
+      "stored_md5": "77b20e984f8a78c18dfe8c53a369a0a3",
+      "normalized_md5": "56d2942fa7f9db467732514b865f7d73",
+      "joined_normalized_md5": "56d2942fa7f9db467732514b865f7d73",
+      "filename": "20261015003749_liquidation_immutable_confirmation.sql",
+      "localSha256": "153349a5ff11b150db11147277ca2d9934a48c32c229c1662393499c7bbf6b75"
+    },
+    {
+      "version": "20261015013940",
+      "name": "sync_bounded_business_conflicts",
+      "statement_count": 1,
+      "stored_md5": "2cc5bf24b69c8b827c74cc4ef87fb5e8",
+      "normalized_md5": "10ae8443f400ca34871459f585ac6d9e",
+      "joined_normalized_md5": "10ae8443f400ca34871459f585ac6d9e",
+      "filename": "20261015013940_sync_bounded_business_conflicts.sql",
+      "localSha256": "c5414e72c5dfbf0f978d0a3f653bcb39b5a51ef719c89d3f7e7c238147716851"
+    },
+    {
+      "version": "20261015052256",
+      "name": "sync_visit_domain_contract",
+      "statement_count": 1,
+      "stored_md5": "c0fc4f31fa0196bb8de9c85f254e545c",
+      "normalized_md5": "fa3fa5e76de89c652990d86db28d42cf",
+      "joined_normalized_md5": "fa3fa5e76de89c652990d86db28d42cf",
+      "filename": "20261015052256_sync_visit_domain_contract.sql",
+      "localSha256": "4fe205f33eaee86501b964841f76cc91bc603049edc3d774171e2eccf773ff91"
+    },
+    {
+      "version": "20261015053144",
+      "name": "sync_visit_legacy_attempts_json",
+      "statement_count": 1,
+      "stored_md5": "6354d6428ae9e628838f4a018d174809",
+      "normalized_md5": "037facb6db500370f717a9f9c5443f36",
+      "joined_normalized_md5": "037facb6db500370f717a9f9c5443f36",
+      "filename": "20261015053144_sync_visit_legacy_attempts_json.sql",
+      "localSha256": "e51641b1afb085ad9d75960a0eb0a3e40fce1567c846f15261164aa72273e863"
+    },
+    {
+      "version": "20261015152918",
+      "name": "pull_sync_delta",
+      "statement_count": 1,
+      "stored_md5": "3e6fb3628329f868c0df35e17d90f879",
+      "normalized_md5": "6bf811db9b3021ccb61ad5494d56d79f",
+      "joined_normalized_md5": "6bf811db9b3021ccb61ad5494d56d79f",
+      "filename": "20261015152918_pull_sync_delta.sql",
+      "localSha256": "db00d5af18c0e8af9f6015376647ba28799723f4f676ef473fb2fe65f205737c"
+    },
+    {
+      "version": "20261015202505",
+      "name": "sync_device_health",
+      "statement_count": 1,
+      "stored_md5": "35b1ef9956a2ed9a009174ad8ad0b206",
+      "normalized_md5": "965467d5136184a8f1f37e12e38e72db",
+      "joined_normalized_md5": "965467d5136184a8f1f37e12e38e72db",
+      "filename": "20261015202505_sync_device_health.sql",
+      "localSha256": "f346cb3aec78d6faa54885a6a5ca428795a639aa6f5ddef2bd51451cdfd238d7"
+    },
+    {
+      "version": "20261016030234",
+      "name": "operational_monitor_snapshot",
+      "statement_count": 1,
+      "stored_md5": "02db7c0eeb7fc53e7fbbdd019ec0fa5a",
+      "normalized_md5": "b110af0caa6b3bfa91b9c2d071efc079",
+      "joined_normalized_md5": "b110af0caa6b3bfa91b9c2d071efc079",
+      "filename": "20261016030234_operational_monitor_snapshot.sql",
+      "localSha256": "f6147c8791755ee62e3d7945a21d7a3b7e11d28d9bfdca61bdecbb92af915e32"
+    },
+    {
+      "version": "20261016035620",
+      "name": "field_location_monitoring",
+      "statement_count": 1,
+      "stored_md5": "726c49adf102c9133781878de6e6987f",
+      "normalized_md5": "e4a7ab1a3b6312e6219a55202810fd22",
+      "joined_normalized_md5": "e4a7ab1a3b6312e6219a55202810fd22",
+      "filename": "20261016035620_field_location_monitoring.sql",
+      "localSha256": "abfad0ec0aaf22f36acd3b6f6ec07cc5b1a0f0ac0e382df006ddba0fc45deda9"
+    },
+    {
+      "version": "20261016172336",
+      "name": "direct_sale_visit_audit",
+      "statement_count": 1,
+      "stored_md5": "d832f54cfd818a69181fda0ab6471b26",
+      "normalized_md5": "5d52d5c92a3f2fe60ac071a3d8cfc0b9",
+      "joined_normalized_md5": "5d52d5c92a3f2fe60ac071a3d8cfc0b9",
+      "filename": "20261016172336_direct_sale_visit_audit.sql",
+      "localSha256": "3f4edf7effac071500187d55bfb7b3b62ed5c30547762ac12d158e3a768994ad"
+    },
+    {
+      "version": "20261016173330",
+      "name": "sync_visit_null_deleted_metadata",
+      "statement_count": 1,
+      "stored_md5": "c0650c9bf778fa7fdb62c2bc99dff0a2",
+      "normalized_md5": "19f470679ea7195cd3faca4903d00be4",
+      "joined_normalized_md5": "19f470679ea7195cd3faca4903d00be4",
+      "filename": "20261016173330_sync_visit_null_deleted_metadata.sql",
+      "localSha256": "0ac16dd83be1731034fd8882ef746797c3825e07675b7a199e76eba742d04c34"
+    },
+    {
+      "version": "20261016221224",
+      "name": "journey_completeness_seal",
+      "statement_count": 1,
+      "stored_md5": "cfec226b4b21c38f3ac23837b7265259",
+      "normalized_md5": "b8c3c3cca829bb3a6811191e68e0f56e",
+      "joined_normalized_md5": "b8c3c3cca829bb3a6811191e68e0f56e",
+      "filename": "20261016221224_journey_completeness_seal.sql",
+      "localSha256": "2c9a0ade24d5dc794acad620a331369c6607c1a78340067b5b8b6a20e89f0aed"
+    },
+    {
+      "version": "20261017031324",
+      "name": "route_daily_orders",
+      "statement_count": 1,
+      "stored_md5": "84e9ec49eb0d4c9570118e1827ec4682",
+      "normalized_md5": "d34407189c5d7f1bdc9e1cf9960b157e",
+      "joined_normalized_md5": "d34407189c5d7f1bdc9e1cf9960b157e",
+      "filename": "20261017031324_route_daily_orders.sql",
+      "localSha256": "a9f2c48573e2621c0eb3b2d3394db0ababc7d5fca3f6e8e3a5236454f572ad98"
+    },
+    {
+      "version": "20261019213120",
+      "name": "admin_seller_inventory_adjustment",
+      "statement_count": 1,
+      "stored_md5": "c4e70ce5bb9e6a6a5e6ff47b05527279",
+      "normalized_md5": "6ab1b989c3b572d1559e03bfd8ea12b5",
+      "joined_normalized_md5": "6ab1b989c3b572d1559e03bfd8ea12b5",
+      "filename": "20261019213120_admin_seller_inventory_adjustment.sql",
+      "localSha256": "d43dbc5827ea4eabe219e3fdd2831d7078c72d15149defda38118acf33a040d2"
+    },
+    {
+      "version": "20261020204446",
+      "name": "prospect_trial_review",
+      "statement_count": 1,
+      "stored_md5": "23d10e5ecc03cdc94391f6b812292df4",
+      "normalized_md5": "183b4b79144a741cbc7407040aad0e05",
+      "joined_normalized_md5": "183b4b79144a741cbc7407040aad0e05",
+      "filename": "20261020204446_prospect_trial_review.sql",
+      "localSha256": "31262df0d3fd2f2b7773eb25d0e60ed52ffd8c7bd442d780280716f2d86b7cc1"
+    },
+    {
+      "version": "20261021172743",
+      "name": "prospector_day_itinerary",
+      "statement_count": 1,
+      "stored_md5": "e3ed5ad9c5a490ce5a3239a38bd679aa",
+      "normalized_md5": "4afec00216321880a94d0f989d2613a0",
+      "joined_normalized_md5": "4afec00216321880a94d0f989d2613a0",
+      "filename": "20261021172743_prospector_day_itinerary.sql",
+      "localSha256": "cf328d901e36a652a8f3ba9c85c116cbf5bc6aea0b413e76fdf910b22bd4423b"
+    },
+    {
+      "version": "20261021180008",
+      "name": "monitor_prospector_itinerary",
+      "statement_count": 1,
+      "stored_md5": "8fa130de859e3e00d8dd78d5fc19546b",
+      "normalized_md5": "62e183665a37b23392a3bef563876725",
+      "joined_normalized_md5": "62e183665a37b23392a3bef563876725",
+      "filename": "20261021180008_monitor_prospector_itinerary.sql",
+      "localSha256": "0766daa0c947a2643c7659eb0a9e2bdf3b9bf699474d4163a80761a53d35ca6e"
+    },
+    {
+      "version": "20261021193511",
+      "name": "explicit_route_visit_calendar",
+      "statement_count": 1,
+      "stored_md5": "16ec00ecfe42111bfba4272923bc72f3",
+      "normalized_md5": "371f029496ea3f3dac3da27d7faf703c",
+      "joined_normalized_md5": "371f029496ea3f3dac3da27d7faf703c",
+      "filename": "20261021193511_explicit_route_visit_calendar.sql",
+      "localSha256": "f5b7180858268888274fb3d3f44d45a3857a8432d825b74dfe326292fbbacf14"
+    },
+    {
+      "version": "20261022045451",
+      "name": "prospectist_weekly_compensation",
+      "statement_count": 1,
+      "stored_md5": "bed0413e2b7d0ae67d445f346b881938",
+      "normalized_md5": "7e231c5c806501fff602a2befd766c35",
+      "joined_normalized_md5": "7e231c5c806501fff602a2befd766c35",
+      "filename": "20261022045451_prospectist_weekly_compensation.sql",
+      "localSha256": "fbb75435218280d2b27c01b4b071703ab09cf83896c438bf20aad1466e35d44d"
+    },
+    {
+      "version": "20261023195531",
+      "name": "production_staff_workspace",
+      "statement_count": 1,
+      "stored_md5": "23e661508c6c5bef4f553873952d91fa",
+      "normalized_md5": "075230e89931de45e1bc29be82434c46",
+      "joined_normalized_md5": "075230e89931de45e1bc29be82434c46",
+      "filename": "20261023195531_production_staff_workspace.sql",
+      "localSha256": "7fcae2d0acd258c9d20a624b0a033edd495c48354da4df444a293e7725784317"
+    },
+    {
+      "version": "20261023204509",
+      "name": "team_directory_snapshot",
+      "statement_count": 1,
+      "stored_md5": "66147ae3b5b2e749785abf21e2b4dbb2",
+      "normalized_md5": "627ad64e430fcb12ebd6c4f3a52836f3",
+      "joined_normalized_md5": "627ad64e430fcb12ebd6c4f3a52836f3",
+      "filename": "20261023204509_team_directory_snapshot.sql",
+      "localSha256": "991c8b8e6772f88dd420a7ec5eb4f926df9571ef5c231fd4e5948927ab364bb8"
+    },
+    {
+      "version": "20261027150612",
+      "name": "monitor_active_route",
+      "statement_count": 1,
+      "stored_md5": "8473b49af4f6b2444bee6f68ab771691",
+      "normalized_md5": "eebfedbaca4482b177bf8ed094fa6a61",
+      "joined_normalized_md5": "eebfedbaca4482b177bf8ed094fa6a61",
+      "filename": "20261027150612_monitor_active_route.sql",
+      "localSha256": "ef78561a60d4def7b4182c6a3d83370d47b2e186e0b7aed46e7a3f88dabddfd3"
+    },
+    {
+      "version": "20261027202605",
+      "name": "road_route_access",
+      "statement_count": 1,
+      "stored_md5": "5030c5218364e0975dc59d10c6b8c1f5",
+      "normalized_md5": "10c56ca0b1e290118967b5aac352b034",
+      "joined_normalized_md5": "10c56ca0b1e290118967b5aac352b034",
+      "filename": "20261027202605_road_route_access.sql",
+      "localSha256": "ac240f3b82efffa5bb2cecc257a88fa9b821e8266337dd178079012a06ea6217"
+    },
+    {
+      "version": "20261104215524",
+      "name": "enable_cron_temporary_routes",
+      "statement_count": 1,
+      "stored_md5": "d78e5196bc668ec6de17e09a80320422",
+      "normalized_md5": "133d736ff01bb5b9471e259aa9c4396a",
+      "joined_normalized_md5": "133d736ff01bb5b9471e259aa9c4396a",
+      "filename": "20261104215524_enable_cron_temporary_routes.sql",
+      "localSha256": "a0e3d0a159bca86591e3f7d1277bfd3e936ff6f68de809e89c27da97a85d5b96"
+    },
+    {
+      "version": "20261104222354",
+      "name": "mixed_prospector_road_order",
+      "statement_count": 1,
+      "stored_md5": "6507ac71f8d965cdf1f07d8ab2d4a7ee",
+      "normalized_md5": "180c07fb32d2fcc024f192b78afd9f93",
+      "joined_normalized_md5": "180c07fb32d2fcc024f192b78afd9f93",
+      "filename": "20261104222354_mixed_prospector_road_order.sql",
+      "localSha256": "b7a8449a375ded0cd5bb7bbd3fb82356a9ae3819b7966ff8430915ee2fa847ad"
+    },
+    {
+      "version": "20261105151748",
+      "name": "canonical_prospect_road_gps",
+      "statement_count": 1,
+      "stored_md5": "c1e1a26e3d35117b20e105599b2e3af1",
+      "normalized_md5": "06ff39b4b52d80b6262076eb51c133ff",
+      "joined_normalized_md5": "06ff39b4b52d80b6262076eb51c133ff",
+      "filename": "20261105151748_canonical_prospect_road_gps.sql",
+      "localSha256": "defd3eca0d8eb1e577da1f8dc5d451a77822220815c228cd2e67c86c72606887"
+    },
+    {
+      "version": "20261105161707",
+      "name": "controlled_additional_journeys",
+      "statement_count": 1,
+      "stored_md5": "730fa1d4185307e6c7d3e414bb42a368",
+      "normalized_md5": "a7d10b509ed47a9e504ffd5dc992e358",
+      "joined_normalized_md5": "a7d10b509ed47a9e504ffd5dc992e358",
+      "filename": "20261105161707_controlled_additional_journeys.sql",
+      "localSha256": "4450a79c6f1658f6ab7957cf869c3f09d0d8b435030b6e054cdb75189fe2a749"
+    },
+    {
+      "version": "20261105162653",
+      "name": "additional_journey_visit_replay",
+      "statement_count": 1,
+      "stored_md5": "407ad1804021d91ab7a4bc9c2ebc4bbd",
+      "normalized_md5": "871bb0a46344bfa4d9941a7385777f14",
+      "joined_normalized_md5": "871bb0a46344bfa4d9941a7385777f14",
+      "filename": "20261105162653_additional_journey_visit_replay.sql",
+      "localSha256": "dabcc5e22e7e605434c1584e3bea47a2cf0c23086b80ca16428a984e3b0404da"
+    },
+    {
+      "version": "20261106212050",
+      "name": "statement_permission_initplans",
+      "statement_count": 1,
+      "stored_md5": "81c77e415e9b2d5c437ce93a8a1e6d4e",
+      "normalized_md5": "6ce9a932bc24b9d9307465e5b232b38b",
+      "joined_normalized_md5": "6ce9a932bc24b9d9307465e5b232b38b",
+      "filename": "20261106212050_statement_permission_initplans.sql",
+      "localSha256": "272c9197b95c615ae736ca41030e6c74cc449d9c1aa01ab836fa44003d7045ad"
+    },
+    {
+      "version": "20261107201301",
+      "name": "production_staff_scoped_reads",
+      "statement_count": 1,
+      "stored_md5": "7c5a839426881e80f8922efe96bbe72b",
+      "normalized_md5": "f739ad93a2cd93984a5c3a14c9a0c2c9",
+      "joined_normalized_md5": "f739ad93a2cd93984a5c3a14c9a0c2c9",
+      "filename": "20261107201301_production_staff_scoped_reads.sql",
+      "localSha256": "87ba40261e34edcb1a3dff50118511c317ac276c8c6248994b5536e43529f97e"
+    },
+    {
+      "version": "20261108053716",
+      "name": "compensation_period_read_optimization",
+      "statement_count": 1,
+      "stored_md5": "ef269f10949f50df17b7038d2b630a6d",
+      "normalized_md5": "d50366a334afd14eee39340a936c6645",
+      "joined_normalized_md5": "d50366a334afd14eee39340a936c6645",
+      "filename": "20261108053716_compensation_period_read_optimization.sql",
+      "localSha256": "72dc5c34aa9d58df82c36e6eb8f1d5cd83f19e1a8279ab3bb27e903bdf5073c7"
+    },
+    {
+      "version": "20261108060805",
+      "name": "sync_snapshot_store_locations_once",
+      "statement_count": 1,
+      "stored_md5": "34ae16434e55f70279bbd514ce396d5a",
+      "normalized_md5": "fd5251b23248d637cf1110b2cf2d6677",
+      "joined_normalized_md5": "fd5251b23248d637cf1110b2cf2d6677",
+      "filename": "20261108060805_sync_snapshot_store_locations_once.sql",
+      "localSha256": "dd630fdb0616c6387298b16869890e5a7fc2acfe3df37f0c780434289d824b1b"
+    },
+    {
+      "version": "20261108062253",
+      "name": "historical_owner_permission_fast_path",
+      "statement_count": 1,
+      "stored_md5": "cd9739659ae73212d3554a3e6ac2c823",
+      "normalized_md5": "36058c19daa039fa9341275ff3de1c00",
+      "joined_normalized_md5": "36058c19daa039fa9341275ff3de1c00",
+      "filename": "20261108062253_historical_owner_permission_fast_path.sql",
+      "localSha256": "bffa963f3ff52bc61f3b2dac9000682a056f0a8e9ef985ae3c85c76bd142d564"
+    },
+    {
+      "version": "20261108150551",
+      "name": "sync_repair_receipts",
+      "statement_count": 1,
+      "stored_md5": "a23676db55f074a8b8f03d17747de8bc",
+      "normalized_md5": "7b16e271dfc1ded5d8172bed34a0d629",
+      "joined_normalized_md5": "7b16e271dfc1ded5d8172bed34a0d629",
+      "filename": "20261108150551_sync_repair_receipts.sql",
+      "localSha256": "1e0430ef42f779ff9037a854047adf3fe45ef5404f2d48c87bff556fbf1950a3"
+    },
+    {
+      "version": "20261113161407",
+      "name": "product_inventory_atomic_save",
+      "statement_count": 1,
+      "stored_md5": "f49e978d939743f21e505d9833583268",
+      "normalized_md5": "8efe47ea19b53afbd1b0058da738cf34",
+      "joined_normalized_md5": "8efe47ea19b53afbd1b0058da738cf34",
+      "filename": "20261113161407_product_inventory_atomic_save.sql",
+      "localSha256": "f25f7682ce068553cd027a8c6e5d60ec3ed3f01d54ffcc2822c0cb913e044f08"
+    },
+    {
+      "version": "20261113173756",
+      "name": "admin_personal_visit_itinerary",
+      "statement_count": 1,
+      "stored_md5": "6f53d51a1fde12edd94c9374593eb1fc",
+      "normalized_md5": "8b83789e179b962f61590fe3e6509cbc",
+      "joined_normalized_md5": "8b83789e179b962f61590fe3e6509cbc",
+      "filename": "20261113173756_admin_personal_visit_itinerary.sql",
+      "localSha256": "209d5106c2e4e65d35115d96f8a341c1d994b599eb73d07bfe89ff671be4c201"
+    },
+    {
+      "version": "20261117192341",
+      "name": "denue_commercial_workspace",
+      "statement_count": 1,
+      "stored_md5": "fe6bc4d8ac3af57fea8958dd587ef9aa",
+      "normalized_md5": "05283258e8c09a97aa2fdbb59ca8fb43",
+      "joined_normalized_md5": "05283258e8c09a97aa2fdbb59ca8fb43",
+      "filename": "20261117192341_denue_commercial_workspace.sql",
+      "localSha256": "c92eb2a60b02a50385a1e838bf725d2cb33d098785e2c16c9215ae21c8694801"
+    },
+    {
+      "version": "20261117205537",
+      "name": "prospect_store_gps_copy",
+      "statement_count": 1,
+      "stored_md5": "f2c5929ffcf9f815d6c83182f32f6b33",
+      "normalized_md5": "10f89a184373ae33a5a008b938fe9fce",
+      "joined_normalized_md5": "10f89a184373ae33a5a008b938fe9fce",
+      "filename": "20261117205537_prospect_store_gps_copy.sql",
+      "localSha256": "7d976cdc5e0769456fbbf443f006074602deffe8f0c5ebf28546f38ba8e435d0"
+    },
+    {
+      "version": "20261118202824",
+      "name": "denue_road_origin_alias",
+      "statement_count": 1,
+      "stored_md5": "3691dae0d7618f617b40ac932091a47d",
+      "normalized_md5": "08dbc3320f9818fb32e6b71fde4cdffc",
+      "joined_normalized_md5": "08dbc3320f9818fb32e6b71fde4cdffc",
+      "filename": "20261118202824_denue_road_origin_alias.sql",
+      "localSha256": "7b7e06b7b194fa732559674f12f7600c154aa63562d4cad12f42485a20b099bd"
+    },
+    {
+      "version": "20261124194713",
+      "name": "prospect_quincenal_default_preserve_explicit_calendar",
+      "statement_count": 1,
+      "stored_md5": "c2545543398d770b9ef8ce1c293ec8b6",
+      "normalized_md5": "127d275d19b0a2d6effc4aeaef756447",
+      "joined_normalized_md5": "127d275d19b0a2d6effc4aeaef756447",
+      "filename": "20261124194713_prospect_quincenal_default_preserve_explicit_calendar.sql",
+      "localSha256": "5f2851fd7899fc50fabd781521545fef2b1693f04439011287b3e27c13e0da29"
+    },
+    {
+      "version": "20261126182731",
+      "name": "fixed_route_editor_atomic_permanent_assignment",
+      "statement_count": 1,
+      "stored_md5": "b9591714f3d352da60c809b6a8d8007a",
+      "normalized_md5": "16e112476765096664fc7cb2ef848879",
+      "joined_normalized_md5": "16e112476765096664fc7cb2ef848879",
+      "filename": "20261126182731_fixed_route_editor_atomic_permanent_assignment.sql",
+      "localSha256": "2304a90ce00ff01fe19cc3975be7ab2008504b13d83914f690564f16b19f5764"
+    },
+    {
+      "version": "20261126215800",
+      "name": "audit_route_permissions_active_accounts",
+      "statement_count": 16,
+      "stored_md5": "231589b9a3faa4a8ca20377aa6ce818b",
+      "normalized_md5": "aa2e306f00353fd20804f7d30389265c",
+      "joined_normalized_md5": "dfcccc4cda73abdcd8f63599a84b29c6",
+      "filename": "20261126215800_audit_route_permissions_active_accounts.sql",
+      "localSha256": "d4dd897d02ff5fdcb1e5a89e35ba48a8643aa329c10cc0a4939f1aea652d89ce"
+    },
+    {
+      "version": "20261128191716",
+      "name": "audit_journey_closure_without_load",
+      "statement_count": 4,
+      "stored_md5": "e63afa40af6339d1c97c4958df427d2c",
+      "normalized_md5": "e4dfa50170a6fea6b2d9b3074e6c2268",
+      "joined_normalized_md5": "b8946186f12d829bebd923b8cb79ba4d",
+      "filename": "20261128191716_audit_journey_closure_without_load.sql",
+      "localSha256": "e698459c0f0d161eb8692aba9f2eb1faeb638ba6842dafd4dd94323c2b45fc4d"
+    },
+    {
+      "version": "20261130072716",
+      "name": "loads_confirmation_only",
+      "statement_count": 1,
+      "stored_md5": "3086acfec0087731421085ef24acb3e5",
+      "normalized_md5": "fed1f606af98d4c950a6f016b9f22499",
+      "joined_normalized_md5": "fed1f606af98d4c950a6f016b9f22499",
+      "filename": "20261130072716_loads_confirmation_only.sql",
+      "localSha256": "8d1d577e5b0b2690bac4ad1a82d13049350233e751c67bd7b9a306bc7077b0f8"
+    },
+    {
+      "version": "20261130195115",
+      "name": "journey_liquidation_connection_compare",
+      "statement_count": 1,
+      "stored_md5": "65b21ee87e4109e933350d48f066feb4",
+      "normalized_md5": "5ae931162a230820ef2cd4dfbb3180bd",
+      "joined_normalized_md5": "5ae931162a230820ef2cd4dfbb3180bd",
+      "filename": "20261130195115_journey_liquidation_connection_compare.sql",
+      "localSha256": "316c56140a4d67ec2a9b213855314ccd2e90767b6c1b9dbfecb4b8c695f1c91a"
+    },
+    {
+      "version": "20261130202759",
+      "name": "historical_liquidation_reconciliation",
+      "statement_count": 1,
+      "stored_md5": "a855ebe62b8df10b4d54e5ea9feb53b6",
+      "normalized_md5": "172bedc33c04e49527065ea6b0a6eaaa",
+      "joined_normalized_md5": "172bedc33c04e49527065ea6b0a6eaaa",
+      "filename": "20261130202759_historical_liquidation_reconciliation.sql",
+      "localSha256": "68d6f542b534ca2237ba1d298d081f3225c733f636558b1d920e889887fccf3d"
+    },
+    {
+      "version": "20261130211313",
+      "name": "recover_historical_journeys_without_closure",
+      "statement_count": 1,
+      "stored_md5": "e012168ccddb908d2eb6d6d9e7bda127",
+      "normalized_md5": "a9613f71926f281287e6c4c8c0d7c675",
+      "joined_normalized_md5": "a9613f71926f281287e6c4c8c0d7c675",
+      "filename": "20261130211313_recover_historical_journeys_without_closure.sql",
+      "localSha256": "3989d532b77c4b47def2f97bf26d38d75c32bfb35868d4a46a0137693a9482ed"
+    },
+    {
+      "version": "20261201162809",
+      "name": "connected_production_by_snack_extras_audit",
+      "statement_count": 1,
+      "stored_md5": "848d7efdc8012e4e2ed3ee34469063f2",
+      "normalized_md5": "bbe37d10a8580b3df2a37fb15964bed8",
+      "joined_normalized_md5": "bbe37d10a8580b3df2a37fb15964bed8",
+      "filename": "20261201162809_connected_production_by_snack_extras_audit.sql",
+      "localSha256": "8ded173b5f01f0195858bb0c2a2de571aee504533d0087e17b979f7f3f624daf"
+    },
+    {
+      "version": "20261201162821",
+      "name": "one_day_route_combinations",
+      "statement_count": 1,
+      "stored_md5": "49b2eaae350744b8c70f9e6a0d9a69bc",
+      "normalized_md5": "37aca70fb46259371de45956eada2d7c",
+      "joined_normalized_md5": "37aca70fb46259371de45956eada2d7c",
+      "filename": "20261201162821_one_day_route_combinations.sql",
+      "localSha256": "7612351d1edf42e1ee42e2758122bc83cbb2a151d29e6b9e2c4b04713338c3f8"
+    },
+    {
+      "version": "20261201195257",
+      "name": "authorize_combined_daily_road_routes",
+      "statement_count": 1,
+      "stored_md5": "0e3af5eaa7005704efe07d109f19ce8a",
+      "normalized_md5": "cbea45af7610091b9b046bdd704bcb70",
+      "joined_normalized_md5": "cbea45af7610091b9b046bdd704bcb70",
+      "filename": "20261201195257_authorize_combined_daily_road_routes.sql",
+      "localSha256": "d7f74d4ffc93d700fbe2179749455771a848b689d10b1446b47921678ccbf8d6"
+    },
+    {
+      "version": "20261201195931",
+      "name": "align_combined_prospect_map_coordinates",
+      "statement_count": 1,
+      "stored_md5": "17d36c2d6d5b05320150217895f033b3",
+      "normalized_md5": "fddfb09a7590dc6fa99cf05d1d907fdd",
+      "joined_normalized_md5": "fddfb09a7590dc6fa99cf05d1d907fdd",
+      "filename": "20261201195931_align_combined_prospect_map_coordinates.sql",
+      "localSha256": "42089ee580411ed51f9dc728090df8667cf1da99a83758a415f598dfa8ada94d"
+    },
+    {
+      "version": "20261201204604",
+      "name": "unified_prospector_itinerary_process",
+      "statement_count": 1,
+      "stored_md5": "713e281fb7aa5302a560a57519bf8797",
+      "normalized_md5": "9dc7068cced3995ade98f9a61e4a47f2",
+      "joined_normalized_md5": "9dc7068cced3995ade98f9a61e4a47f2",
+      "filename": "20261201204604_unified_prospector_itinerary_process.sql",
+      "localSha256": "6eb26693190fa32d9e76f2a5d6495cb39ae6b72280eac765b5f30402ccd3e676"
+    },
+    {
+      "version": "20261207191606",
+      "name": "visit_recoveries_combined_compatible",
+      "statement_count": 1,
+      "stored_md5": "f7136f2720dfa87752b1783ae2e64669",
+      "normalized_md5": "fdd8fa428a33583f8581695640ff40d7",
+      "joined_normalized_md5": "fdd8fa428a33583f8581695640ff40d7",
+      "filename": "20261207191606_visit_recoveries_combined_compatible.sql",
+      "localSha256": "45fd8b86dc144d5bc628c77709571cca0a1d26158d02cd9a8ec8dee150eabd17"
+    },
+    {
+      "version": "20261208052311",
+      "name": "visit_lifecycle_review",
+      "statement_count": 23,
+      "stored_md5": "ba7fd20c9e94522886e0f3b9c170701e",
+      "normalized_md5": "a9e48a621df429f99a94d29dd0777cc9",
+      "joined_normalized_md5": "1cff48c422b11838f008c19535aafbc0",
+      "filename": "20261208052311_visit_lifecycle_review.sql",
+      "localSha256": "7cf235191cb32a472c9be4b08951f84d76ae03c2a19699ad7f9e3c21a95000a3"
+    },
+    {
+      "version": "20261208145559",
+      "name": "visit_lifecycle_sealed_metadata",
+      "statement_count": 10,
+      "stored_md5": "97fdff27339cbc8373dd37dbf53dd4a3",
+      "normalized_md5": "8e92708322d0a1e50885e004ad85f24f",
+      "joined_normalized_md5": "5c6a05744e8b592e18f7475b40631ebf",
+      "filename": "20261208145559_visit_lifecycle_sealed_metadata.sql",
+      "localSha256": "584059c181dee4decc908e1520ff014b050ca883680aedee15142e6ce05d67af"
+    }
+  ],
+  "archivePolicy": "Never pass migration-archive to db push. Legacy scripts are historical references, not pending migrations. Reprogramming uses 20261207191606_visit_recoveries_combined_compatible.sql.",
+  "notes": [
+    "The cron migration keeps its two original explanatory comments; executable SQL matches the remote history.",
+    "Normalized hashes remove line-ending/whitespace differences and trailing empty statements only; no SQL strings or logic are rewritten."
+  ]
+}

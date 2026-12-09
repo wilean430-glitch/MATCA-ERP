@@ -21,7 +21,7 @@ async function run(){const{PGlite}=await import('@electric-sql/pglite'),db=new P
  insert into prospector_day_itineraries values('${route}','${seller}','${op}','2026-10-20','{}',now()),('${route}','${seller}','${op}','2026-10-19','{}',now()),('${route}','${seller}','${foreign}','2026-10-20','{}',now()),('${route}','${other}','${foreign}','2026-10-20','{}',now());
  insert into route_daily_orders values('${route}','${seller}','${op}','2026-10-20','{}',true);
  grant usage on schema public,auth,sync_private to authenticated;grant select on all tables in schema public to authenticated;`);
- const sql=fs.readFileSync('supabase/migrations/20261021175032_monitor_prospector_itinerary.sql','utf8');await db.exec(sql);await db.exec(sql);
+ const sql=fs.readFileSync('supabase/migrations/20261021180008_monitor_prospector_itinerary.sql','utf8');await db.exec(sql);await db.exec(sql);
  const actor=async id=>{await db.exec('reset role');await db.query("select set_config('test.actor',$1,false)",[id??'']);await db.exec('set role authenticated');};
  await actor(admin);const result=(await db.query('select operational_monitor_snapshot($1) r',[admin])).rows[0].r;
  assert.equal(result.routePlanningProtocol,1);assert.equal(result.workers.length,1);assert.equal(result.rows.length,4);

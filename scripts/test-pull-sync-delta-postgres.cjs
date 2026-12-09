@@ -4,7 +4,7 @@ const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
 const root = path.resolve(__dirname, '..');
-const migrationPath = 'supabase/migrations/20261015144603_pull_sync_delta.sql';
+const migrationPath = 'supabase/migrations/20261015152918_pull_sync_delta.sql';
 const sqlFile = file => fs.readFileSync(path.join(root, file), 'utf8');
 const tables = [
   'products', 'stores', 'operators', 'user_operator_memberships', 'operator_products',
@@ -95,10 +95,10 @@ async function run() {
       $$ select exists(select 1 from public.user_roles ur join public.roles r on r.id=ur.role_id
         where ur.user_id=auth.uid() and ur.deleted_at is null and r.deleted_at is null and r.name=any(allowed_names)) $$;`);
     // Use the real warehouse DDL/policies and real profile policy migration.
-    const operational = sqlFile('supabase/migrations/20261010081047_sync_operational_contract.sql');
+    const operational = sqlFile('supabase/migrations/20261010140206_sync_operational_contract.sql');
     await db.exec(operational.slice(0, operational.indexOf('create or replace function public.apply_warehouse_batch')) + '\ncommit;');
-    await db.exec(sqlFile('supabase/migrations/20261010082229_sync_profile_permissions.sql'));
-    await db.exec(sqlFile('supabase/migrations/20261010084835_sync_shared_planning.sql'));
+    await db.exec(sqlFile('supabase/migrations/20261011051816_sync_profile_permissions.sql'));
+    await db.exec(sqlFile('supabase/migrations/20261010140220_sync_shared_planning.sql'));
     await db.exec(`alter table public.warehouse_movements add column notes text;
       alter table public.route_receptions add column inventory_returned_at timestamptz, add column inventory_closed_through_at timestamptz;`);
     // The schema fixture contains columns/RLS flags, not pre-Stage-3 policies.
@@ -230,9 +230,9 @@ async function run() {
     check('all 35 sources; six roles, active profile/role gate, team/planning gates and anonymous denial');
 
     await actor(admin, 'postgres');
-    await db.exec(sqlFile('supabase/migrations/20261015161914_sync_device_health.sql'));
-    await db.exec(sqlFile('supabase/migrations/20261015222202_operational_monitor_snapshot.sql'));
-    await db.exec(sqlFile('supabase/migrations/20261016031729_field_location_monitoring.sql'));
+    await db.exec(sqlFile('supabase/migrations/20261015202505_sync_device_health.sql'));
+    await db.exec(sqlFile('supabase/migrations/20261016030234_operational_monitor_snapshot.sql'));
+    await db.exec(sqlFile('supabase/migrations/20261016035620_field_location_monitoring.sql'));
     const monitor = async expected => (await db.query('select public.operational_monitor_snapshot($1) result', [expected])).rows[0].result;
     for (const user of [admin, supervisor]) {
       await actor(user);

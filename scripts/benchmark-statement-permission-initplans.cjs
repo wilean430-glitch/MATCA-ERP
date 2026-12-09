@@ -4,7 +4,7 @@ let source=fs.readFileSync(file,'utf8');
 const anchor='assert.deepEqual(await catalog(), before);';
 if(!source.includes(anchor))throw Error('Fixture anchor changed');
 const benchmark=`
-    const permissionSql=sqlFile('supabase/migrations/20261106203932_statement_permission_initplans.sql');
+    const permissionSql=sqlFile('supabase/migrations/20261106212050_statement_permission_initplans.sql');
     const beforePolicies=(await catalog()).policies;
     const quote=value=>'"'+value.replaceAll('"','""')+'"';
     const stripTime=packet=>{const{snapshotAt,...rest}=packet;return rest;};

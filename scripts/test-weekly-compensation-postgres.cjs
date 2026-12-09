@@ -29,7 +29,7 @@ await sale('2026-10-20',99,{status:'cancelada'});
 const superseded=await sale('2026-10-20',20);await db.query('update sales set superseded_by=$1 where id=$2',[randomUUID(),superseded]);
 await db.query("insert into prospectist_commission_payments values($1,$2,150,150,'Actual payment','2026-10-20T03:12:30Z',$3)",[randomUUID(),seller,admin]);
 await db.query("insert into prospectist_commission_payments values($1,$2,0,191,'Request only','2026-10-21T03:12:30Z',$3)",[randomUUID(),seller,seller]);
-const sql=fs.readFileSync('supabase/migrations/20261022041715_prospectist_weekly_compensation.sql','utf8');await db.exec(sql);
+const sql=fs.readFileSync('supabase/migrations/20261022045451_prospectist_weekly_compensation.sql','utf8');await db.exec(sql);
 const actor=async id=>{await db.exec('reset role');await db.query("select set_config('test.actor',$1,false)",[id??'']);await db.exec('set role authenticated');};
 // Fix the fixture opening week independently of the machine's calendar, before testing immutable records.
 await db.exec('alter table prospectist_compensation_accounts disable trigger immutable_compensation_accounts');

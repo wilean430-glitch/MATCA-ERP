@@ -37,8 +37,8 @@ async function fixture(){
  }
  await db.exec('grant insert,update on public.sales,public.payments,public.movements,public.sale_items to authenticated');
  const read=file=>fs.readFileSync(path.join(__dirname,'../../supabase/migrations',file),'utf8');
- await db.exec(read('20261015050212_sync_visit_domain_contract.sql'));
- await db.exec(read('20261016173212_sync_visit_null_deleted_metadata.sql'));
+ await db.exec(read('20261015052256_sync_visit_domain_contract.sql'));
+ await db.exec(read('20261016173330_sync_visit_null_deleted_metadata.sql'));
  const guard=read('20261117192341_denue_commercial_workspace.sql');const start=guard.indexOf('create or replace function sync_private.guard_additional_journey_visit()');
  await db.exec(guard.slice(start,guard.indexOf('end $$;',start)+8));
  await db.exec('create trigger guard_additional_journey_visit before insert or update on public.visits for each row execute function sync_private.guard_additional_journey_visit()');
@@ -49,7 +49,7 @@ async function fixture(){
  alter table public.seller_journeys add column finished_at timestamptz;`);
  await db.exec(fs.readFileSync(path.join(__dirname,'migrations/guard_sealed_journey_write_20261208.sql'),'utf8'));
  for(const table of ['visits','sales','sale_items','payments','movements','change_headers','change_items','seller_journeys'])await db.exec(`create trigger guard_sealed_journey_write before insert or update or delete on public.${table} for each row execute function sync_private.guard_sealed_journey_write()`);
- const manifest=read('20261016165748_journey_completeness_seal.sql');
+ const manifest=read('20261016221224_journey_completeness_seal.sql');
  await db.exec(manifest.slice(manifest.indexOf('create function sync_private.manifest_time'),manifest.indexOf('create function sync_private.verify_journey_manifest')));
  await db.exec(read('20261208145559_visit_lifecycle_sealed_metadata.sql'));
  async function actor(id,role='authenticated'){await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id||'']);await db.exec('set role '+role);}

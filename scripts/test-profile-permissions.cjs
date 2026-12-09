@@ -34,8 +34,8 @@ async function run(){
     await db.query('insert into public.visits(id,seller_id,store_id,operator_id) values($1,$2,$3,$4),($5,$6,$3,$7)',[visit,seller,store,op,foreignVisit,foreign,other]);
     await db.query('insert into public.sales(id,visit_id,seller_id,store_id,total) values($1,$2,$3,$4,13),($5,$6,$7,$4,26)',[sale,visit,seller,store,foreignSale,foreignVisit,foreign]);
     await db.query('insert into public.sale_items(id,sale_id,quantity) values($1,$2,1),($3,$4,2)',[randomUUID(),sale,randomUUID(),foreignSale]);
-    await db.exec(fs.readFileSync('supabase/migrations/20261010082229_sync_profile_permissions.sql','utf8'));
-    await db.exec(fs.readFileSync('supabase/migrations/20261011052357_sync_production_demand_projection.sql','utf8'));
+    await db.exec(fs.readFileSync('supabase/migrations/20261011051816_sync_profile_permissions.sql','utf8'));
+    await db.exec(fs.readFileSync('supabase/migrations/20261011052603_sync_production_demand_projection.sql','utf8'));
     await db.query("update public.sales set status='cobrada',sold_at=now()");
     const actor=async user=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user]);await db.exec('set role authenticated');};
     for(const user of [seller,supervisor,partner]){

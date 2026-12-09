@@ -7,11 +7,11 @@ async function run() {
   const { PGlite } = await import('@electric-sql/pglite');
   const db = new PGlite();
   const seller=randomUUID(),store=randomUUID(),operator=randomUUID();
-  const basePath=path.join(__dirname,'../supabase/migrations/20261015050212_sync_visit_domain_contract.sql');
+  const basePath=path.join(__dirname,'../supabase/migrations/20261015052256_sync_visit_domain_contract.sql');
   const base=fs.readFileSync(basePath,'utf8');
   const baseHash=createHash('sha256').update(base).digest('hex');
   const followup=fs.readFileSync(path.join(__dirname,
-    '../supabase/migrations/20261015052910_sync_visit_legacy_attempts_json.sql'),'utf8');
+    '../supabase/migrations/20261015053144_sync_visit_legacy_attempts_json.sql'),'utf8');
   try {
     await db.exec(`
       create role anon; create role authenticated;

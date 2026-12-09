@@ -7,8 +7,8 @@ const extra=`
     const candidate=sqlFile('outputs/history-sync-review-20261108/rejected-batch-permissions.sql');
     const rollbackSql=sqlFile('outputs/history-sync-review-20261108/rollback.sql');
     // Use the current published snapshot body and permission InitPlans.
-    await db.exec(sqlFile('supabase/migrations/20261108060506_sync_snapshot_store_locations_once.sql'));
-    await db.exec(sqlFile('supabase/migrations/20261106203932_statement_permission_initplans.sql'));
+    await db.exec(sqlFile('supabase/migrations/20261108060805_sync_snapshot_store_locations_once.sql'));
+    await db.exec(sqlFile('supabase/migrations/20261106212050_statement_permission_initplans.sql'));
     // Local-only DML probes get real table grants; production grants never change.
     await db.exec('grant insert,update,delete on public.sale_items,public.sales to authenticated');
     const danglingSale=await insert('sales',{visit_id:randomUUID(),seller_id:seller,store_id:own.store.id,seller_operator_id:op,total:1});

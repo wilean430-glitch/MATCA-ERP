@@ -7,7 +7,7 @@ let source=fs.readFileSync(file,'utf8');
 const anchor='assert.deepEqual(await catalog(), before);';
 if(!source.includes(anchor))throw Error('Snapshot suite anchor changed; refusing partial coverage');
 const extra=`
-    const permissionSql=sqlFile('supabase/migrations/20261106203932_statement_permission_initplans.sql');
+    const permissionSql=sqlFile('supabase/migrations/20261106212050_statement_permission_initplans.sql');
     const permissionCatalogBefore=await catalog();
     const permissionCases=[[admin,true,true],[supervisor,true,false],[seller,false,false],[colleague,false,false],[foreign,false,false],[production,false,true],[partner,false,false]];
     const withoutTimestamp=snapshot=>{const{snapshotAt,...rest}=snapshot;return rest;};

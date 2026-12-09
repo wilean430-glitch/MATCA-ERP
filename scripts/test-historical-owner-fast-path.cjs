@@ -2,7 +2,7 @@ const fs=require('node:fs'),path=require('node:path'),Module=require('node:modul
 const file=path.join(__dirname,'test-historical-permission-sets.cjs');
 let source=fs.readFileSync(file,'utf8');
 function replace(old,value){assert.equal(source.split(old).length,2,'Regression harness anchor changed: '+old);source=source.replace(old,()=>value);}
-replace('outputs/history-sync-review-20261108/rejected-batch-permissions.sql','supabase/migrations/20261108062017_historical_owner_permission_fast_path.sql');
+replace('outputs/history-sync-review-20261108/rejected-batch-permissions.sql','supabase/migrations/20261108062253_historical_owner_permission_fast_path.sql');
 replace("    const rollbackSql=sqlFile('outputs/history-sync-review-20261108/rollback.sql');",
   "    const rollbackSql=(await db.query(\"select pg_get_functiondef('sync_private.can_sell(uuid,uuid)'::regprocedure) definition\")).rows[0].definition+';';");
 const start=source.indexOf('    const {policies:oldPolicies'),end=source.indexOf('    for(let i=0;i<actors.length;i++)');

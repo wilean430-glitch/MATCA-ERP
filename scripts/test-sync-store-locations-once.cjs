@@ -5,7 +5,7 @@ const anchor='assert.deepEqual(await catalog(), before);';
 if(source.split(anchor).length!==2)throw Error('Fixture anchor changed');
 const extra=`
     const oldSql=sqlFile('outputs/sync-server-review-20261108/rollback.sql');
-    const optimizedSql=sqlFile('supabase/migrations/20261108060506_sync_snapshot_store_locations_once.sql');
+    const optimizedSql=sqlFile('supabase/migrations/20261108060805_sync_snapshot_store_locations_once.sql');
     await db.exec(oldSql);
     const withoutTime=({snapshotAt,...rest})=>rest;
     const cases=[[admin,true,true],[supervisor,true,false],[seller,false,false],[colleague,false,false],[foreign,false,false],[production,false,true],[partner,false,false]];
@@ -34,7 +34,7 @@ const extra=`
     assert.equal(metadataNew.prosecdef,false);assert.equal(metadataNew.provolatile,'s');assert(metadataNew.proconfig.includes('row_security=on'));
     check('request-local shared locations: exact packets for seven role/operator scopes, quiet manifests, multiple locations, child deletion and unchanged security catalog');
     if(process.env.MATCA_LOCATION_BENCH==='1'){
-      await db.exec(sqlFile('supabase/migrations/20261106203932_statement_permission_initplans.sql'));
+      await db.exec(sqlFile('supabase/migrations/20261106212050_statement_permission_initplans.sql'));
       await db.query("insert into public.stores(id,name,owner_operator_id) select md5('bench-store-'||i)::uuid,'Synthetic benchmark store',$1::uuid from generate_series(1,120) i",[op]);
       await db.query("insert into public.store_locations(id,store_id,address) select md5('bench-location-'||i)::uuid,md5('bench-store-'||i)::uuid,'Synthetic benchmark address' from generate_series(1,120) i");
       await db.query("insert into public.route_stores(id,store_id,route_id,is_active) select md5('bench-stop-'||r||'-'||i)::uuid,md5('bench-store-'||i)::uuid,r,true from unnest($1::uuid[]) r cross join generate_series(1,120) i",[[own.route.id,team.route.id]]);

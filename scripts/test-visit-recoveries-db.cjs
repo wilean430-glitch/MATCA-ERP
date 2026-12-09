@@ -10,9 +10,9 @@ async function run(){
     alter table routes add column name text; alter table user_profiles add column display_name text,add column full_name text;
     create table store_locations(id uuid,store_id uuid,deleted_at timestamptz);
     grant select on store_locations to authenticated;`);
-  const trial=fs.readFileSync('supabase/migrations/20261020201208_prospect_trial_review.sql','utf8');
+  const trial=fs.readFileSync('supabase/migrations/20261020204446_prospect_trial_review.sql','utf8');
   await db.exec(trial.slice(trial.indexOf('create or replace function sync_private.guard_prospect_trial_review()'),trial.indexOf('drop trigger if exists guard_prospect_trial_review')));
-  await db.exec(fs.readFileSync('supabase/migrations/20261103230432_visit_recovery_requests.sql','utf8'));
+  await db.exec(fs.readFileSync('supabase/migration-archive/superseded/20261103230432_visit_recovery_requests.sql','utf8'));
   const dates=(await db.query("select ((clock_timestamp() at time zone 'America/Mexico_City')::date-1)::text yesterday,((clock_timestamp() at time zone 'America/Mexico_City')::date)::text tomorrow")).rows[0];
   const days=['domingo','lunes','martes','miercoles','jueves','viernes','sabado'];const weekday=d=>days[new Date(d+'T12:00:00Z').getUTCDay()];
   const target=randomUUID(); await db.query('update routes set visit_day=$1 where id=$2',[weekday(dates.yesterday),route]);
