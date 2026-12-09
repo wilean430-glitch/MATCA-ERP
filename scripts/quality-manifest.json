@@ -1234,6 +1234,26 @@
       ],
       "timeoutMs": 180000,
       "critical": true
+    },
+    {
+      "id": "historical-stock-review",
+      "file": "scripts/test-historical-stock-review.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales"
+      ],
+      "critical": true
+    },
+    {
+      "id": "historical-review-client",
+      "file": "scripts/test-historical-review-client.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "offline"
+      ],
+      "critical": true
     }
   ]
 }

@@ -17,6 +17,17 @@ const fingerprint=page=>page.evaluate(async()=>JSON.stringify(await Promise.all(
 async function review(page){await page.goto(origin+'/admin');await page.getByRole('button',{name:'Revisar visita',exact:true}).click();}
 async function fillReview(page){await page.getByLabel('Motivo del cierre').fill('Revisado: el trabajador terminó y confirmó su sincronización.');await page.getByRole('checkbox').check();}
 try{
+ await test('stock-gap acknowledgement and separate administrative journey ending preserve finance',async page=>{
+  await page.goto(origin+'/admin?case=stock-gap');await page.getByRole('button',{name:'Revisar visita',exact:true}).click();const before=await fingerprint(page);
+  await page.getByLabel('Motivo del cierre').fill('Revisado: falta constancia antigua de salidas; no se inventan piezas.');
+  await page.getByLabel('Confirmé con el trabajador').check();const button=page.getByRole('button',{name:'Confirmar cierre antiguo',exact:true});assert(await button.isDisabled());
+  await page.getByLabel('Entiendo que el faltante').check();assert(!(await button.isDisabled()));await button.click();
+  await page.getByText('Visita antigua cerrada. Sus ventas, cobros y movimientos quedaron iguales.',{exact:true}).waitFor();assert.equal(await fingerprint(page),before);
+  await page.getByRole('button',{name:'Revisar fin de jornada anterior',exact:true}).click();await page.getByLabel('Motivo del fin de jornada').fill('Se termina el período anterior; entrega y faltante siguen pendientes.');
+  await page.getByLabel('Confirmé que el celular de origen').check();await page.screenshot({path:'outputs/visit-lifecycle/stock-gap-review.png',fullPage:true});
+  await page.getByRole('button',{name:'Terminar jornada sin liquidar',exact:true}).click();await page.getByText(/Jornada anterior terminada administrativamente/).waitFor();assert.equal(await fingerprint(page),before);
+  assert.equal(await page.evaluate(async()=>(await window.qaDb.sellerJourneys.toArray())[0].status),'completed');
+ });
  for(const width of [390,320,1440])await test('review reason, origin confirmation, audit and unchanged finance',async page=>{
   await review(page);const before=await fingerprint(page),confirm=page.getByRole('button',{name:'Confirmar cierre antiguo',exact:true});assert(await confirm.isDisabled());
   await fillReview(page);await page.screenshot({path:'outputs/visit-lifecycle/admin-'+width+'.png',fullPage:true});await confirm.evaluate(b=>{b.click();b.click();});
