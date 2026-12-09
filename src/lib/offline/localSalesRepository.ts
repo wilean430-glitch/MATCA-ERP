@@ -445,6 +445,8 @@ export async function applySaleToInventoryIfNeeded(saleId: string, actor: string
     id: saleId,
     inventory_applied_at: inventoryResult.appliedAt,
     inventory_movement_ids: inventoryResult.movementIds,
+    inventory_source: inventorySource,
+    ...(inventorySource === 'seller' ? { seller_stock_confirmation_required: true, seller_stock_confirmed_at: null } : {}),
   });
 
   return {

@@ -1245,6 +1245,19 @@
       ],
       "critical": true,
       "timeoutMs": 120000
+    },
+    {
+      "id": "seller-stock-sync",
+      "file": "scripts/test-seller-stock-sync.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales",
+        "synchronization",
+        "offline"
+      ],
+      "critical": true,
+      "timeoutMs": 120000
     }
   ]
 }

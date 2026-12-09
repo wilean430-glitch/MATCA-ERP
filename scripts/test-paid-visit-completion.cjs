@@ -197,6 +197,8 @@ async function run() {
     assert.equal(sync.length, 1);
     assert.equal((await db.inventory.get(stock)).quantity, 8);
     assert.ok((await db.sales.get(sale)).inventory_applied_at);
+    assert.equal((await db.sales.get(sale)).seller_stock_confirmation_required, true, 'offline consumption requires server stock confirmation');
+    assert.equal((await db.sales.get(sale)).seller_stock_confirmed_at, null, 'offline work never pretends server acknowledgement');
     assert.equal(await db.inventoryApplications.count(), 1);
     const movementRows = (await db.syncQueue.toArray()).filter(row => row.entityName === 'inventory');
     assert.equal(movementRows.length, 1);

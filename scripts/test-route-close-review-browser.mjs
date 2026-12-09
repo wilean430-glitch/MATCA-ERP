@@ -64,7 +64,7 @@ try{
   await page.waitForFunction(()=>window.qaCloses===1);assert.equal(await page.evaluate(()=>window.qaSent.length),0);
  });
  await test('zero pending skips questionnaire and existing close error stays visible',async page=>{
-  await page.goto(origin+'/dia',{waitUntil:'networkidle'});await page.evaluate(()=>{window.qaVisits=window.qaStops.map(s=>({id:'v-'+s.store_id,store_id:s.store_id,seller_id:window.qaJourney.seller_id,operator_id:window.qaJourney.operator_id,status:'cerrada',final_outcome:'SIN_VENTA',created_at:new Date().toISOString(),arrival_at:new Date().toISOString(),departure_at:new Date().toISOString()}));window.qaCloseError=true;});
+  await page.goto(origin+'/dia',{waitUntil:'networkidle'});await page.evaluate(()=>{window.qaVisits=window.qaStops.map(s=>({id:'v-'+s.store_id,store_id:s.store_id,seller_id:window.qaJourney.seller_id,operator_id:window.qaJourney.operator_id,status:'cerrada',final_outcome:'SIN_VENTA',created_at:window.qaJourney.started_at,arrival_at:window.qaJourney.started_at,departure_at:window.qaJourney.started_at}));window.qaCloseError=true;});
   await page.getByRole('button',{name:'Terminar jornada',exact:true}).click();const dialog=page.getByRole('dialog');await dialog.getByRole('button',{name:'Confirmar cierre de jornada',exact:true}).click();
   await dialog.getByRole('alert').filter({hasText:'visita actual en curso'}).waitFor();assert.equal(await dialog.getByRole('checkbox').count(),0);assert.equal(await page.evaluate(()=>window.qaSent.length),0);
  });

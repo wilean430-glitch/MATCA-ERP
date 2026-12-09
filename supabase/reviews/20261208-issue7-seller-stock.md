@@ -1,6 +1,6 @@
 # Issue 7: diagnóstico y diseño de stock por camioneta
 
-**Estado: propuesta para revisión, NO parche funcional.** Se alcanzó la condición de parada del punto 5 del Issue: la garantía requiere una migración nueva. No se creó ni aplicó ninguna. La aprobación de este PR documental no autoriza esa migración ni declara solucionada la falta de validación.
+**Diagnóstico inicial (histórico).** La implementación candidata autorizada después se describe en [el informe de implementación](20261209-issue7-seller-stock-implementation.md); todavía no se aplica ni despliega. Estado al emitir este diagnóstico: propuesta para revisión, NO parche funcional. Se alcanzó la condición de parada del punto 5 del Issue: la garantía requiere una migración nueva. No se creó ni aplicó ninguna. La aprobación de este PR documental no autoriza esa migración ni declara solucionada la falta de validación.
 
 Base: be7d9150320195db934c2dd9e2e071092ff025e5. Rama: fix/validar-stock-venta-20261209.
 

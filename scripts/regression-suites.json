@@ -109,5 +109,6 @@
   "test-route-close-review.cjs",
   "test-visit-lifecycle.cjs",
   "test-visit-lifecycle-postgres.cjs",
-  "test-seller-stock-postgres.cjs"
+  "test-seller-stock-postgres.cjs",
+  "test-seller-stock-sync.cjs"
 ]

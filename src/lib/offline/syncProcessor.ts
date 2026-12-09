@@ -76,7 +76,7 @@ export const syncEntities = [
 
 type SyncEntityName = (typeof syncEntities)[number]['entityName'];
 const syncOrder = new Map(syncEntities.map((entity, index) => [entity.entityName, index]));
-const internalColumns = new Set(['local_id', 'remote_id', 'sync_status', 'sync_error', 'created_offline_at', 'updated_offline_at', 'document_evidence_only', 'document_evidence_synced_signature', 'server_updated_at', 'sync_actor_user_id', 'sync_source_user_id', 'sync_source_scope', 'sync_unavailable_at']);
+const internalColumns = new Set(['local_id', 'remote_id', 'sync_status', 'sync_error', 'created_offline_at', 'updated_offline_at', 'document_evidence_only', 'document_evidence_synced_signature', 'seller_stock_confirmation_required', 'seller_stock_confirmed_at', 'inventory_source', 'server_updated_at', 'sync_actor_user_id', 'sync_source_user_id', 'sync_source_scope', 'sync_unavailable_at']);
 const localIdPrefixes = /^(visit|sale|payment|change|inventory|route)_/;
 const remoteColumnCache = new Map<string, Set<string>>();
 const localAuthoritativeFieldsByEntity: Record<string, string[]> = {
@@ -676,7 +676,9 @@ async function getRemotePayload(record: SyncQueueRecord) {
     throw syncConflict('El servidor aun no admite verificar jornadas completas. El cierre sigue guardado; no se envio sin su lista de comprobacion.');
   }
   const localRecord = await getLocalRecordForPayload(record);
-  const merged = mergeRemotePayload(record, localRecord);
+  const fullStockSale = record.entityName === 'sale' && record.payload.document_evidence_only
+    && await needsSellerStockConfirmation(localRecord, await offlineDb.syncQueue.toArray());
+  const merged = mergeRemotePayload(fullStockSale ? { ...record, payload: { ...record.payload, document_evidence_only: false } } : record, localRecord);
   if (record.entityName === 'visit') {
     // Administrative closure metadata belongs exclusively to the reviewed server RPC.
     delete merged.administrative_closed_at;
@@ -1502,9 +1504,12 @@ async function sendCommercialRecord(record: SyncQueueRecord, payload: Record<str
   };
   const id = String(record.payload.remote_id ?? payload.id);
   const existing = await readById(id);
+  const stockSale = record.entityName === 'sale' ? await getLocalRecordForPayload(record) : null;
+  const pendingSellerStock = await needsSellerStockConfirmation(stockSale, await offlineDb.syncQueue.toArray());
+  if (pendingSellerStock && (existing?.deleted_at || existing?.superseded_by)) throw syncConflict('La venta original fue retirada. Se conserva su salida de inventario para revisión.');
   // Older releases queued complete, already-synced headers to recover print proof.
   // They must not resubmit historical item aliases as a financial edit.
-  if (record.entityName === 'sale' && !record.payload.document_evidence_only && existing
+  if (record.entityName === 'sale' && !pendingSellerStock && !record.payload.document_evidence_only && existing
     && !existing.deleted_at && !existing.superseded_by && record.payload.sync_status === 'synced'
     && Object.keys(getSaleDocumentEvidence(payload)).length
     && ['visit_id', 'store_id', 'seller_id', 'seller_operator_id', 'subtotal', 'discount_total', 'total', 'status', 'sale_type']
@@ -1522,7 +1527,7 @@ async function sendCommercialRecord(record: SyncQueueRecord, payload: Record<str
       record.payload = documentPayload;
     }
   }
-  if (record.entityName === 'sale' && (record.payload.document_evidence_only ||
+  if (record.entityName === 'sale' && !pendingSellerStock && (record.payload.document_evidence_only ||
     (existing?.superseded_by && Object.keys(getSaleDocumentEvidence(payload)).length > 0))) {
     let target = existing;
     const seen = new Set<string>();
@@ -1581,6 +1586,70 @@ async function sendCommercialRecord(record: SyncQueueRecord, payload: Record<str
   throw buildSyncError(record, endpoint, payload, error);
 }
 
+async function needsSellerStockConfirmation(sale: Record<string, unknown> | null, queue: SyncQueueRecord[]) {
+  if (!sale) return false;
+  const ids = Array.isArray(sale.inventory_movement_ids) ? sale.inventory_movement_ids.map(String) : [];
+  const matches = (row: SyncQueueRecord, id: string) => [row.localId, row.payload.id, row.payload.remote_id].some(alias => alias && String(alias) === id);
+  const rows = queue.filter(row => ids.some(id => matches(row, id)));
+  if (rows.some(row => row.entityName === 'inventory' && row.status !== 'synced' && row.payload.reason === 'SALIDA_VENTA_VENDEDOR')) return true;
+  if (sale.seller_stock_confirmation_required === true && !sale.seller_stock_confirmed_at) return true;
+  if (sale.seller_stock_confirmed_at || sale.inventory_source === 'warehouse') return false;
+  if (!ids.length) return false;
+  if (ids.every(id => rows.some(row => matches(row, id) && row.entityName === 'inventory'
+    && row.status === 'synced' && row.payload.reason === 'SALIDA_VENTA_VENDEDOR'))) return false;
+  if (ids.every(id => rows.some(row => matches(row, id) && row.payload.reason === 'SALIDA_VENTA_DIRECTA'))) return false;
+  for (const alias of [...new Set([sale.local_id, sale.id, sale.remote_id].filter(Boolean).map(String))]) {
+    const application = await offlineDb.inventoryApplications.get('sale:' + alias);
+    if (!application?.signature) continue;
+    try {
+      const signature: unknown = JSON.parse(String(application.signature));
+      if (Array.isArray(signature) && typeof signature[0] === 'string' && signature[0].startsWith('warehouse:')) return false;
+    } catch { /* A malformed legacy proof never authorizes unguarded consumption. */ }
+  }
+  // Old completed sales without their movement intents require review; unknown is not warehouse.
+  return true;
+}
+
+async function remotePacketPayload(record: SyncQueueRecord, packetParentField?: string) {
+  const payload = await getRemotePayload(record);
+  for (const dependency of dependenciesByEntity[record.entityName] ?? []) {
+    if (dependency.field === packetParentField) continue;
+    const value = payload[dependency.field];
+    if (!value) continue;
+    const parent = await findLocalRecord(dependency.parentLocalTable, String(value));
+    if (!parent) continue;
+    if (!parent.remote_id) throw syncConflict('Falta confirmar una referencia del inventario. El paquete completo sigue guardado.');
+    payload[dependency.field] = String(parent.remote_id);
+  }
+  return payload;
+}
+
+async function sellerStockPacket(sale: Record<string, unknown> | null, payload: Record<string, unknown>, queue: SyncQueueRecord[], owner: string | null) {
+  if (!await needsSellerStockConfirmation(sale, queue)) return null;
+  const ids = Array.isArray(sale!.inventory_movement_ids) ? sale!.inventory_movement_ids.map(String) : [];
+  if (!ids.length || new Set(ids).size !== ids.length || payload.status === 'cancelada') {
+    throw syncConflict('Falta la salida completa de inventario de esta venta. Se conserva en el teléfono para revisar.');
+  }
+  const packet: Array<{ queued: SyncQueueRecord; payload: Record<string, unknown> }> = [];
+  for (const id of ids) {
+    const rows = queue.filter(row => row.entityName === 'inventory'
+      && [row.localId, row.payload.id, row.payload.remote_id].some(alias => alias && String(alias) === id));
+    const row = rows.find(item => item.status !== 'synced') ?? rows[0];
+    if (!row || row.errorMessage?.includes('SYNC_RECOVERY_REVIEW') && !manualRecoveryReview
+      || !owner || await getSyncRecordOwner(row) !== owner) {
+      throw syncConflict('La salida de inventario está incompleta o requiere revisión de su autor. La venta sigue guardada.');
+    }
+    const movement = await remotePacketPayload(row);
+    if (movement.reason !== 'SALIDA_VENTA_VENDEDOR' || movement.seller_id !== payload.seller_id
+      || movement.visit_id !== payload.visit_id || movement.store_id !== payload.store_id
+      || !Number.isSafeInteger(Number(movement.quantity)) || Number(movement.quantity) >= 0) {
+      throw syncConflict('La salida de inventario no coincide con el vendedor o la tienda de esta venta. No se envió un descuento parcial.');
+    }
+    packet.push({ queued: row, payload: movement });
+  }
+  return packet;
+}
+
 async function sendAtomicSale(record: SyncQueueRecord, payload: Record<string, unknown>, endpoint: string, existingId?: string) {
   const local = await getLocalRecordForPayload(record);
   if (payload.status === 'cancelada') {
@@ -1630,17 +1699,26 @@ async function sendAtomicSale(record: SyncQueueRecord, payload: Record<string, u
     }
     const child: SyncQueueRecord = queued ?? { ...record, id: undefined, localId: String(item.local_id),
       entityName: 'sale_item', tableName: 'sale_items', payload: { ...item } };
-    const itemPayload = await getRemotePayload(child);
+    const itemPayload = await remotePacketPayload(child, 'sale_id');
     itemPayload.sale_id = payload.id;
     details.push({ local: item, queued: child, payload: itemPayload });
   }
   assertSyncSession();
-  const rpc = existingId ? 'update_sale_with_items' : 'create_sale_with_items';
+  const stock = await sellerStockPacket(local, payload, queue, owner);
+  const rpc = stock ? 'commit_seller_sale_with_items' : existingId ? 'update_sale_with_items' : 'create_sale_with_items';
   const { data, error } = await supabase.rpc(rpc, { p_sale: payload, p_items: details.map(detail => detail.payload),
+    ...(stock ? { p_movements: stock.map(row => row.payload) } : {}),
     ...(existingId ? { p_expected_version: record.payload.server_updated_at ?? local?.server_updated_at ?? null,
       p_expected_items: allItems.filter(item => item.remote_id && item.server_updated_at && !item.superseded_by)
         .map(item => ({ id: item.remote_id, updated_at: item.server_updated_at })) } : {}) });
+  if (error && stock && error.code === 'PGRST202') throw syncConflict('La validación del inventario de la camioneta está pendiente de habilitar en el servidor. Tu venta y sus piezas siguen guardadas para reintentar.');
   if (error) throw buildSyncError(record, `/rest/v1/rpc/${rpc}`, payload, error);
+  const stockAck = data?.movement_ids as Array<{ id: string; created_at: string }> | undefined;
+  if (stock && (!Array.isArray(stockAck) || stockAck.length !== stock.length
+    || new Set(stockAck.map(row => row.id)).size !== stock.length
+    || stock.some(row => !stockAck.some(ack => ack.id === row.payload.id && Number.isFinite(Date.parse(ack.created_at)))))) {
+    throw syncConflict('El servidor no confirmó todas las salidas de inventario. La venta se conserva para reintentar sin duplicarla.');
+  }
   const accepted = data?.item_ids as Array<{ id: string; product_id: string; updated_at: string }> | undefined;
   if (!data?.id || !data?.updated_at || !Array.isArray(accepted) || accepted.length !== details.length
     || new Set(accepted.map(item => item.product_id)).size !== details.length
@@ -1652,6 +1730,36 @@ async function sendAtomicSale(record: SyncQueueRecord, payload: Record<string, u
   const headerBinding = { remote_id: String(data.id), server_updated_at: String(data.updated_at) };
   await offlineDb.transaction('rw', offlineDb.sales, offlineDb.saleItems, offlineDb.syncQueue, async () => {
     assertSyncSession();
+    if (stock) {
+      for (const row of stock) {
+        const latest = row.queued.id ? await offlineDb.syncQueue.get(row.queued.id) : null;
+        if (!latest || (latest.revision ?? 0) !== (row.queued.revision ?? 0)
+          || JSON.stringify(latest.payload) !== JSON.stringify(row.queued.payload)) {
+          throw syncConflict('La salida local cambió mientras el servidor respondía. Se conservó para conciliar sin perder la modificación.');
+        }
+      }
+      const currentSale = local ? await offlineDb.sales.get(String(local.local_id)) : null;
+      if (!currentSale || [...new Set([...Object.keys(local!), ...Object.keys(currentSale)])].some(key =>
+        !['sync_status','sync_error'].includes(key) && JSON.stringify(currentSale[key]) !== JSON.stringify(local![key]))) {
+        throw syncConflict('La venta cambió mientras se confirmaba el inventario. Se conservó la modificación local para revisar.');
+      }
+      for (const detail of details) {
+        const latest = await offlineDb.saleItems.get(String(detail.local.local_id));
+        const intent = detail.queued.id ? await offlineDb.syncQueue.get(detail.queued.id) : null;
+        if (!latest || [...new Set([...Object.keys(detail.local), ...Object.keys(latest)])].some(key =>
+          !['sync_status','sync_error'].includes(key) && JSON.stringify(latest[key]) !== JSON.stringify(detail.local[key]))
+          || detail.queued.id && (!intent || (intent.revision ?? 0) !== (detail.queued.revision ?? 0)
+            || JSON.stringify(intent.payload) !== JSON.stringify(detail.queued.payload))) {
+          throw syncConflict('Los productos cambiaron mientras se confirmaba la salida. Se conservó la modificación local sin darla por sincronizada.');
+        }
+      }
+      for (const row of stock) {
+        const acknowledged = stockAck!.find(ack => ack.id === row.payload.id)!;
+        await updateQueuedPayload(row.queued, { ...row.queued.payload, remote_id: acknowledged.id, server_updated_at: acknowledged.created_at });
+        await markSyncRecordSynced(row.queued);
+      }
+      await offlineDb.sales.update(String(local!.local_id), { seller_stock_confirmed_at: String(data.updated_at) });
+    }
     // A child can send the complete packet too. Its acknowledgement must advance
     // the parent version without replacing financial edits made during the call.
     const latestHeader = local ? await offlineDb.sales.get(String(local.local_id)) : null;
