@@ -1236,6 +1236,36 @@
       "critical": true
     },
     {
+      "id": "historical-stock-review",
+      "file": "scripts/test-historical-stock-review.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales"
+      ],
+      "critical": true
+    },
+    {
+      "id": "historical-review-client",
+      "file": "scripts/test-historical-review-client.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "offline"
+      ],
+      "critical": true
+    },
+    {
+      "id": "historical-incomplete-records",
+      "file": "scripts/test-historical-incomplete-records.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales"
+      ],
+      "critical": true
+    },
+    {
       "id": "seller-stock-postgres",
       "file": "scripts/test-seller-stock-postgres.cjs",
       "categories": [
@@ -1255,6 +1285,28 @@
         "sales",
         "synchronization",
         "offline"
+      ],
+      "critical": true,
+      "timeoutMs": 120000
+    },
+    {
+      "id": "seller-stock-concurrency",
+      "file": "scripts/test-seller-stock-concurrency.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales"
+      ],
+      "critical": true,
+      "timeoutMs": 120000
+    },
+    {
+      "id": "seller-stock-historical-compatibility",
+      "file": "scripts/test-seller-stock-historical-compatibility.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales"
       ],
       "critical": true,
       "timeoutMs": 120000

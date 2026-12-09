@@ -3,9 +3,9 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { randomUUID } = require('node:crypto');
 
-async function fixture() {
+async function fixture(options = {}) {
   const { PGlite } = await import('@electric-sql/pglite');
-  const db = new PGlite();
+  const db = options.db || new PGlite();
   const seller = randomUUID(), admin = randomUUID(), outsider = randomUUID(), operator = randomUUID();
   const visitId = randomUUID(), store = randomUUID(), product = randomUUID(), secondProduct = randomUUID();
   const saleId = randomUUID();

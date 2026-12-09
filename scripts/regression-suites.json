@@ -109,6 +109,11 @@
   "test-route-close-review.cjs",
   "test-visit-lifecycle.cjs",
   "test-visit-lifecycle-postgres.cjs",
+  "test-historical-stock-review.cjs",
+  "test-historical-review-client.cjs",
+  "test-historical-incomplete-records.cjs",
   "test-seller-stock-postgres.cjs",
-  "test-seller-stock-sync.cjs"
+  "test-seller-stock-sync.cjs",
+  "test-seller-stock-concurrency.cjs",
+  "test-seller-stock-historical-compatibility.cjs"
 ]

@@ -2086,6 +2086,10 @@ export function VisitPage() {
       if (result.message) alert(result.message);
     } catch (error) {
       if (mutationIdentity.userId !== getSyncIdentity().userId || mutationIdentity.generation !== getSyncIdentity().generation) return;
+      if ((error as {code?: string})?.code === 'PREVIOUS_JOURNEY_OPEN') {
+        setVisitStartNotice('La jornada anterior sigue abierta y bloquea nuevas visitas en todas las tiendas. Revisa primero sus visitas y después termina esa jornada, sin borrar ventas ni cobros.');
+        return;
+      }
       if ((error as {code?: string})?.code === 'VISIT_ALREADY_OPEN') {
         await loadVisit();
         setVisitStartNotice('Se recuperó la visita que ya estaba abierta. Puedes continuar sin duplicarla.');
@@ -2204,6 +2208,7 @@ export function VisitPage() {
   return (
     <div className="visit-page" style={pageStyle}>
       {screenState === 'STORE_INFO' && visitStartNotice && <section style={panelStyle}><p role="status">{visitStartNotice}</p>
+        {visitStartNotice.includes('jornada anterior')&&(['Administrador','Supervisor'].includes(primaryRole??'')?<button type="button" style={secondaryButtonStyle} onClick={()=>navigate('/visitas/antiguas?sellerId='+user?.id)}>Revisar visitas y jornada anterior</button>:<p>Pide a Administración o Supervisión revisar tus visitas y terminar la jornada anterior.</p>)}
         {!domainVisit && <button type="button" style={secondaryButtonStyle} onClick={() => void loadVisit()}>Reintentar recuperar visita</button>}</section>}
       <RepeatVisitDialog open={newVisitDialogOpen} busy={saving} onCancel={() => setNewVisitDialogOpen(false)} onConfirm={() => {
         if (!domainVisit || saving) return;

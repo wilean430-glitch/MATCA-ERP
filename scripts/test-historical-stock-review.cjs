@@ -1,0 +1,48 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),{randomUUID}=require('node:crypto');
+const {historicalFixture:fixture}=require('./fixtures/historical-review-postgres.cjs');
+async function run(){const f=await fixture();try{
+const v=await f.visit({route_id:null,domain_state:null});await f.finance(v);await f.actor(null,'postgres');await f.db.query('delete from public.movements where visit_id=$1',[v.id]);
+const sale=(await f.db.query('select id from public.sales where visit_id=$1',[v.id])).rows[0].id;
+await f.db.query('delete from public.sale_items where sale_id=$1',[sale]);
+for(const quantity of [3,4,5,6,7,8])await f.insert('sale_items',{id:randomUUID(),sale_id:sale,product_id:randomUUID(),quantity,unit_price:13,discount_amount:0,subtotal:quantity*13});
+await f.db.query('update public.sales set subtotal=429,total=429 where id=$1',[sale]);await f.db.query('update public.payments set amount=429 where visit_id=$1',[v.id]);
+const before=await f.fingerprints();await f.actor(f.ids.admin);let row=(await f.command('snapshot',{seller_id:f.ids.seller})).rows.find(r=>r.visit.id===v.id);
+assert.equal(row.stock_review?.code,'missing_sale_movements','snapshot must explain the actual missing stock evidence');
+const body={visit_id:v.id,review_token:row.review_token,reason:'Revisado: origen sincronizado y faltante histórico conservado.',origin_device_confirmed:true};
+await assert.rejects(f.command('close',body),/Confirma.*faltante/);
+const r=await f.command('close',{...body,stock_gap_confirmed:true});assert.equal(r.closure.evidence.stock_review.code,'missing_sale_movements');assert.equal(r.closure.evidence.sale_items.length,6);assert.equal(r.closure.evidence.sales[0].total,429);assert.equal(r.closure.evidence.payments[0].amount,429);assert.equal(r.closure.after_visit.final_outcome,null);assert.equal(r.closure.after_visit.departure_at,null);
+assert.deepEqual(await f.fingerprints(),before);await f.actor(f.ids.admin);assert.equal((await f.command('close',{...body,stock_gap_confirmed:true})).closure.id,r.closure.id);
+const locks=(await f.db.query("select pg_get_functiondef('public.visit_review_command(text,jsonb)'::regprocedure) body")).rows[0].body;
+assert(locks.indexOf('v.seller_id::text,471')<locks.indexOf('id=requested_visit for update'),'seller lock must precede visit lock in both administrative paths');
+console.log('PASS missing stock is explicitly acknowledged and audited; sale/payment/items/movements unchanged; exact replay');
+const bad=await f.visit();await f.finance(bad);await f.actor(null,'postgres');await f.db.query('update public.payments set amount=1 where visit_id=$1',[bad.id]);await f.actor(f.ids.admin);row=(await f.command('snapshot',{seller_id:f.ids.seller})).rows.find(r=>r.visit.id===bad.id);assert.equal(row.stock_review.code,'blocked');await assert.rejects(f.command('close',{...body,visit_id:bad.id,review_token:row.review_token,stock_gap_confirmed:true}),/Confirma los cobros registrados faltantes/);console.log('PASS money mismatch is not waived by stock acknowledgement');
+
+const sealed=await f.visit({arrival_at:'2021-03-01T12:00:00Z',created_at:'2021-03-01T12:00:00Z'});await f.finance(sealed);await f.actor(null,'postgres');await f.db.query('delete from public.movements where visit_id=$1',[sealed.id]);
+await f.insert('route_closures',{id:randomUUID(),journey_id:randomUUID(),seller_id:f.ids.seller,operator_id:f.ids.operator,started_at:'2021-03-01T00:00:00Z',closed_at:'2021-03-02T00:00:00Z',daily_closure_status:'closed',daily_closure_snapshot:{serverSeal:{contract:'journey-v1'}},sync_manifest:{sealed:true}});
+const sealedBefore=(await f.db.query('select to_jsonb(v) r from public.visits v where id=$1',[sealed.id])).rows[0].r;const financeSealed=await f.fingerprints();await f.actor(f.ids.admin);
+const sr=(await f.command('snapshot',{seller_id:f.ids.seller})).rows.find(r=>r.visit.id===sealed.id);const sc=await f.command('close',{...body,visit_id:sealed.id,review_token:sr.review_token,stock_gap_confirmed:true});assert.equal(sc.closure.after_visit.status,sealedBefore.status);assert.equal(sc.closure.after_visit.domain_state,sealedBefore.domain_state);assert.deepEqual(await f.fingerprints(),financeSealed);
+console.log('PASS sealed historical visit receives audit metadata only; original status/domain and financial seal remain');
+const journeyCall=async(c,b)=> (await f.db.query('select public.historical_journey_review($1,$2::jsonb) r',[c,JSON.stringify(b)])).rows[0].r;
+await f.actor(null,'postgres');const j=randomUUID();await f.insert('seller_journeys',{id:j,seller_id:f.ids.seller,operator_id:f.ids.operator,started_at:'2020-01-03T12:00:00Z',status:'active'});
+await f.actor(null,'postgres');await f.db.query("update public.sales set sold_at='2020-01-04T12:00:00Z' where visit_id=$1",[v.id]);
+await f.actor(f.ids.admin);let jr=(await journeyCall('snapshot',{seller_id:f.ids.seller})).rows[0];assert(jr);assert(jr.evidence.prior_visit_evidence?.some(e=>e.visit.id===v.id),'a later sale on an earlier visit must be included in journey review');
+const jb={journey_id:j,review_token:jr.review_token,reason:body.reason,origin_device_confirmed:true,pending_reconciliation_confirmed:true};
+await assert.rejects(journeyCall('close',jb),/Primero revisa/);
+await f.actor(null,'postgres');await f.db.query('update public.payments set amount=140 where visit_id=$1',[bad.id]);await f.actor(f.ids.admin);
+row=(await f.command('snapshot',{seller_id:f.ids.seller})).rows.find(r=>r.visit.id===bad.id);await f.command('close',{...body,visit_id:bad.id,review_token:row.review_token});
+await assert.rejects(journeyCall('close',jb),/Llegaron datos nuevos/);
+jr=(await journeyCall('snapshot',{seller_id:f.ids.seller})).rows[0];jb.review_token=jr.review_token;
+const financeBefore=await f.fingerprints();await f.actor(f.ids.admin);
+await assert.rejects(journeyCall('close',{...jb,pending_reconciliation_confirmed:false}),/Confirma/);
+const end=await journeyCall('close',jb);assert.equal(end.ending.after_journey.status,'completed');assert.equal(end.ending.after_journey.finished_at,end.ending.recorded_at);
+assert.equal((await journeyCall('close',jb)).ending.journey_id,j);assert.equal((await journeyCall('snapshot',{seller_id:f.ids.seller})).history[0].journey_id,j);
+assert.deepEqual(await f.fingerprints(),financeBefore);assert.equal((await f.db.query('select count(*) n from public.route_closures')).rows[0].n,1);
+console.log('PASS journey ending requires completed reviews, fresh evidence and explicit pending reconciliation; no liquidation/finance writes; replay/history');
+await f.actor(f.ids.seller);await assert.rejects(journeyCall('snapshot',{}),/Solo Administración/);await assert.rejects(f.db.query('delete from public.journey_administrative_endings'),/permission denied/);
+await f.actor(f.ids.foreignSupervisor);assert.equal((await journeyCall('snapshot',{})).rows.length,0);await assert.rejects(journeyCall('close',jb),/No puedes/);
+await f.actor(null,'postgres');await assert.rejects(f.db.query('update public.journey_administrative_endings set reason=reason'),/inmutable|hist|modif|borrar/i);
+await f.actor(null,'postgres');await f.db.exec('grant insert,update on public.seller_journeys to authenticated');await f.actor(f.ids.seller);await f.db.query("insert into public.seller_journeys(id,seller_id,operator_id,started_at,status) values($1,$2,$3,clock_timestamp(),'active')",[randomUUID(),f.ids.seller,f.ids.operator]);
+await assert.rejects(f.db.query("update public.seller_journeys set status='active' where id=$1",[j]),/conserva su cierre/);
+console.log('PASS new work can begin in a different store/day; permissions, immutable audit and closed-journey guard remain');
+}finally{await f.close();}}
+run().catch(e=>{console.error(e);process.exitCode=1});
