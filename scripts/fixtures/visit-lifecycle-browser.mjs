@@ -17,7 +17,7 @@ if(!localStorage.getItem('qa-lifecycle-seeded')){
  await db.products.put({id:ids.product,local_id:ids.product,name:'Papa Natural',owner_operator_id:ids.operator,is_sellable:true,is_active:true,sale_price:14});
  await db.inventory.put({local_id:'stock-example',seller_id:ids.seller,product_id:ids.product,quantity:30});
  await db.routeStops.put({id:'stop-example',local_id:'stop-example',route_id:ids.route,store_id:ids.store,sequence:1,is_active:true,stores:{id:ids.store,name:'Frutería de ejemplo',owner_operator_id:ids.operator}});
- await db.sellerJourneys.put({id:'journey-example',local_id:'journey-example',seller_id:ids.seller,operator_id:ids.operator,route_id:ids.route,status:'active',started_at:earlier(6000)});
+ await db.sellerJourneys.put({id:'journey-example',local_id:'journey-example',seller_id:ids.seller,operator_id:ids.operator,route_id:ids.route,status:'active',started_at:mode==='stock-gap'?'2020-01-01T12:00:00Z':earlier(6000)});
  await db.routeExecutions.put({id:'execution-example',local_id:'execution-example',seller_id:ids.seller,operator_id:ids.operator,route_id:ids.route,status:'active',started_at:earlier(6000)});
  await db.visits.put(old);if(mode!=='past')await db.visits.put(parent);
  const sale=(id,visit)=>({id,local_id:id,remote_id:id,store_id:ids.store,visit_id:visit,seller_id:ids.seller,seller_operator_id:ids.operator,status:'cobrada',sale_type:'contado',subtotal:140,discount_total:0,total:140,sync_status:'synced',created_at:stamp,sold_at:stamp});
@@ -27,6 +27,7 @@ if(!localStorage.getItem('qa-lifecycle-seeded')){
 }
 const oldSales=(await db.sales.toArray()).filter(s=>s.visit_id===ids.old),oldPayments=(await db.payments.toArray()).filter(p=>p.visit_id===ids.old);
 window.qaReviewSeed={visit:old,store_name:'Frutería de ejemplo',review_token:'fixture-review-token',evidence:{visit:old,sales:oldSales,sale_items:[],payments:oldPayments,movements:[{id:'movement-example',product_id:ids.product,quantity:-10,reason:'SALIDA_VENTA_VENDEDOR'}],changes:[],change_items:[]}};
+if(mode==='stock-gap'){window.qaReviewSeed.stock_review={code:'missing_sale_movements'};window.qaReviewSeed.evidence.movements=[];}
 const saved=localStorage.getItem('qa-lifecycle-review');window.qaReviews=saved?JSON.parse(saved):{rows:[window.qaReviewSeed],history:[]};window.qaReviewWrites=0;
 function Admin(){const [person,setPerson]=useState(ids.seller);return <main style={{padding:16,maxWidth:850,margin:'auto'}}><h1>Revisión de visitas antiguas</h1><p>{person===ids.seller?'Cicero · ejemplo':'Otro colaborador · ejemplo'}</p>
 <button type='button' onClick={()=>setPerson(p=>p===ids.seller?'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb':ids.seller)}>Cambiar colaborador de ejemplo</button><VisitReviewPanel sellerId={person} expanded/></main>}
@@ -35,9 +36,17 @@ createRoot(document.getElementById('root')).render(<BrowserRouter><header style=
 <Routes><Route path='/admin' element={<Admin/>}/><Route path='/visits/:storeId' element={<VisitPage/>}/></Routes></BrowserRouter>);`;
 const mockRpc=`import {getSyncIdentity} from '@/lib/offline/syncIdentity';import {offlineDb as db} from '@/lib/offline/db';
 const wait=(ms,signal)=>new Promise((resolve,reject)=>{const t=setTimeout(resolve,ms);signal?.addEventListener('abort',()=>{clearTimeout(t);reject(new Error('aborted'));},{once:true});});
-export const supabase={from(){throw Error('Hosted data access forbidden in this local fixture');},rpc(name,args){if(name!=='visit_review_command')throw Error('Unexpected fixture RPC');
+export const supabase={from(){throw Error('Hosted data access forbidden in this local fixture');},rpc(name,args){if(!['visit_review_command','historical_journey_review'].includes(name))throw Error('Unexpected fixture RPC');
  return {abortSignal:async signal=>{const actor=getSyncIdentity().userId;if(actor!=='${ids.admin}')return {data:null,error:{code:'42501',message:'No tienes permiso para esta revisión.'}};
- const body=args.p_body||{};const initial=structuredClone(window.qaReviews);await wait(args.p_command==='snapshot'?(window.qaReadDelay||40):(window.qaCloseDelay||100),signal);
+ const body=args.p_body||{};
+ if(name==='historical_journey_review'){
+  const history=JSON.parse(localStorage.getItem('qa-journey-endings')||'[]'),all=await db.sellerJourneys.toArray();
+  if(args.p_command==='snapshot')return {data:{protocol:1,actor_id:actor,history,rows:all.filter(j=>j.status==='active'&&j.started_at.startsWith('2020')&&(!body.seller_id||j.seller_id===body.seller_id)).map(j=>({journey:j,review_token:'journey-token',evidence:{visits:window.qaReviews.rows}}))},error:null};
+  if(window.qaReviews.rows.length)return {data:null,error:{message:'Primero revisa y cierra las visitas antiguas pendientes.'}};
+  const j=all.find(j=>j.id===body.journey_id),recorded=new Date().toISOString();const result={journey_id:j.id,seller_id:j.seller_id,operator_id:j.operator_id,recorded_by:actor,recorded_at:recorded,reason:body.reason,review_token:body.review_token,pending_reconciliation_confirmed:true,after_journey:{...j,status:'completed',finished_at:recorded}};
+  await db.sellerJourneys.update(j.id,result.after_journey);history.push(result);localStorage.setItem('qa-journey-endings',JSON.stringify(history));return {data:{protocol:1,actor_id:actor,ending:result},error:null};
+ }
+ const initial=structuredClone(window.qaReviews);await wait(args.p_command==='snapshot'?(window.qaReadDelay||40):(window.qaCloseDelay||100),signal);
  if(args.p_command==='snapshot'){
   if(window.qaReadError)return {data:null,error:{message:'No se pudo actualizar. Se conserva la última revisión confirmada.'}};
   return {data:{protocol:1,actor_id:actor,rows:initial.rows.filter(r=>!body.seller_id||r.visit.seller_id===body.seller_id),history:initial.history.filter(r=>!body.seller_id||r.seller_id===body.seller_id)},error:null};
@@ -45,7 +54,8 @@ export const supabase={from(){throw Error('Hosted data access forbidden in this 
  if(window.qaCloseError)return {data:null,error:{message:'Llegaron datos nuevos. Actualiza y revisa otra vez antes de cerrar.'}};
  let result=window.qaReviews.history.find(h=>h.visit_id===body.visit_id);
  if(!result){const row=window.qaReviews.rows.find(r=>r.visit.id===body.visit_id);if(!row)return {data:null,error:{message:'Actualiza la revisión.'}};
- result={id:'fixture-closure',visit_id:row.visit.id,seller_id:row.visit.seller_id,operator_id:row.visit.operator_id,store_id:row.visit.store_id,closed_by:actor,closed_at:new Date().toISOString(),reason:body.reason,before_visit:row.visit,after_visit:{...row.visit,status:'cerrada',domain_state:'FINALIZADA'},evidence:row.evidence,store_name:row.store_name,closed_by_name:'Administración de ejemplo'};
+ if(row.stock_review?.code==='missing_sale_movements'&&!body.stock_gap_confirmed)return {data:null,error:{message:'Confirma el faltante histórico de salidas.'}};
+ result={id:'fixture-closure',visit_id:row.visit.id,seller_id:row.visit.seller_id,operator_id:row.visit.operator_id,store_id:row.visit.store_id,closed_by:actor,closed_at:new Date().toISOString(),reason:body.reason,before_visit:row.visit,after_visit:{...row.visit,status:'cerrada',domain_state:'FINALIZADA'},evidence:{...row.evidence,...(row.stock_review?{stock_review:row.stock_review}: {})},store_name:row.store_name,closed_by_name:'Administración de ejemplo'};
  result.after_visit={...result.after_visit,administrative_closed_at:result.closed_at,administrative_closed_by:actor,administrative_close_reason:body.reason};
  window.qaReviews.rows=window.qaReviews.rows.filter(r=>r.visit.id!==body.visit_id);window.qaReviews.history.unshift(result);window.qaReviewWrites++;
  await db.visits.update(body.visit_id,{status:'cerrada',domain_state:'FINALIZADA',administrative_closed_at:result.closed_at,administrative_closed_by:actor,administrative_close_reason:body.reason});

@@ -29,7 +29,7 @@ export type JourneyPreparation = {
   startedAt: string; expectedJourneyId?: string; allowCreate: boolean;
 };
 function validateActive(current: JourneyPeriod, p: JourneyPreparation) {
-  if (businessDateKey(current.started_at) !== businessDateKey(p.startedAt)) throw new Error('Hay una jornada anterior abierta. Revisa su cierre antes de iniciar otra visita.');
+  if (businessDateKey(current.started_at) !== businessDateKey(p.startedAt)) throw Object.assign(new Error('Hay una jornada anterior abierta. Revisa sus visitas y después termina esa jornada; tus ventas y cobros se conservan.'), {code:'PREVIOUS_JOURNEY_OPEN'});
   if (p.operatorId && current.operator_id && p.operatorId !== current.operator_id) throw new Error('La jornada abierta pertenece a otro operador.');
   if (p.routeId && current.route_id && p.routeId !== current.route_id) throw new Error('Hay otra ruta en curso. Revisa la jornada o utiliza la combinación autorizada.');
 }
