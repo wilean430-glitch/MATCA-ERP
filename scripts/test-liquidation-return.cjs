@@ -36,8 +36,8 @@ async function run() {
       insert into route_closures values('${closure}','${seller}','${op}','${load}','${journey}','2026-10-07T03:30:00Z',null,null,'${receipt}');
       insert into route_receptions values('${receipt}','${closure}',43,43);
       insert into route_reception_items values(gen_random_uuid(),'${receipt}','${product}',22,22),(gen_random_uuid(),'${receipt}','${second}',21,21);`);
-    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261011052110_sync_warehouse_movement_notes.sql'),'utf8'));
-    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261012204837_route_liquidation_inventory_return.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261011052214_sync_warehouse_movement_notes.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261012205812_route_liquidation_inventory_return.sql'),'utf8'));
     await db.query("select set_config('request.jwt.claim.sub',$1,false)",[admin]);
     await db.exec('set role authenticated');
     await db.query("update route_closures set daily_closure_status='closed',daily_closure_closed_at=now() where id=$1",[closure]);
@@ -83,10 +83,10 @@ async function run() {
     await db.exec('alter table seller_journeys add column seller_id uuid,add column operator_id uuid,add column deleted_at timestamptz');
     await db.query('update seller_journeys set seller_id=$1,operator_id=$2',[seller,op]);
     await db.query('update route_closures set journey_id=null where id=$1',[bad]);
-    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261014231239_liquidation_physical_count_contract.sql'),'utf8'));
-    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261014234913_liquidation_issue_categories.sql'),'utf8'));
-    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261015001749_liquidation_immutable_confirmation.sql'),'utf8'));
-    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261015012845_sync_bounded_business_conflicts.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261014232733_liquidation_physical_count_contract.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261015003643_liquidation_issue_categories.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261015003749_liquidation_immutable_confirmation.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(root,'supabase/migrations/20261015013940_sync_bounded_business_conflicts.sql'),'utf8'));
     const physicalClosure=randomUUID(),physicalLoad=randomUUID(),physicalReceipt=randomUUID(),physicalJourney=randomUUID();
     await db.query("insert into seller_journeys(id,seller_id,operator_id,finished_at) values($1,$2,$3,'2026-10-14T22:59:00Z')",[physicalJourney,seller,op]);
     await db.query("insert into seller_loads(id,seller_id,operator_id,status,received_at) values($1,$2,$3,'recibida_conforme','2026-10-06T21:00:00Z')",[physicalLoad,seller,op]);

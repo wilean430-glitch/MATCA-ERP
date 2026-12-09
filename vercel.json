@@ -1,7 +1,8 @@
 {
   "git": {
     "deploymentEnabled": {
-      "fix/recover-approved-app-20261203": false
+      "fix/recover-approved-app-20261203": false,
+      "fix/cierre-paso2-20261209": false
     }
   },
   "rewrites": [

@@ -21,6 +21,16 @@
       "critical": true
     },
     {
+      "id": "migration-history",
+      "file": "scripts/test-migration-history.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "build-types"
+      ],
+      "critical": true
+    },
+    {
       "id": "lint",
       "tool": "lint",
       "categories": [

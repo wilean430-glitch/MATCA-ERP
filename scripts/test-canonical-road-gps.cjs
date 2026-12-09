@@ -5,7 +5,7 @@ const admin=randomUUID(),seller=randomUUID(),other=randomUUID(),op=randomUUID(),
  const source=fs.readFileSync('scripts/test-road-route-postgres.cjs','utf8');const setup=source.slice(source.indexOf('await db.exec(`'),source.indexOf('const day='));
  await new (Object.getPrototypeOf(async function(){}).constructor)('db','fs','admin','seller','other','op','route','a','b',setup)(db,fs,admin,seller,other,op,route,a,b);
  await db.exec('create table prospects(id uuid,store_id uuid,prospectist_user_id uuid,suggested_route_id uuid,status text,trial_decision text,deleted_at timestamptz,latitude double precision,longitude double precision)');
- await db.exec(fs.readFileSync('supabase/migrations/20261105151514_canonical_prospect_road_gps.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261105151748_canonical_prospect_road_gps.sql','utf8'));
  const day=(await db.query("select (clock_timestamp() at time zone 'America/Mexico_City')::date::text d")).rows[0].d;
  const actor=async id=>{await db.exec('reset role');await db.query("select set_config('test.actor',$1,false)",[id]);await db.exec('set role authenticated');};
  const claim=async()=>{await db.exec('reset role');await db.exec('delete from sync_private.road_route_usage');await actor(seller);return (await db.query('select road_route_context($1,$2,$3,$4,$5,$6::uuid[]) r',[route,seller,op,day,'prospector','{'+a+','+b+'}'])).rows[0].r;};

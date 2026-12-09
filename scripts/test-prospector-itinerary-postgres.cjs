@@ -33,7 +33,7 @@ async function run(){
   if(i<3)await db.query('insert into route_stores values($1,$2,$3,true,$4)',[randomUUID(),route,storeIds[i],i+1]);
   else await db.query("insert into prospects(id,store_id,prospectist_user_id,status,first_sale_at,visit_day,suggested_route_id,name) select $1,$2,$3,'EN_PRUEBA',($4::date-$5::integer+time '12:00') at time zone 'America/Mexico_City',visit_day,id,$6 from routes where id=$7",[randomUUID(),storeIds[i],seller,today,i===3?14:7,'Trial '+i,route]);
  }
- await db.exec(fs.readFileSync('supabase/migrations/20261021170742_prospector_day_itinerary.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261021172743_prospector_day_itinerary.sql','utf8'));
  const actor=async id=>{await db.exec('reset role');await db.query("select set_config('test.actor',$1,false)",[id??'']);await db.exec('set role authenticated');};
  const save=async(ids,rev=0)=>(await db.query('insert into prospector_day_itineraries(route_id,seller_id,operator_id,work_date,store_ids,expected_revision) values($1,$2,$3,$4,$5,$6) returning *',[route,seller,op,today,ids,rev])).rows[0];
  const update=async(ids,rev)=>(await db.query('update prospector_day_itineraries set store_ids=$1,expected_revision=$2 returning *',[ids,rev])).rows[0];

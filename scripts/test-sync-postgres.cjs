@@ -54,11 +54,11 @@ async function run() {
       insert into public.products values('${product}',43,'${operator}');
       insert into public.route_closures(id,seller_id,operator_id) values('${closure}','${seller}','${operator}'),('${second}','${seller}','${operator}');
     `);
-    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261010061458_sync_reception_contract.sql'),'utf8'));
-    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261014231239_liquidation_physical_count_contract.sql'),'utf8'));
-    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261014234913_liquidation_issue_categories.sql'),'utf8'));
-    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261015001749_liquidation_immutable_confirmation.sql'),'utf8'));
-    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261015012845_sync_bounded_business_conflicts.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261010071616_sync_reception_contract.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261014232733_liquidation_physical_count_contract.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261015003643_liquidation_issue_categories.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261015003749_liquidation_immutable_confirmation.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261015013940_sync_bounded_business_conflicts.sql'),'utf8'));
     async function actor(id, role = 'authenticated') {
       await db.exec('reset role');
       await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id || '']);

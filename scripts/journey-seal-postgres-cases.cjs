@@ -32,10 +32,10 @@ module.exports=async function journeySealCases({db,actor,admin,seller,operator,o
       using(seller_id=auth.uid()) with check(seller_id=auth.uid());
   `);
   const apply=async name=>db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations',name),'utf8'));
-  await apply('20261015050212_sync_visit_domain_contract.sql');
-  await apply('20261011052110_sync_warehouse_movement_notes.sql');
-  await apply('20261012204837_route_liquidation_inventory_return.sql');
-  await apply('20261016165748_journey_completeness_seal.sql');
+  await apply('20261015052256_sync_visit_domain_contract.sql');
+  await apply('20261011052214_sync_warehouse_movement_notes.sql');
+  await apply('20261012205812_route_liquidation_inventory_return.sql');
+  await apply('20261016221224_journey_completeness_seal.sql');
   const insert=async(table,row)=>{
     const keys=Object.keys(row);
     return db.query(`insert into public.${table}(${keys.join(',')}) values(${keys.map((_,i)=>'$'+(i+1)).join(',')})`,Object.values(row));

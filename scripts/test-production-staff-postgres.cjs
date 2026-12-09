@@ -26,8 +26,8 @@ insert into user_roles select x::uuid,r.id,null from unnest(array['${worker}','$
 insert into user_roles select '${other}',id,null from roles where name='Socio';
 insert into user_operator_memberships(user_id,operator_id,active,is_primary) values('${supervisor}','${op}',true,true);
 insert into products values('${raw}','Materia prima','RAW','kg',100,true,null,false,'${op}'),('${finished}','Papa natural','FIN','Pieza',40,true,null,true,'${op}'),('${intermediate}','Papa frita','FRY','kg',10,true,null,false,'${op}');`);
-await db.exec(fs.readFileSync('supabase/migrations/20261011052110_sync_warehouse_movement_notes.sql','utf8'));
-await db.exec(fs.readFileSync('supabase/migrations/20261023190821_production_staff_workspace.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/20261011052214_sync_warehouse_movement_notes.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/20261023195531_production_staff_workspace.sql','utf8'));
 const actor=async id=>{await db.exec('reset role');await db.query("select set_config('test.actor',$1,false)",[id??'']);await db.exec('set role authenticated');};
 const command=async(c,id=randomUUID())=>(await db.query('select production_staff_command($1,$2) result',[id,c])).rows[0].result;
 const snap=async()=>(await db.query('select production_staff_snapshot() result')).rows[0].result;

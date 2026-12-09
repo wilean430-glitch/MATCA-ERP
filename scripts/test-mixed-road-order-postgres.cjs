@@ -4,7 +4,7 @@ async function run(){const {PGlite}=await import('@electric-sql/pglite'),db=new 
  try{
   const source=fs.readFileSync('scripts/test-road-route-postgres.cjs','utf8');const setup=source.slice(source.indexOf('await db.exec(`'),source.indexOf('const day='));
   await new (Object.getPrototypeOf(async function(){}).constructor)('db','fs','admin','seller','other','op','route','a','b',setup)(db,fs,admin,seller,other,op,route,a,b);
-  await db.exec(fs.readFileSync('supabase/migrations/20261104220243_mixed_prospector_road_order.sql','utf8'));
+  await db.exec(fs.readFileSync('supabase/migrations/20261104222354_mixed_prospector_road_order.sql','utf8'));
   await db.exec('create trigger guard_prospector_itinerary before insert or update on prospector_day_itineraries for each row execute function sync_private.guard_prospector_itinerary();grant insert,update on prospector_day_itineraries to authenticated;');
   const day=(await db.query("select (clock_timestamp() at time zone 'America/Mexico_City')::date::text d")).rows[0].d;
   const actor=async id=>{await db.exec('reset role');await db.query("select set_config('test.actor',$1,false)",[id]);await db.exec('set role authenticated');};

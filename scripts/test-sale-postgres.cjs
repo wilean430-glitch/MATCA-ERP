@@ -44,12 +44,12 @@ async function run() {
       insert into public.operators values('${operator}','MATCA');
       insert into public.visits values('${visitId}','${seller}','${store}','${operator}',null);
     `);
-    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261010073901_sync_atomic_sale.sql'),'utf8'));
-    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261010082223_sync_atomic_sale_updates.sql'),'utf8'));
-    const guards=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261010143943_sync_atomic_write_guards.sql'),'utf8');
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261010074550_sync_atomic_sale.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261010084726_sync_atomic_sale_updates.sql'),'utf8'));
+    const guards=fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261011133846_sync_atomic_write_guards.sql'),'utf8');
     await db.exec(guards.slice(0,guards.indexOf('create function sync_private.guard_load_receipt()'))+'commit;');
-    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261012201634_sync_sale_generated_identity.sql'),'utf8'));
-    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261015012845_sync_bounded_business_conflicts.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261012202250_sync_sale_generated_identity.sql'),'utf8'));
+    await db.exec(fs.readFileSync(path.join(__dirname,'../supabase/migrations/20261015013940_sync_bounded_business_conflicts.sql'),'utf8'));
     async function actor(id, role='authenticated') {
       await db.exec('reset role');
       await db.query("select set_config('request.jwt.claim.sub',$1,false)",[id || '']);

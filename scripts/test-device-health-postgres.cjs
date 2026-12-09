@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {randomUUID}=require('node:crypto');
-const migration=fs.readFileSync('supabase/migrations/20261015161914_sync_device_health.sql','utf8');
+const migration=fs.readFileSync('supabase/migrations/20261015202505_sync_device_health.sql','utf8');
 async function run(){
   const {PGlite}=await import('@electric-sql/pglite');const db=new PGlite();
   const seller=randomUUID(),other=randomUUID(),foreign=randomUUID(),admin=randomUUID(),supervisor=randomUUID(),partner=randomUUID(),inactive=randomUUID();
@@ -23,7 +23,7 @@ async function run(){
       create table public.user_operator_memberships(user_id uuid,operator_id uuid,active boolean);
       grant usage on schema auth,sync_private to authenticated;
       grant select on all tables in schema public to authenticated;`);
-    const helper=fs.readFileSync('supabase/migrations/20261010082229_sync_profile_permissions.sql','utf8');
+    const helper=fs.readFileSync('supabase/migrations/20261011051816_sync_profile_permissions.sql','utf8');
     await db.exec(helper.slice(helper.indexOf('create or replace function sync_private.has_role'),helper.indexOf('create or replace function sync_private.can_supervise')));
     for(const [id,role] of [[seller,'Vendedor'],[other,'Prospector'],[foreign,'Vendedor'],[admin,'Administrador'],[supervisor,'Supervisor'],[partner,'Socio'],[inactive,'Vendedor']]){
       const rid=randomUUID();await db.query('insert into auth.users values($1)',[id]);
@@ -69,7 +69,7 @@ async function run(){
     assert.equal((await list()).devices.length,1,'membership revocation immediately removes team visibility');
     const meta=await db.query("select prosecdef from pg_proc where proname in ('report_sync_health','list_sync_device_health','can_read_device_health','validate_device_health')");assert.ok(meta.rows.every(row=>!row.prosecdef));
     await db.exec('reset role'); await db.query('update public.user_operator_memberships set active=true where user_id=$1',[seller]);
-    await db.exec(fs.readFileSync('supabase/migrations/20261016031729_field_location_monitoring.sql','utf8'));
+    await db.exec(fs.readFileSync('supabase/migrations/20261016035620_field_location_monitoring.sql','utf8'));
     const gps=async(seq,state='active',point=[20.967,-89.61,12,500])=>(await db.query('select public.report_field_location($1,$2,$3,$4,$5,$6,$7,$8) result',[actorId,device,seq,state,...point])).rows[0].result;
     const gpsRows=async()=>(await db.query('select * from public.field_location_state')).rows;
     await actor(seller);assert.equal((await gps(1)).accepted,true);

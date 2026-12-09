@@ -1,4 +1,5 @@
 [
+  "test-migration-history.cjs",
   "test-sale-item-removal.cjs",
   "test-sync-recovery.cjs",
   "test-sync-durability.cjs",

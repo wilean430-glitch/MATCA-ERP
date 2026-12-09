@@ -39,7 +39,7 @@ async function run() {
       alter table sync_private.route_combinations enable row level security;
       revoke all on sync_private.route_combinations from public,anon,authenticated;
       grant select on store_locations,seller_journeys to authenticated;`);
-    const calendar = fs.readFileSync('supabase/migrations/20261021185426_explicit_route_visit_calendar.sql','utf8');
+    const calendar = fs.readFileSync('supabase/migrations/20261021193511_explicit_route_visit_calendar.sql','utf8');
     await db.exec(calendar.slice(calendar.indexOf('create or replace function sync_private.next_route_date'), calendar.indexOf('create table public.route_visit_calendar_audit')));
     const byName = name => fixture.functions.find(r => r.proname === name);
     for (const name of ['combination_manager','combination_person','combination_base_owns_route','owns_prospector_route',

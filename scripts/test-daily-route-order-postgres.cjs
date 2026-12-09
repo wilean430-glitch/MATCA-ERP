@@ -45,7 +45,7 @@ async function run(){
       await db.query('insert into public.user_operator_memberships values($1,$2,true)',[user,operator]);
     }
     for(let index=0;index<ids.length;index++)await db.query('insert into public.route_stores values($1,$2,true,$3)',[ids[index],route,index+1]);
-    await db.exec(fs.readFileSync('supabase/migrations/20261017024303_route_daily_orders.sql','utf8'));
+    await db.exec(fs.readFileSync('supabase/migrations/20261017031324_route_daily_orders.sql','utf8'));
     const actor=async(user,role='authenticated')=>{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[user??'']);await db.exec('set role '+role);};
     const date=(await db.query("select (clock_timestamp() at time zone 'America/Mexico_City')::date::text d")).rows[0].d;
     const order=[ids[2],ids[0],ids[1]];

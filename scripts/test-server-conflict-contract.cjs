@@ -4,7 +4,7 @@ const fs = require('node:fs');
 async function run() {
   const { PGlite } = await import('@electric-sql/pglite');
   const db = new PGlite();
-  const migration = fs.readFileSync('supabase/migrations/20261015012845_sync_bounded_business_conflicts.sql','utf8');
+  const migration = fs.readFileSync('supabase/migrations/20261015013940_sync_bounded_business_conflicts.sql','utf8');
   const targets = [
     ['sync_private.update_sale_with_items','jsonb,jsonb,timestamptz,jsonb',false],
     ['public.confirm_route_liquidation','uuid,jsonb,jsonb,jsonb,timestamptz',false],

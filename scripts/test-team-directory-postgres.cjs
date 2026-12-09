@@ -30,7 +30,7 @@ for(const area of['pack','fry','label'])await db.query('insert into production_s
 await db.query("insert into production_staff_rates values($1,date_trunc('week',now() at time zone 'America/Mexico_City')::date,1800),($1,date_trunc('week',now() at time zone 'America/Mexico_City')::date+7,2000),($2,date_trunc('week',now() at time zone 'America/Mexico_City')::date,0)",[ids.pack,ids.fry]);
 await db.query("insert into prospectist_rules values($1,900,'fixed',9,0)",[ids.prospect]);
 await db.query("insert into prospectist_compensation_rules(user_id,effective_at,weekly_support,commission_mode,commission_fixed_amount,commission_percent) values($1,'-infinity',350,'fixed',1.5,0),($1,now()+interval '7 days',500,'fixed',2,0)",[ids.prospect]);
-await db.exec(fs.readFileSync('supabase/migrations/20261023203033_team_directory_snapshot.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/20261023204509_team_directory_snapshot.sql','utf8'));
 const actor=async id=>{await db.exec('reset role');await db.query("select set_config('test.actor',$1,false)",[id??'']);await db.exec('set role authenticated');};
 const read=async()=>(await db.query('select team_directory_snapshot() data')).rows[0].data;
 await actor(ids.admin);let data=await read();assert.equal(data.people.length,9);assert.equal(new Set(data.people.map(p=>p.user_id)).size,9,'one record per person even with multiple roles');

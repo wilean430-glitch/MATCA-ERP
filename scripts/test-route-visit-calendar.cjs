@@ -40,8 +40,8 @@ async function run() {
  insert into routes(id,owner_operator_id,default_seller_id,visit_day,is_active) values('${route}','${op}','${seller}',(array['domingo','lunes','martes','miercoles','jueves','viernes','sabado'])[extract(dow from clock_timestamp() at time zone 'America/Mexico_City')::integer+1],true);
  `);
  for(const id of ids) await db.query("insert into stores(id,owner_operator_id,name,operative_status,visit_frequency) values($1,$2,'Store','activa','Quincenal')",[id,op]);
- await db.exec(fs.readFileSync('supabase/migrations/20261021170742_prospector_day_itinerary.sql','utf8'));
- await db.exec(fs.readFileSync('supabase/migrations/20261021185426_explicit_route_visit_calendar.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261021172743_prospector_day_itinerary.sql','utf8'));
+ await db.exec(fs.readFileSync('supabase/migrations/20261021193511_explicit_route_visit_calendar.sql','utf8'));
  await db.exec('alter table route_stores enable row level security; create policy fixture_member_access on route_stores for all to authenticated using(true) with check(true); grant delete on route_stores to authenticated;');
  const today=(await db.query("select (clock_timestamp() at time zone 'America/Mexico_City')::date::text d")).rows[0].d;
  const add=(d,n)=>new Date(Date.parse(d+'T12:00:00Z')+n*86400000).toISOString().slice(0,10), next=add(today,7), later=add(today,14);

@@ -10,7 +10,7 @@ create table operator_inventory_movements(id uuid primary key,product_id uuid,ow
 create function apply_stock() returns trigger language plpgsql as $$begin insert into operator_inventory_stock values(new.product_id,new.owner_operator_id,new.custodian_operator_id,case when new.direction='IN' then new.quantity else -new.quantity end) on conflict(product_id,owner_operator_id,custodian_operator_id) do update set quantity=operator_inventory_stock.quantity+excluded.quantity;return new;end$$;
 create trigger stock after insert on operator_inventory_movements for each row execute function apply_stock();
 grant usage on schema public,auth,sync_private to authenticated;grant all on all tables in schema public to authenticated;`);
-await db.exec(fs.readFileSync('supabase/migrations/20261113160458_product_inventory_atomic_save.sql','utf8'));
+await db.exec(fs.readFileSync('supabase/migrations/20261113161407_product_inventory_atomic_save.sql','utf8'));
 await db.query("select set_config('request.jwt.claim.sub',$1,false)",[actor]);await db.exec('set role authenticated');
 const save=(p,v=null)=>db.query('select public.save_product_with_inventory($1,$2) value',[JSON.stringify(p),v]);
 let r=(await save({id,sku:'QA-stock',name:'QA',owner_operator_id:op,current_stock:400})).rows[0].value;

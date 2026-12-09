@@ -2,7 +2,7 @@ const assert=require('node:assert/strict');
 const fs=require('node:fs');
 const {randomUUID}=require('node:crypto');
 const {fixture}=require('./test-sync-recovery.cjs');
-const migration=fs.readFileSync('supabase/migrations/20261019212621_admin_seller_inventory_adjustment.sql','utf8');
+const migration=fs.readFileSync('supabase/migrations/20261019213120_admin_seller_inventory_adjustment.sql','utf8');
 async function run(){
  const {PGlite}=await import('@electric-sql/pglite'); const db=new PGlite();
  const admin=randomUUID(),seller=randomUUID(),foreign=randomUUID(),op=randomUUID(),product=randomUUID(),disabled=randomUUID();

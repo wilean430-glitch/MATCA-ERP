@@ -1,6 +1,6 @@
 const fs=require('node:fs'),path=require('node:path'),Module=require('node:module');
 const file=path.resolve('scripts/test-weekly-compensation-postgres.cjs');let source=fs.readFileSync(file,'utf8');
-const anchor="const sql=fs.readFileSync('supabase/migrations/20261022041715_prospectist_weekly_compensation.sql','utf8');await db.exec(sql);";
+const anchor="const sql=fs.readFileSync('supabase/migrations/20261022045451_prospectist_weekly_compensation.sql','utf8');await db.exec(sql);";
 if(!source.includes(anchor))throw Error('Ledger fixture changed');
 const setup=`
 const beforeDefinition=(await db.query("select pg_get_functiondef('sync_private.compensation_person(uuid,timestamptz)'::regprocedure) definition")).rows[0].definition;
@@ -11,7 +11,7 @@ const catalog=async()=>({policies:(await db.query('select * from pg_policies ord
  triggers:(await db.query("select tgname,pg_get_triggerdef(oid) definition from pg_trigger where not tgisinternal order by tgname")).rows});
 const dataFingerprint=async()=>{const result={};for(const name of ['sales','sale_items','prospectist_compensation_accounts','prospectist_compensation_rules','prospectist_commission_payments','prospectist_compensation_reconciliations'])result[name]=(await db.query("select md5(coalesce(jsonb_agg(to_jsonb(t) order by to_jsonb(t)::text)::text,'null')) digest from public."+name+" t")).rows[0].digest;return result};
 const metaBefore=await catalog(),dataBefore=await dataFingerprint();
-const periodSql=fs.readFileSync('supabase/migrations/20261108053243_compensation_period_read_optimization.sql','utf8');
+const periodSql=fs.readFileSync('supabase/migrations/20261108053716_compensation_period_read_optimization.sql','utf8');
 await db.exec(periodSql);await db.exec(periodSql);
 assert.deepEqual(await catalog(),metaBefore,'RLS, constraints and audit triggers unchanged');
 assert.deepEqual(await dataFingerprint(),dataBefore,'Migration makes no business-row changes');

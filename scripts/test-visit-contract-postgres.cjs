@@ -63,10 +63,10 @@ async function run() {
     for (const visit of historical) await db.query(
       'insert into public.visits(id,seller_id,store_id,status) values($1,$2,$3,$4)',[visit.id,seller,store,visit.status]);
     const migration = fs.readFileSync(path.join(__dirname,
-      '../supabase/migrations/20261015050212_sync_visit_domain_contract.sql'),'utf8');
+      '../supabase/migrations/20261015052256_sync_visit_domain_contract.sql'),'utf8');
     await db.exec(migration);
     const metadataMigration=fs.readFileSync(path.join(__dirname,
-      '../supabase/migrations/20261016173212_sync_visit_null_deleted_metadata.sql'),'utf8');
+      '../supabase/migrations/20261016173330_sync_visit_null_deleted_metadata.sql'),'utf8');
     await db.exec(metadataMigration);
     await db.exec(metadataMigration);
     const legacy = (await db.query('select * from public.payments')).rows[0];
@@ -447,7 +447,7 @@ async function run() {
         using(seller_id=auth.uid());
     `);
     await db.exec(fs.readFileSync(path.join(__dirname,
-      '../supabase/migrations/20261016171955_direct_sale_visit_audit.sql'),'utf8'));
+      '../supabase/migrations/20261016172336_direct_sale_visit_audit.sql'),'utf8'));
     for (const failure of [null,'missing warehouse','wrong actor','wrong operator','wrong quantity','route visit','unpaid','mixed stock']) {
       await actor(seller);
       const visit={...base(),route_id:failure==='route visit'?randomUUID():null};

@@ -44,7 +44,7 @@ async function run(){
  }finally{await db.delete();}
  const {PGlite}=await import('@electric-sql/pglite');const pg=new PGlite();
  try{await pg.exec(`create role authenticated;create role anon;create schema auth;create table auth.users(id uuid primary key);create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;grant usage on schema auth to authenticated;`);
-  await pg.exec(fs.readFileSync('supabase/migrations/20261108145240_sync_repair_receipts.sql','utf8'));
+  await pg.exec(fs.readFileSync('supabase/migrations/20261108150551_sync_repair_receipts.sql','utf8'));
   const actor=randomUUID(),other=randomUUID();await pg.query('insert into auth.users values($1),($2)',[actor,other]);
   await pg.query("insert into sync_repair_receipts(actor_user_id,repair_key,packet) values($1,'one','{}'),($2,'two','{}')",[actor,other]);
   await pg.query("select set_config('request.jwt.claim.sub',$1,false)",[actor]);await pg.exec('set role authenticated');

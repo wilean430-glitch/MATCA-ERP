@@ -26,11 +26,11 @@ async function run(){
  grant usage on schema public,auth,sync_private to authenticated,anon;
  grant select,insert,update on all tables in schema public to authenticated;
  grant execute on all functions in schema auth,sync_private to authenticated;`);
- const sql=fs.readFileSync('supabase/migrations/20261020201208_prospect_trial_review.sql','utf8');
+ const sql=fs.readFileSync('supabase/migrations/20261020204446_prospect_trial_review.sql','utf8');
  await db.exec(sql);await db.exec(sql);
  await db.exec(`alter table stores add column visit_frequency text, add column visit_cycle_start_date date;
  create function sync_private.is_member(uuid) returns boolean language sql stable as $$select exists(select 1 from public.user_operator_memberships where user_id=auth.uid() and operator_id=$1 and active)$$;`);
- const calendarSql=fs.readFileSync('supabase/migrations/20261021185426_explicit_route_visit_calendar.sql','utf8');
+ const calendarSql=fs.readFileSync('supabase/migrations/20261021193511_explicit_route_visit_calendar.sql','utf8');
  await db.exec(calendarSql.slice(calendarSql.indexOf('create function sync_private.guard_store_visit_calendar()'),calendarSql.indexOf('create function sync_private.audit_route_visit_calendar()')));
  await db.exec('alter table routes add column first_visit_date date; alter table route_stores add column visit_cycle_start_date date;');
  await db.exec('alter table visits add column route_id uuid, add column created_at timestamptz default clock_timestamp();');
