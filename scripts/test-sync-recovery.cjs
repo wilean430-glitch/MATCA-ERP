@@ -224,7 +224,77 @@ async function productPatchTest() {
   assert.equal((await damagedProduct.db.syncQueue.toArray())[0].status, 'error');
 }
 
+async function inventoryRequeueTest() {
+  const movement = (f, status = 'pending', withStore = true) => {
+    const id = randomUUID();
+    return { id, local_id: id, seller_id: f.control.userId, product_id: randomUUID(),
+      ...(withStore ? { store_id: randomUUID() } : {}), quantity: -2, reason: 'SALIDA_VENTA_VENDEDOR',
+      sync_status: status, created_at: '2026-12-08T18:00:00Z', updated_offline_at: '2026-12-08T18:00:00Z' };
+  };
+  for (const status of ['pending', 'error']) {
+    const f = fixture(), row = movement(f, status);
+    await f.db.inventory.put(row); // Intentionally no outbox entry: reproduce the lost queue.
+    await f.processor.processSyncQueue();
+    const queue = await f.db.syncQueue.toArray();
+    assert.equal(queue.length, 1, 'inventory orphan ' + status + ' with store must enter the queue exactly once');
+    assert.equal(queue[0].entityName, 'inventory');
+    assert.equal(queue[0].tableName, 'movements');
+    assert.equal(queue[0].localId, row.local_id);
+    assert.equal(queue[0].actorUserId, f.control.userId);
+    assert.equal(queue[0].status, 'synced');
+    assert.equal(f.writes.length, 1);
+    assert.equal(f.writes[0].table, 'movements');
+    assert.equal(f.writes[0].payload.id, row.id);
+    assert.equal(f.writes[0].payload.store_id, row.store_id);
+    assert.equal(f.writes[0].payload.quantity, row.quantity);
+    assert.equal((await f.db.inventory.get(row.id)).quantity, row.quantity);
+    await f.processor.processSyncQueue();
+    assert.equal((await f.db.syncQueue.toArray()).length, 1, 'a repeated sync keeps one queue record');
+    assert.equal(f.writes.length, 1, 'a repeated sync never inserts the movement twice');
+  }
+  for (const status of ['pending', 'error', 'waiting_for_dependency', 'syncing']) {
+    const f = fixture(), row = movement(f, status);
+    await f.seed('inventory', 'inventory', 'movements', row, status);
+    const original = (await f.db.syncQueue.toArray())[0];
+    await f.processor.processSyncQueue();
+    const queue = await f.db.syncQueue.toArray();
+    assert.equal(queue.length, 1, 'an existing ' + status + ' inventory entry is not duplicated');
+    assert.equal(queue[0].id, original.id);
+    assert.equal(queue[0].localId, row.local_id);
+  }
+  {
+    const f = fixture(), row = movement(f, 'synced');
+    await f.db.inventory.put(row);
+    await f.processor.processSyncQueue();
+    assert.equal((await f.db.syncQueue.toArray()).length, 0, 'acknowledged inventory is not queued again');
+    assert.equal(f.writes.length, 0);
+    assert.deepEqual(await f.db.inventory.get(row.id), row);
+  }
+  for (const status of ['pending', 'error']) {
+    const f = fixture(), row = { ...movement(f, status, false), quantity: 18, reason: 'AJUSTE_CARGA_LOCAL' };
+    await f.db.inventory.put(row);
+    await f.processor.processSyncQueue();
+    await f.processor.processSyncQueue();
+    assert.equal((await f.db.syncQueue.toArray()).length, 0, 'inventory without a store stays out of the queue');
+    assert.equal(f.writes.length, 0);
+    assert.deepEqual(await f.db.inventory.get(row.id), row, 'local-only stock/load rows stay unchanged');
+  }
+  {
+    const f = fixture(), row = movement(f, 'pending', false);
+    await f.seed('inventory', 'inventory', 'movements', row);
+    await f.processor.processSyncQueue();
+    assert.equal(f.writes.length, 0, 'the existing sendRecord guard still rejects missing store references');
+    const queue = await f.db.syncQueue.toArray();
+    assert.equal(queue.length, 1);
+    assert.equal(queue[0].status, 'error');
+    assert.match(queue[0].errorMessage, /referencia necesaria/);
+    assert.equal((await f.db.inventory.get(row.id)).quantity, row.quantity);
+  }
+  console.log('PASS: inventory requeue recovers pending/error store movements once, preserves existing queue identities and synced rows, and leaves local-only inventory unchanged.');
+}
+
 async function main() {
+  await inventoryRequeueTest();
   await productPatchTest();
   await graphTest(false);
   await graphTest(true);
