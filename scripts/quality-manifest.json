@@ -1254,6 +1254,16 @@
         "offline"
       ],
       "critical": true
+    },
+    {
+      "id": "historical-incomplete-records",
+      "file": "scripts/test-historical-incomplete-records.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales"
+      ],
+      "critical": true
     }
   ]
 }

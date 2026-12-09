@@ -2,10 +2,11 @@ import { cacheRemoteRows } from '@/lib/offline/remoteCache';
 import { supabase } from '@/lib/supabase/client';
 import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
 
+export type HistoricalReview = {code:string;missing_payment?:number;recorded_payment?:number;recorded_items_total?:number;missing_sale_items_amount?:number;missing_sale_movements?:boolean;message?:string};
 export type ReviewEvidence = {visit: Record<string, unknown>; sales: Record<string, unknown>[]; sale_items: Record<string, unknown>[];
-  payments: Record<string, unknown>[]; movements: Record<string, unknown>[]; changes: Record<string, unknown>[]; change_items: Record<string, unknown>[];stock_review?: {code:string;message?:string}};
-export type VisitReviewRow = {visit: Record<string, unknown> & {id: string; seller_id: string; operator_id: string; store_id: string};
-  store_name: string; review_token: string; evidence: ReviewEvidence; stock_review?: {code: string;message?: string}};
+  payments: Record<string, unknown>[]; movements: Record<string, unknown>[]; changes: Record<string, unknown>[]; change_items: Record<string, unknown>[];stock_review?: {code:string;message?:string};historical_review?:HistoricalReview};
+export type VisitReviewRow = {visit: Record<string, unknown> & {id: string; seller_id: string; operator_id: string|null; store_id: string};
+  store_name: string; review_token: string; evidence: ReviewEvidence; stock_review?: {code: string;message?: string};historical_review?:HistoricalReview};
 export type VisitClosure = {id: string; visit_id: string; seller_id: string; operator_id: string; store_id: string; closed_by: string;
   closed_at: string; reason: string; before_visit: Record<string, unknown>; after_visit: Record<string, unknown>; evidence: ReviewEvidence;
   closed_by_name?: string; store_name?: string};
@@ -40,7 +41,7 @@ async function command(action: string, body: Record<string, unknown>, rpc = 'vis
 export async function readVisitReviews(sellerId?: string,visitId?: string): Promise<VisitReviewSnapshot> {
   const data=await command('snapshot',{...(sellerId?{seller_id:sellerId}:{}),...(visitId?{visit_id:visitId}:{})});
   if (!Array.isArray(data.rows) || !Array.isArray(data.history)
-    || data.rows.some((r: VisitReviewRow)=>!r?.visit?.id || !r.visit.operator_id || typeof r.review_token!=='string' || !validEvidence(r.evidence)
+    || data.rows.some((r: VisitReviewRow)=>!r?.visit?.id || (r.visit.operator_id!==null && (typeof r.visit.operator_id!=='string'||!r.visit.operator_id)) || typeof r.review_token!=='string' || !validEvidence(r.evidence)
       || sellerId && r.visit.seller_id!==sellerId || visitId && r.visit.id!==visitId)
     || data.history.some((r: VisitClosure)=>!r?.id || !r.visit_id || !validEvidence(r.evidence) || typeof r.reason!=='string' || !Number.isFinite(Date.parse(r.closed_at))
       || sellerId && r.seller_id!==sellerId)) throw new Error('El resumen no corresponde a las visitas solicitadas.');
@@ -52,9 +53,10 @@ export async function readVisitReviews(sellerId?: string,visitId?: string): Prom
   return data;
 }
 
-export async function closeOldVisit(row: VisitReviewRow,reason: string,confirmed: boolean,stockGapConfirmed = false): Promise<VisitClosure> {
+export async function closeOldVisit(row: VisitReviewRow,reason: string,confirmed: boolean,stockGapConfirmed = false,historicalGapConfirmed = false): Promise<VisitClosure> {
+  if (!row.visit.operator_id) throw new Error('Este registro antiguo no tiene operador identificado. Solo puede consultarse; no se asignó uno ni se intentó cerrarlo.');
   if (!confirmed || reason.trim().length<10 || reason.trim().length>500) throw new Error('Confirma la sincronización del equipo de origen y escribe un motivo de 10 a 500 caracteres.');
-  const data=await command('close',{visit_id:row.visit.id,review_token:row.review_token,reason:reason.trim(),origin_device_confirmed:confirmed,stock_gap_confirmed:stockGapConfirmed});
+  const data=await command('close',{visit_id:row.visit.id,review_token:row.review_token,reason:reason.trim(),origin_device_confirmed:confirmed,stock_gap_confirmed:stockGapConfirmed,historical_gap_confirmed:historicalGapConfirmed});
   const closure=data.closure as VisitClosure;
   if (!closure?.id || closure.visit_id!==row.visit.id || closure.operator_id!==row.visit.operator_id || closure.seller_id!==row.visit.seller_id
     || closure.store_id!==row.visit.store_id || !Number.isFinite(Date.parse(closure.closed_at)) || closure.reason!==reason.trim()

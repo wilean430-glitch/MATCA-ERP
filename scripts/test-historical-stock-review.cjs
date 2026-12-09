@@ -1,16 +1,6 @@
 const assert=require('node:assert/strict'),fs=require('node:fs'),{randomUUID}=require('node:crypto');
-const {fixture}=require('./fixtures/visit-lifecycle-postgres.cjs');
+const {historicalFixture:fixture}=require('./fixtures/historical-review-postgres.cjs');
 async function run(){const f=await fixture();try{
-await f.db.exec("create table public.routes(id uuid primary key,name text);create table public.route_executions(id uuid,seller_id uuid,operator_id uuid,started_at timestamptz);alter table public.seller_journeys add column updated_at timestamptz;alter table public.seller_journeys add column void_reason text;alter table public.seller_journeys add column voided_by uuid;create table public.additional_journey_requests(id uuid,status text,seller_id uuid,operator_id uuid,route_id uuid,work_date date);");
-function definition(file,name){const sql=fs.readFileSync('supabase/migrations/'+file,'utf8'),start=sql.indexOf('create function '+name);assert(start>=0);return sql.slice(start,sql.indexOf('end $$;' ,start)+8);}
-await f.db.exec(definition('20261130202759_historical_liquidation_reconciliation.sql','sync_private.guard_historical_liquidation_immutable()'));
-let e=fs.readFileSync('supabase/migrations/20261130211313_recover_historical_journeys_without_closure.sql','utf8');let start=e.indexOf('create function sync_private.journey_recovery_evidence(');await f.db.exec(e.slice(start,e.indexOf('$$;',start)+3));
-await f.db.exec("create function sync_private.journey_route_allowed(uuid,uuid,uuid,date) returns boolean language sql as 'select true';");
-await f.db.exec(definition('20261105161707_controlled_additional_journeys.sql','sync_private.guard_controlled_journey()'));
-await f.db.exec('create trigger guard_controlled_journey before insert or update on public.seller_journeys for each row execute function sync_private.guard_controlled_journey()');
-await f.db.exec("create table public.warehouse_movements(id uuid,product_id uuid,delta numeric,reason text,operator_id uuid,actor_user_id uuid);create function sync_private.can_read_user(uuid) returns boolean language sql as 'select true';");
-await f.db.exec(fs.readFileSync('supabase/migrations/20261016172336_direct_sale_visit_audit.sql','utf8'));
-const path='supabase/migrations/20261209150000_historical_visit_stock_review.sql';if(fs.existsSync(path))await f.db.exec(fs.readFileSync(path,'utf8'));
 const v=await f.visit({route_id:null,domain_state:null});await f.finance(v);await f.actor(null,'postgres');await f.db.query('delete from public.movements where visit_id=$1',[v.id]);
 const sale=(await f.db.query('select id from public.sales where visit_id=$1',[v.id])).rows[0].id;
 await f.db.query('delete from public.sale_items where sale_id=$1',[sale]);
@@ -25,7 +15,7 @@ assert.deepEqual(await f.fingerprints(),before);await f.actor(f.ids.admin);asser
 const locks=(await f.db.query("select pg_get_functiondef('public.visit_review_command(text,jsonb)'::regprocedure) body")).rows[0].body;
 assert(locks.indexOf('v.seller_id::text,471')<locks.indexOf('id=requested_visit for update'),'seller lock must precede visit lock in both administrative paths');
 console.log('PASS missing stock is explicitly acknowledged and audited; sale/payment/items/movements unchanged; exact replay');
-const bad=await f.visit();await f.finance(bad);await f.actor(null,'postgres');await f.db.query('update public.payments set amount=1 where visit_id=$1',[bad.id]);await f.actor(f.ids.admin);row=(await f.command('snapshot',{seller_id:f.ids.seller})).rows.find(r=>r.visit.id===bad.id);assert.equal(row.stock_review.code,'blocked');await assert.rejects(f.command('close',{...body,visit_id:bad.id,review_token:row.review_token,stock_gap_confirmed:true}),/no están completos|no coinciden/);console.log('PASS money mismatch is not waived by stock acknowledgement');
+const bad=await f.visit();await f.finance(bad);await f.actor(null,'postgres');await f.db.query('update public.payments set amount=1 where visit_id=$1',[bad.id]);await f.actor(f.ids.admin);row=(await f.command('snapshot',{seller_id:f.ids.seller})).rows.find(r=>r.visit.id===bad.id);assert.equal(row.stock_review.code,'blocked');await assert.rejects(f.command('close',{...body,visit_id:bad.id,review_token:row.review_token,stock_gap_confirmed:true}),/Confirma los cobros registrados faltantes/);console.log('PASS money mismatch is not waived by stock acknowledgement');
 
 const sealed=await f.visit({arrival_at:'2021-03-01T12:00:00Z',created_at:'2021-03-01T12:00:00Z'});await f.finance(sealed);await f.actor(null,'postgres');await f.db.query('delete from public.movements where visit_id=$1',[sealed.id]);
 await f.insert('route_closures',{id:randomUUID(),journey_id:randomUUID(),seller_id:f.ids.seller,operator_id:f.ids.operator,started_at:'2021-03-01T00:00:00Z',closed_at:'2021-03-02T00:00:00Z',daily_closure_status:'closed',daily_closure_snapshot:{serverSeal:{contract:'journey-v1'}},sync_manifest:{sealed:true}});

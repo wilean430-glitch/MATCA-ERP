@@ -17,6 +17,32 @@ const fingerprint=page=>page.evaluate(async()=>JSON.stringify(await Promise.all(
 async function review(page){await page.goto(origin+'/admin');await page.getByRole('button',{name:'Revisar visita',exact:true}).click();}
 async function fillReview(page){await page.getByLabel('Motivo del cierre').fill('Revisado: el trabajador terminó y confirmó su sincronización.');await page.getByRole('checkbox').check();}
 try{
+ await test('incomplete detail remains 26 header and 13 detail after administrative close',async page=>{
+  await page.goto(origin+'/admin?case=detail-gap');await page.getByRole('button',{name:'Revisar visita',exact:true}).click();const before=await fingerprint(page);
+  await page.getByText(/Diferencia de detalle pendiente:/).waitFor();await page.getByLabel('Motivo del cierre').fill('Se documenta total 26 y detalle 13; diferencia pendiente sin ajustar datos.');await page.getByLabel('Confirmé con el trabajador').check();await page.getByLabel('Entiendo que los cobros').check();
+  await page.screenshot({path:'outputs/visit-lifecycle/detail-gap-warning.png',fullPage:true});await page.getByRole('button',{name:'Confirmar cierre antiguo',exact:true}).click();await page.getByText('Visita antigua cerrada. Sus ventas, cobros y movimientos quedaron iguales.',{exact:true}).waitFor();assert.equal(await fingerprint(page),before);
+ });
+ await test('gap acknowledgment cannot carry to a different visit after refresh',async page=>{
+  await page.goto(origin+'/admin?case=payment-gap');await page.getByRole('button',{name:'Revisar visita',exact:true}).click();await page.getByLabel('Entiendo que los cobros').check();
+  await page.evaluate(()=>{const row=structuredClone(window.qaReviews.rows[0]);row.visit.id='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbd';row.store_name='Otro registro de ejemplo';row.historical_review.missing_payment=52;row.evidence.sales[0].total=52;window.qaReviews.rows.push(row);});
+  await page.getByRole('button',{name:'Actualizar revisión',exact:true}).click();await page.locator('article').filter({hasText:'Otro registro de ejemplo'}).getByRole('button',{name:'Revisar visita',exact:true}).click();
+  assert(!(await page.getByLabel('Entiendo que los cobros').isChecked()),'each different visit needs its own fresh acknowledgment');assert.equal(await page.evaluate(()=>window.qaReviewWrites),0);
+ });
+ await test('one null-operator legacy row cannot reject the list or authorize a close',async page=>{
+  await page.goto(origin+'/admin?case=legacy-operator');await page.getByText('Sin operador identificado · Solo consulta. Este registro no impide revisar los demás.',{exact:true}).waitFor();
+  const legacy=page.locator('article').filter({hasText:'Registro antiguo sin operador'});await legacy.getByRole('button',{name:'Revisar visita',exact:true}).click();
+  assert(await page.getByRole('button',{name:'Confirmar cierre antiguo',exact:true}).isDisabled());assert.equal(await page.evaluate(()=>window.qaReviewWrites),0);
+  await page.screenshot({path:'outputs/visit-lifecycle/legacy-readonly.png',fullPage:true});await page.getByRole('button',{name:'Volver sin cerrar',exact:true}).click();
+  await page.locator('article').filter({hasText:'Frutería de ejemplo'}).getByRole('button',{name:'Revisar visita',exact:true}).click();await fillReview(page);await page.getByRole('button',{name:'Confirmar cierre antiguo',exact:true}).click();
+  await page.getByText('Visita antigua cerrada. Sus ventas, cobros y movimientos quedaron iguales.',{exact:true}).waitFor();assert.equal(await page.evaluate(()=>window.qaReviewWrites),1);
+ });
+ await test('unpaid legacy visit records administrative gaps without payment or stock writes',async page=>{
+  await page.goto(origin+'/admin?case=payment-gap');await page.getByRole('button',{name:'Revisar visita',exact:true}).click();const before=await fingerprint(page);
+  await page.getByText(/Faltan cobros registrados:/).waitFor();await page.getByLabel('Motivo del cierre').fill('Cierre administrativo: cobro no registrado y salidas pendientes, sin inventarlos.');await page.getByLabel('Confirmé con el trabajador').check();
+  const close=page.getByRole('button',{name:'Confirmar cierre antiguo',exact:true});assert(await close.isDisabled());await page.getByLabel('Entiendo que los cobros').check();assert(!(await close.isDisabled()));
+  await page.screenshot({path:'outputs/visit-lifecycle/payment-gap-warning.png',fullPage:true});await close.click();await page.getByText('Visita antigua cerrada. Sus ventas, cobros y movimientos quedaron iguales.',{exact:true}).waitFor();
+  assert.equal(await fingerprint(page),before);await page.getByText(/Cobros registrados faltantes:/).waitFor();
+ });
  await test('stock-gap acknowledgement and separate administrative journey ending preserve finance',async page=>{
   await page.goto(origin+'/admin?case=stock-gap');await page.getByRole('button',{name:'Revisar visita',exact:true}).click();const before=await fingerprint(page);
   await page.getByLabel('Motivo del cierre').fill('Revisado: falta constancia antigua de salidas; no se inventan piezas.');

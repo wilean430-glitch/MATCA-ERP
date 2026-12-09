@@ -25,10 +25,18 @@ if(!localStorage.getItem('qa-lifecycle-seeded')){
  await db.sales.bulkPut(sales);for(const s of sales){await db.saleItems.put({id:s.id+'-item',local_id:s.id+'-item',sale_id:s.id,product_id:ids.product,quantity:10,unit_price:14,subtotal:140});await db.payments.put({id:s.id+'-payment',local_id:s.id+'-payment',visit_id:s.visit_id,store_id:ids.store,seller_id:ids.seller,amount:140,status:'capturado',paid_at:stamp});}
  localStorage.setItem('qa-lifecycle-seeded','1');
 }
+if(['payment-gap','detail-gap'].includes(mode)){
+ const oldSale=(await db.sales.toArray()).find(s=>s.visit_id===ids.old);await db.sales.update(oldSale.id,{status:'capturada',subtotal:mode==='detail-gap'?26:39,total:mode==='detail-gap'?26:39});
+ const oldItems=(await db.saleItems.toArray()).filter(i=>i.sale_id===oldSale.id);for(const item of oldItems)await db.saleItems.update(item.local_id,{quantity:mode==='detail-gap'?1:3,unit_price:13,subtotal:mode==='detail-gap'?13:39});
+ const oldPay=(await db.payments.toArray()).filter(p=>p.visit_id===ids.old);for(const p of oldPay)await db.payments.delete(p.local_id);
+}
 const oldSales=(await db.sales.toArray()).filter(s=>s.visit_id===ids.old),oldPayments=(await db.payments.toArray()).filter(p=>p.visit_id===ids.old);
 window.qaReviewSeed={visit:old,store_name:'Frutería de ejemplo',review_token:'fixture-review-token',evidence:{visit:old,sales:oldSales,sale_items:[],payments:oldPayments,movements:[{id:'movement-example',product_id:ids.product,quantity:-10,reason:'SALIDA_VENTA_VENDEDOR'}],changes:[],change_items:[]}};
 if(mode==='stock-gap'){window.qaReviewSeed.stock_review={code:'missing_sale_movements'};window.qaReviewSeed.evidence.movements=[];}
+if(['payment-gap','detail-gap'].includes(mode)){window.qaReviewSeed.stock_review={code:'blocked'};window.qaReviewSeed.historical_review={code:'historical_gaps',missing_payment:39,recorded_payment:0,missing_sale_movements:true};window.qaReviewSeed.evidence.movements=[];}
+if(mode==='detail-gap')window.qaReviewSeed.historical_review={code:'historical_gaps',missing_payment:26,recorded_payment:0,missing_sale_movements:true,recorded_items_total:13,missing_sale_items_amount:13};
 const saved=localStorage.getItem('qa-lifecycle-review');window.qaReviews=saved?JSON.parse(saved):{rows:[window.qaReviewSeed],history:[]};window.qaReviewWrites=0;
+if(mode==='legacy-operator'&&!saved){const v={...old,id:'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbc',operator_id:null};window.qaReviews.rows.unshift({...window.qaReviewSeed,visit:v,store_name:'Registro antiguo sin operador',evidence:{...window.qaReviewSeed.evidence,visit:v}});}
 function Admin(){const [person,setPerson]=useState(ids.seller);return <main style={{padding:16,maxWidth:850,margin:'auto'}}><h1>Revisión de visitas antiguas</h1><p>{person===ids.seller?'Cicero · ejemplo':'Otro colaborador · ejemplo'}</p>
 <button type='button' onClick={()=>setPerson(p=>p===ids.seller?'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb':ids.seller)}>Cambiar colaborador de ejemplo</button><VisitReviewPanel sellerId={person} expanded/></main>}
 createRoot(document.getElementById('root')).render(<BrowserRouter><header style={{background:'#1f2d36',color:'white',padding:18}}><small style={{color:'#7de2c5'}}>MATCA · REVISIÓN LOCAL</small><h2>Visitas independientes</h2></header>
@@ -54,8 +62,9 @@ export const supabase={from(){throw Error('Hosted data access forbidden in this 
  if(window.qaCloseError)return {data:null,error:{message:'Llegaron datos nuevos. Actualiza y revisa otra vez antes de cerrar.'}};
  let result=window.qaReviews.history.find(h=>h.visit_id===body.visit_id);
  if(!result){const row=window.qaReviews.rows.find(r=>r.visit.id===body.visit_id);if(!row)return {data:null,error:{message:'Actualiza la revisión.'}};
+ if(row.historical_review?.code==='historical_gaps'&&!body.historical_gap_confirmed)return {data:null,error:{message:'Confirma los cobros registrados faltantes antes de cerrar administrativamente.'}};
  if(row.stock_review?.code==='missing_sale_movements'&&!body.stock_gap_confirmed)return {data:null,error:{message:'Confirma el faltante histórico de salidas.'}};
- result={id:'fixture-closure',visit_id:row.visit.id,seller_id:row.visit.seller_id,operator_id:row.visit.operator_id,store_id:row.visit.store_id,closed_by:actor,closed_at:new Date().toISOString(),reason:body.reason,before_visit:row.visit,after_visit:{...row.visit,status:'cerrada',domain_state:'FINALIZADA'},evidence:{...row.evidence,...(row.stock_review?{stock_review:row.stock_review}: {})},store_name:row.store_name,closed_by_name:'Administración de ejemplo'};
+ result={id:'fixture-closure',visit_id:row.visit.id,seller_id:row.visit.seller_id,operator_id:row.visit.operator_id,store_id:row.visit.store_id,closed_by:actor,closed_at:new Date().toISOString(),reason:body.reason,before_visit:row.visit,after_visit:{...row.visit,status:'cerrada',domain_state:'FINALIZADA'},evidence:{...row.evidence,...(row.stock_review?{stock_review:row.stock_review}: {}),...(row.historical_review?{historical_review:row.historical_review}: {})},store_name:row.store_name,closed_by_name:'Administración de ejemplo'};
  result.after_visit={...result.after_visit,administrative_closed_at:result.closed_at,administrative_closed_by:actor,administrative_close_reason:body.reason};
  window.qaReviews.rows=window.qaReviews.rows.filter(r=>r.visit.id!==body.visit_id);window.qaReviews.history.unshift(result);window.qaReviewWrites++;
  await db.visits.update(body.visit_id,{status:'cerrada',domain_state:'FINALIZADA',administrative_closed_at:result.closed_at,administrative_closed_by:actor,administrative_close_reason:body.reason});
