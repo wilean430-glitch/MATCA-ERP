@@ -2,7 +2,8 @@
   "git": {
     "deploymentEnabled": {
       "fix/recover-approved-app-20261203": false,
-      "fix/cierre-paso2-20261209": false
+      "fix/cierre-paso2-20261209": false,
+      "fix/validar-stock-venta-20261209": false
     }
   },
   "rewrites": [
