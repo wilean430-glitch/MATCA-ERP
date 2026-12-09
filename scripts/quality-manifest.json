@@ -1234,6 +1234,17 @@
       ],
       "timeoutMs": 180000,
       "critical": true
+    },
+    {
+      "id": "seller-stock-postgres",
+      "file": "scripts/test-seller-stock-postgres.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales"
+      ],
+      "critical": true,
+      "timeoutMs": 120000
     }
   ]
 }

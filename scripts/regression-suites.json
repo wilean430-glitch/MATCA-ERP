@@ -108,5 +108,6 @@
   "test-reprogramming-compatible-db.cjs",
   "test-route-close-review.cjs",
   "test-visit-lifecycle.cjs",
-  "test-visit-lifecycle-postgres.cjs"
+  "test-visit-lifecycle-postgres.cjs",
+  "test-seller-stock-postgres.cjs"
 ]

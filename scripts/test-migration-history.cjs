@@ -77,7 +77,9 @@ function run() {
   const forged = structuredClone(manifest); forged.installed[0].localSha256 = sha(edited.get(first));
   assert.throws(() => validate(forged, edited), /captured remote history/);
   const future = new Map(files); future.set('supabase/migrations/20990101000000_future_review.sql', 'select 1;');
-  assert.equal(validate(manifest, future).futureMigrations.length, 1, 'Legitimate future migrations remain possible; they are not claimed as installed');
+  assert.deepEqual([...validate(manifest, future).futureMigrations].sort(),
+    [...result.futureMigrations, '20990101000000_future_review.sql'].sort(),
+    'Legitimate future migrations remain possible without treating pending files as installed');
   console.log(JSON.stringify({passed: true, ...result, faultChecks: 8, scope: 'Local files and captured migration history only; no hosted calls'}));
 }
 if (require.main === module) run();
