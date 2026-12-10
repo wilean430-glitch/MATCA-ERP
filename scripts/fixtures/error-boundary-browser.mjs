@@ -1,0 +1,13 @@
+import path from 'node:path';
+import {createServer} from '../compiled-browser-fixture.mjs';
+export function errorBoundaryFixture({baseline=false}={}){
+ const entry=`import React,{StrictMode} from 'react';import {createRoot} from 'react-dom/client';import {createBrowserRouter,RouterProvider,useLocation} from 'react-router-dom';import Dexie from 'dexie';
+ import {ErrorBoundary} from '@/app/ErrorBoundary';import {RouteErrorBoundary} from '@/app/RouteErrorBoundary';import {reportError,installGlobalErrorReporting} from '@/lib/errors/reportError';import '@/styles/globals.css';
+ const secret='CLIENTE-PRIVADO correo@privado.mx token=SECRETO $468.00';const db=new Dexie('matca-issue8-fixture');db.version(1).stores({sales:'id',payments:'id',inventory:'id',syncQueue:'id'});await db.open();if(!await db.table('sales').count()){await db.table('sales').put({id:'sale-example',total:14,client:'Cliente ficticio'});await db.table('payments').put({id:'payment-example',amount:14});await db.table('inventory').put({id:'stock-example',quantity:5});await db.table('syncQueue').put({id:'queue-example',pending:true});}window.qaDb=db;window.qaCrash=true;window.qaError=secret;window.qaFingerprint=async()=>JSON.stringify(await Promise.all(['sales','payments','inventory','syncQueue'].map(t=>db.table(t).toArray())));installGlobalErrorReporting();window.qaReport=reportError;
+ function Ready(){return <section><h1>Panel de ejemplo recuperado</h1></section>;}
+ function Provider({children}){if(window.qaCrash)throw new TypeError(secret);return children;}
+ function Screen(){const l=useLocation();window.qaLocation=l;if(window.qaCrash)throw window.qaObject?{name:secret,message:secret,stack:secret}:new TypeError(secret);return <Ready/>;}
+ let content;if(location.pathname==='/global'){content=<Provider><Ready/></Provider>;}else{history.replaceState({usr:{draft:'ejemplo-local'},key:'fixture-start',idx:0},'',location.href);const router=createBrowserRouter([{path:'/',element:<Ready/>},{path:'/visit/:id',element:<Screen/>,${baseline?'':'errorElement:<RouteErrorBoundary/>,'}}]);window.qaRouter=router;content=<RouterProvider router={router}/>;}
+ createRoot(document.getElementById('root')).render(<StrictMode>${baseline?'{content}':'<ErrorBoundary>{content}</ErrorBoundary>'}</StrictMode>);`;
+ return createServer({cacheDir:baseline?'outputs/error-boundary/baseline-cache':'outputs/error-boundary/browser-cache',resolve:{alias:{'@':path.resolve('src')}},plugins:[{name:'isolated-error-boundary',enforce:'pre',transform(code,id){if(id.replaceAll('\\','/').split('?')[0].endsWith('/src/main.tsx'))return entry;}}]});
+}

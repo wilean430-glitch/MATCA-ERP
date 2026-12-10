@@ -1310,6 +1310,27 @@
       ],
       "critical": true,
       "timeoutMs": 120000
+    },
+    {
+      "id": "error-reporting",
+      "file": "scripts/test-error-reporting.cjs",
+      "categories": [
+        "unit",
+        "regression",
+        "offline"
+      ],
+      "critical": true
+    },
+    {
+      "id": "error-boundary-browser",
+      "file": "scripts/test-error-boundary-browser.mjs",
+      "categories": [
+        "integration",
+        "regression",
+        "offline"
+      ],
+      "critical": true,
+      "timeoutMs": 180000
     }
   ]
 }
