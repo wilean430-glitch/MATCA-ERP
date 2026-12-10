@@ -5,7 +5,8 @@
       "fix/cierre-paso2-20261209": false,
       "fix/visita-antigua-p0-20261209": false,
       "fix/revision-historica-p0-20261209": false,
-      "fix/validar-stock-venta-20261209": false
+      "fix/validar-stock-venta-20261209": false,
+      "fix/errorboundary-20261209": false
     }
   },
   "rewrites": [

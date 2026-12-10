@@ -1,3 +1,4 @@
+import { RouteErrorBoundary } from '@/app/RouteErrorBoundary';
 import { RecoveriesPage } from '@/features/recovery/RecoveryBoard';
 import { JourneyLifecycleReview } from '@/features/journeys/JourneyLifecycleReview';
 import { localReviewEnabled, ReviewChangesPage } from '@/features/review/ReviewChanges';
@@ -203,4 +204,4 @@ export const router = createBrowserRouter([
   },
   { path: '/404', element: <NotFoundPage /> },
   { path: '*', element: <Navigate to="/404" replace /> },
-]);
+].map(route => ({ ...route, errorElement: <RouteErrorBoundary /> })));
