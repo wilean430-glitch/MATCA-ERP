@@ -1,3 +1,4 @@
+import { createSentryDelivery } from './sentryDelivery';
 export const ERROR_LOG_KEY = 'matca-error-log-v1';
 const MAX_NOTES = 20;
 const names = new Set(['Error', 'TypeError', 'ReferenceError', 'RangeError', 'SyntaxError', 'URIError', 'EvalError', 'AggregateError']);
@@ -15,7 +16,7 @@ const allowedMessages = new Set([...Object.values(messages), 'No se pudo cargar 
 const routeSegments = new Set(('login visit revision jornadas reprogramaciones operacion ruta prospectos nuevo nueva tienda editar seguimientos historial visitas inventario liquidaciones cierre recepcion sync limpieza-local-day1 monitoreo vendedores alertas productos planeacion socios socio tiendas mi-recorrido mapa-comercial solicitudes-cesion integridad-multioperador antiguas rutas combinar asignaciones-ruta prospectistas permisos-edicion-tiendas carga ventas cambios produccion pedido equipo pagos equipo-produccion anteriores insumos orden recetas compras usuarios reportes configuracion 404').split(' '));
 const componentNames = new Set(['Componente', 'ErrorBoundary', 'RouteErrorBoundary', 'AppProviders', 'AuthProvider', 'RouterProvider', 'RenderedRoute', 'RenderErrorBoundary', 'AppShell', 'AuthGuard', 'RequireRole', 'VisitPage', 'LoginPage', 'DeferredPage', 'PageDownloadBoundary', 'Suspense', 'StrictMode']);
 export type ErrorContext = { path?: string; componentStack?: string | null };
-type ErrorNote = { occurredAt: string; name: string; message: string; path: string; componentStack?: string };
+export type ErrorNote = { occurredAt: string; name: string; message: string; path: string; componentStack?: string };
 const installations = new WeakMap<Window, () => void>();
 
 function safePath(raw: unknown): string {
@@ -35,18 +36,27 @@ function priorNotes(raw: string | null): ErrorNote[] {
   let parsed: unknown;
   try { parsed = JSON.parse(raw); } catch { return []; }
   if (!Array.isArray(parsed)) return [];
-  return parsed.slice(-MAX_NOTES + 1).flatMap((row: unknown): ErrorNote[] => {
-    if (!row || typeof row !== 'object') return [];
-    const r = row as Record<string, unknown>;
-    if (typeof r.occurredAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(r.occurredAt) || !Number.isFinite(Date.parse(r.occurredAt))) return [];
-    const name = typeof r.name === 'string' && names.has(r.name) ? r.name : 'Error';
-    const stack = safeStack(r.componentStack);
-    return [{ occurredAt: r.occurredAt, name, message: typeof r.message === 'string' && allowedMessages.has(r.message) ? r.message : messages[name], path: safePath(r.path), ...(stack ? { componentStack: stack } : {}) }];
+  return parsed.slice(-MAX_NOTES).flatMap((row: unknown): ErrorNote[] => {
+    const note = savedNote(row); return note ? [note] : [];
   });
 }
+function savedNote(row: unknown): ErrorNote | null {
+  if (!row || typeof row !== 'object') return null;
+  const r = row as Record<string, unknown>;
+  if (typeof r.occurredAt !== 'string' || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$/.test(r.occurredAt) || !Number.isFinite(Date.parse(r.occurredAt))) return null;
+  const name = typeof r.name === 'string' && names.has(r.name) ? r.name : 'Error';
+  const stack = safeStack(r.componentStack);
+  return { occurredAt: r.occurredAt, name, message: typeof r.message === 'string' && allowedMessages.has(r.message) ? r.message : messages[name], path: safePath(r.path), ...(stack ? { componentStack: stack } : {}) };
+}
+function readSavedNotes(): ErrorNote[] {
+  try { return typeof window === 'undefined' ? [] : priorNotes(window.localStorage.getItem(ERROR_LOG_KEY)); } catch { return []; }
+}
+const delivery = createSentryDelivery({ readNotes: readSavedNotes, sanitizeNote: savedNote });
+
 
 // Never persist the raw error/message/JS stack: they can contain business data or credentials.
-// No network, IndexedDB, business repositories, or storage other than the dedicated key.
+// Save locally first; only the optional delivery adapter sees this sanitized note.
+// No business repository or IndexedDB participates in diagnostics.
 export function reportError(error: unknown, context: ErrorContext = {}): void {
   try {
     const candidate = error && typeof error === 'object' ? error as { name?: unknown; message?: unknown } : null;
@@ -61,8 +71,9 @@ export function reportError(error: unknown, context: ErrorContext = {}): void {
     if (!host) return;
     try {
       const storage = host.localStorage;
-      storage.setItem(ERROR_LOG_KEY, JSON.stringify([...priorNotes(storage.getItem(ERROR_LOG_KEY)), note]));
+      storage.setItem(ERROR_LOG_KEY, JSON.stringify([...priorNotes(storage.getItem(ERROR_LOG_KEY)).slice(-MAX_NOTES + 1), note]));
     } catch { /* Quota, security restrictions and unavailable storage never block work. */ }
+    delivery.schedule(note);
   } catch { /* Even hostile error getters must not throw while reporting another failure. */ }
 }
 
@@ -74,13 +85,16 @@ export function installGlobalErrorReporting(): () => void {
   if (existing) return existing;
   const onError = (event: ErrorEvent) => { try { reportError(event.error); } catch { /* Passive observer. */ } };
   const onRejection = (event: PromiseRejectionEvent) => { try { reportError(event.reason); } catch { /* Passive observer. */ } };
+  const onOnline = () => { delivery.schedule(); };
   const stop = () => {
-    try { host.removeEventListener('error', onError); host.removeEventListener('unhandledrejection', onRejection); } catch { /* Best effort cleanup. */ }
+    try { host.removeEventListener('error', onError); host.removeEventListener('unhandledrejection', onRejection); if (delivery.enabled) host.removeEventListener('online', onOnline); delivery.stop(); } catch { /* Best effort cleanup. */ }
     installations.delete(host);
   };
   try {
     host.addEventListener('error', onError);
     host.addEventListener('unhandledrejection', onRejection);
+    if (delivery.enabled) host.addEventListener('online', onOnline);
+    delivery.schedule();
     installations.set(host, stop);
   } catch { stop(); }
   return stop;
