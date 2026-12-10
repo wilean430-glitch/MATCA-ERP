@@ -1331,6 +1331,17 @@
       ],
       "critical": true,
       "timeoutMs": 180000
+    },
+    {
+      "id": "sentry-delivery",
+      "file": "scripts/test-sentry-delivery.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "offline"
+      ],
+      "critical": true,
+      "timeoutMs": 30000
     }
   ]
 }
