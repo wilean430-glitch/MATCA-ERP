@@ -30,4 +30,3 @@ Wilean aprobó preparar también una visita con total $26 y detalle $13. Solo se
 
 ## Límites
 El faltante queda pendiente, nunca pagado/conciliado. Operator_id NULL no se adivina ni se cambia. Contradicciones de identidad, sobrecobro, productos inválidos y salidas excesivas/ajenas se rechazan. PGlite es secuencial; navegador simula RPC, no una jornada Android. Requiere autorización separada para aplicar SQL, publicar o regularizar registros reales.
-

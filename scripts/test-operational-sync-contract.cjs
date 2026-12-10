@@ -36,18 +36,24 @@ async function paidVisit(mode) {
       f.remote.set('visits:' + visit, { ...args.p_visit, updated_at: version });
       return { data: { id: visit, updated_at: version }, error: null };
     }
-    assert.ok(['create_sale_with_items', 'update_sale_with_items'].includes(name));
+    assert.equal(name,'commit_seller_sale_with_items');
+    assert.equal(args.p_movements.length,1);
+    assert.equal(args.p_movements[0].id,movement);
+    assert.equal(args.p_movements[0].quantity,-2);
     if (fail && mode === 'sale-error') return { data: null, error: { code: '23514', message: 'Invalid sale detail' } };
     f.remote.set('sales:' + sale, { ...args.p_sale, updated_at: version });
     f.remote.set('sale_items:' + item, { ...args.p_items[0], updated_at: version });
+    f.remote.set('movements:' + movement,{...args.p_movements[0]});
     if (fail) { fail = false; throw new Error('Network response lost'); }
-    return { data: { id: sale, updated_at: version, item_ids: [{ id: item, product_id: product, updated_at: version }] }, error: null };
+    return { data: { id: sale, updated_at: version, item_ids: [{ id: item, product_id: product, updated_at: version }],movement_ids:[{id:movement,created_at:args.p_movements[0].created_at}] }, error: null };
   };
   await f.processor.processSyncQueue();
   if (mode === 'sale-error' || mode === 'lost-sale') {
     assert.equal(f.remote.get('visits:' + visit).status, 'en_curso', 'partial upload is not a completed visit');
     assert.equal(f.remote.has('payments:' + payment), false, 'payment does not bypass failed/unacknowledged sale');
-    assert.equal(f.remote.has('movements:' + movement), false, 'inventory does not bypass failed/unacknowledged sale');
+    assert.equal(f.remote.has('movements:' + movement),mode==='lost-sale','server commits stock atomically with a successful sale, even if its response is lost');
+    const stockIntent=(await f.db.syncQueue.toArray()).find(q=>q.entityName==='inventory');
+    assert.notEqual(stockIntent.status,'synced','unacknowledged response never pretends local stock confirmed');
     fail = false;
     await f.processor.processSyncQueue({ retryErrors: true });
   }

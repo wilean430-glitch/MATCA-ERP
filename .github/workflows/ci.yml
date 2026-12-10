@@ -25,6 +25,8 @@ jobs:
         run: npm ci
       - name: Build (incluye typecheck)
         run: npm run build
+      - name: Preparar PostgreSQL local aislado para concurrencia
+        run: npm install --prefix outputs/pg-runtime --no-audit --no-fund embedded-postgres@17.6.0-beta.15
       - name: Pruebas de Sync
         run: npm run test:sync
       - name: Lint (aviso por ahora, no bloquea)

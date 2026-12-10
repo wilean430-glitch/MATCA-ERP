@@ -1264,6 +1264,52 @@
         "sales"
       ],
       "critical": true
+    },
+    {
+      "id": "seller-stock-postgres",
+      "file": "scripts/test-seller-stock-postgres.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales"
+      ],
+      "critical": true,
+      "timeoutMs": 120000
+    },
+    {
+      "id": "seller-stock-sync",
+      "file": "scripts/test-seller-stock-sync.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales",
+        "synchronization",
+        "offline"
+      ],
+      "critical": true,
+      "timeoutMs": 120000
+    },
+    {
+      "id": "seller-stock-concurrency",
+      "file": "scripts/test-seller-stock-concurrency.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales"
+      ],
+      "critical": true,
+      "timeoutMs": 120000
+    },
+    {
+      "id": "seller-stock-historical-compatibility",
+      "file": "scripts/test-seller-stock-historical-compatibility.cjs",
+      "categories": [
+        "integration",
+        "regression",
+        "sales"
+      ],
+      "critical": true,
+      "timeoutMs": 120000
     }
   ]
 }

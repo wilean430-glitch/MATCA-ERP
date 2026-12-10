@@ -155,10 +155,13 @@ test('completion manifests use acknowledged remote UUIDs for sale and change mov
   f.control.rpc = async (name, args) => {
     calls.push(name);
     if (name !== 'sync_visit') {
-      assert.equal(name, 'create_sale_with_items');
+      assert.equal(name, 'commit_seller_sale_with_items');
+      assert.equal(args.p_movements.length,2);
+      assert.equal(args.p_movements.reduce((n,m)=>n-Number(m.quantity),0),3);
+      for(const m of args.p_movements)f.remote.set('movements:'+m.id,{...m});
       f.remote.set('sales:' + sale, { ...args.p_sale, updated_at: version });
       return { data: { id: sale, updated_at: version,
-        item_ids: [{ id: item, product_id: product, updated_at: version }] }, error: null };
+        item_ids: [{ id: item, product_id: product, updated_at: version }],movement_ids:args.p_movements.map(m=>({id:m.id,created_at:m.created_at})) }, error: null };
     }
     if (args.p_visit.status === 'cerrada') {
       closures.push({ packet: args.p_visit, queue: await f.db.syncQueue.toArray() });
@@ -170,7 +173,8 @@ test('completion manifests use acknowledged remote UUIDs for sale and change mov
   await f.processor.processSyncQueue();
   assert.equal(closures.length, 1, JSON.stringify(await f.db.syncQueue.toArray()));
   const movementWrites = f.writes.filter(row => row.table === 'movements');
-  assert.equal(movementWrites.length, 3);
+  assert.equal(movementWrites.length, 1,'only the change uses the legacy standalone path; sale stock is in its atomic packet');
+  assert.equal([...f.remote.keys()].filter(key=>key.startsWith('movements:')).length,3,'all three movement identities are confirmed once');
   const acknowledged = (await f.db.syncQueue.toArray()).filter(row => row.entityName === 'inventory');
   const remoteMovementId = row => row.payload.remote_id ?? row.payload.id;
   for (const row of acknowledged) {
