@@ -14,7 +14,7 @@ import {
 } from '@/domain/stores/storeDuplicateDetection';
 import { applyStoreOwnerScope, getRequiredStoreOwnerId, getStoreOwnerScope } from '@/domain/stores/storeOwnership';
 import { supabase } from '@/lib/supabase/client';
-import { buildStoreAnalytics, StoreAnalytics } from '@/pages/storeAnalytics';
+import { buildStoreAnalytics, isStorePurchase, type StoreAnalytics, type StoreHistoryLike, type StoreVisitLike, type StoreSoldProductLike } from '@/pages/storeAnalytics';
 import { trialDay } from '@/features/prospector/prospectTrial';
 import { VisitDatePicker } from '@/features/routes/VisitDatePicker';
 import { firstRouteVisit, validateRouteVisit } from '@/features/routes/visitCalendar';
@@ -165,14 +165,14 @@ export function StoresPage() {
       const searchable = searchableStores.get(store.id) ?? ''; 
       const matchesText = !term || searchable.includes(term);
       const matchesStatus = statusFilter === 'all' || (statusFilter === 'active' ? (store.operative_status ?? 'activa') === 'activa' : (store.operative_status ?? 'activa') !== 'activa');
-      const matchesClassification = classificationFilter === 'all' || (store.experience ?? 'Buena') === classificationFilter;
+      const matchesClassification = classificationFilter === 'all' || storeAnalytics[store.id]?.classification === classificationFilter;
       const matchesRoute = routeFilter === 'all' || store.route_id === routeFilter;
       const matchesDay = dayFilter === 'all' || trialDay(store.visit_day) === trialDay(dayFilter);
       const matchesType = typeFilter === 'all' || (store.store_type ?? '') === typeFilter;
 
       return matchesText && matchesStatus && matchesClassification && matchesRoute && matchesDay && matchesType && (!pendingOnly || pendingSellerStores.has(store.id));
     });
-  }, [classificationFilter, dayFilter, routeFilter, searchTerm, statusFilter, stores, typeFilter, pendingOnly, pendingSellerStores, searchableStores]);
+  }, [classificationFilter, dayFilter, routeFilter, searchTerm, statusFilter, stores, typeFilter, pendingOnly, pendingSellerStores, searchableStores, storeAnalytics]);
 
   const storePage = useListPage(filteredStores, JSON.stringify([user?.id, ownerScopeKey, classificationFilter, dayFilter, routeFilter, searchTerm, statusFilter, typeFilter, pendingOnly]));
 
@@ -205,11 +205,57 @@ export function StoresPage() {
         if (!current()) return;
         for (const row of rows) if (row.store_id) pending.add(String(row.store_id));
       }
-      const emptyAnalytics = buildStoreAnalytics({ history: [], visits: [], products: [], referenceDate: new Date() });
+      // Read-only history for the allowed stores, batched and paginated. RLS is
+      // still authoritative; do not mix another operator's sales or visits.
+      async function related<T>(table: string, fields: string, parent: string, input: string[], operatorColumn?: string): Promise<T[]> {
+        const ids = [...new Set(input)], rows: T[] = [];
+        for (let offset = 0; offset < ids.length; offset += 100) {
+          if (!current()) return [];
+          rows.push(...await readRemotePages<T>((from, to) => {
+            let query = supabase.from(table).select(fields).in(parent, ids.slice(offset, offset + 100));
+            if (table !== 'products') query = query.is('deleted_at', null);
+            if (operatorColumn) query = query.in(operatorColumn, ownerScope);
+            return query.order('id').range(from, to).returns<T[]>();
+          }));
+        }
+        return rows;
+      }
+      type SaleRow = StoreHistoryLike & { id: string; store_id: string };
+      type VisitRow = StoreVisitLike & { store_id: string };
+      type ItemRow = StoreSoldProductLike & { sale_id: string; product_id: string };
+      const storeIds = normalizedStores.map(store => store.id);
+      const [sales, visits] = await Promise.all([
+        related<SaleRow>('sales', 'id,store_id,total,status,sold_at,created_at,deleted_at,superseded_by', 'store_id', storeIds, 'seller_operator_id'),
+        related<VisitRow>('visits', 'id,store_id,status,domain_state,arrival_at,created_at,deleted_at,administrative_closed_at', 'store_id', storeIds, 'operator_id'),
+      ]);
+      if (!current()) return;
+      const purchases = new Map(sales.filter(isStorePurchase).map(sale => [sale.id, sale]));
+      const items = await related<ItemRow>('sale_items', 'id,sale_id,product_id,quantity,deleted_at,superseded_by', 'sale_id', [...purchases.keys()]);
+      if (!current()) return;
+      const products = await related<{id:string;name:string|null}>('products', 'id,name', 'id', items.filter(item => !item.superseded_by).map(item => item.product_id));
+      if (!current()) return;
+      const names = new Map(products.map(product => [product.id, product.name]));
+      const historyByStore = new Map<string, StoreHistoryLike[]>();
+      const visitsByStore = new Map<string, StoreVisitLike[]>();
+      const productsByStore = new Map<string, StoreSoldProductLike[]>();
+      function append<T>(index: Map<string, T[]>, id: string, value: T) {
+        const rows = index.get(id); if (rows) rows.push(value); else index.set(id, [value]);
+      }
+      for (const sale of sales) append(historyByStore, sale.store_id, sale);
+      for (const visit of visits) append(visitsByStore, visit.store_id, visit);
+      for (const item of items) {
+        const sale = purchases.get(item.sale_id);
+        if (sale) append(productsByStore, sale.store_id, { ...item, name: names.get(item.product_id) || 'Producto ' + item.product_id.slice(0, 8) });
+      }
+      const referenceDate = new Date();
+      const analytics = Object.fromEntries(normalizedStores.map(store => [store.id, buildStoreAnalytics({
+        history: historyByStore.get(store.id) ?? [], visits: visitsByStore.get(store.id) ?? [],
+        products: productsByStore.get(store.id) ?? [], referenceDate,
+      })]));
       if (current()) {
         setStores(normalizedStores);
         setPendingSellerStores(pending);
-        setStoreAnalytics(Object.fromEntries(normalizedStores.map(store => [store.id, emptyAnalytics])));
+        setStoreAnalytics(analytics);
       }
     } catch (error) { if (current()) setFeedback((error as {message?:string}).message ?? 'No fue posible consultar las tiendas.'); }
     finally { if (current()) setLoading(false); }
@@ -698,12 +744,11 @@ export function StoresPage() {
         {loading ? <p style={{ padding: '20px' }}>Cargando tiendas...</p> : (
           <div style={{ display: 'grid', gap: '12px', padding: '16px' }}>
             {storePage.visible.map((store) => {
-              const classification = (store.experience ?? 'Buena') as keyof typeof classificationPalette;
-              const badge = classificationPalette[classification] ?? classificationPalette.Buena;
               const routeName = routeNames.get(store.route_id ?? '') ?? 'Sin ruta';
               const primaryLocation = store.store_locations?.[0];
               const status = (store.operative_status ?? 'activa') === 'activa' ? 'Activa' : 'Inactiva';
-              const analytics = storeAnalytics[store.id] ?? buildStoreAnalytics({ history: [], visits: [], products: [] });
+              const analytics = storeAnalytics[store.id];
+              if (!analytics) return null;
               const classificationBadge = classificationPalette[analytics.classification] ?? classificationPalette.Buena;
               const isWarning = Boolean(analytics.warning);
               const isExpanded = expandedStoreIds.includes(store.id);
@@ -716,7 +761,7 @@ export function StoresPage() {
                         {pendingSellerStores.has(store.id) && <span style={{ background: '#fef3c7', color: '#92400e', padding: '5px 10px', borderRadius: '6px', fontSize: '12px', fontWeight: 800 }}>Asignar a vendedor</span>}
                         <span style={{ ...statusBadgeStyle(store), padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>{status}</span>
                         <span style={{ background: classificationBadge.background, color: classificationBadge.color, padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>{analytics.classification}</span>
-                        {isWarning && <span style={{ background: '#fef3c7', color: '#92400e', padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>Sin visita por {analytics.daysWithoutVisit} días</span>}
+                        {isWarning && <span style={{ background: '#fef3c7', color: '#92400e', padding: '5px 10px', borderRadius: '999px', fontSize: '12px', fontWeight: 800 }}>{analytics.daysWithoutVisit === null ? 'Sin visitas registradas' : 'Sin visita por ' + analytics.daysWithoutVisit + ' días'}</span>}
                       </div>
                       <p style={{ margin: '6px 0 0', color: '#64748b' }}>{store.commercial_name || store.legal_name || 'Sin nombre comercial'}</p>
                     </div>
@@ -752,15 +797,15 @@ export function StoresPage() {
                   <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '10px' }}>
                     <MiniCard title="Total vendido" value={analytics.totalSold > 0 ? `$${analytics.totalSold.toFixed(2)}` : 'Sin ventas'} />
                     <MiniCard title="Visitas" value={analytics.visitCount > 0 ? String(analytics.visitCount) : 'Sin registros'} />
-                    <MiniCard title="Ticket promedio" value={analytics.averageTicket > 0 ? `$${analytics.averageTicket.toFixed(2)}` : 'Sin datos'} />
+                    <MiniCard title="Promedio por compra" value={analytics.averageTicket > 0 ? `$${analytics.averageTicket.toFixed(2)}` : 'Sin datos'} />
                     <MiniCard title="Última venta" value={analytics.lastSaleDate ? new Date(analytics.lastSaleDate).toLocaleDateString() : 'Sin ventas'} />
                     <MiniCard title="Última visita" value={analytics.lastVisitDate ? new Date(analytics.lastVisitDate).toLocaleDateString() : 'Sin visitas'} />
-                    <MiniCard title="Días sin visitar" value={analytics.daysWithoutVisit > 0 ? `${analytics.daysWithoutVisit}` : 'Sin datos'} />
+                    <MiniCard title="Días sin visitar" value={analytics.daysWithoutVisit === null ? 'Sin visita' : String(analytics.daysWithoutVisit)} />
                   </div>
 
                   <div style={{ marginTop: '12px', display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 180px), 1fr))', gap: '10px' }}>
                     <MiniCard title="Productos favoritos" value={analytics.favoriteProducts.length > 0 ? analytics.favoriteProducts.join(', ') : 'Sin historial'} />
-                    <MiniCard title="Promedio de compra" value={analytics.averagePurchase > 0 ? `$${analytics.averagePurchase.toFixed(2)}` : 'Sin datos'} />
+
                   </div>
 
                   <div style={{ marginTop: '12px', color: '#64748b', fontSize: '14px' }}>
