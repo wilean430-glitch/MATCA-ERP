@@ -7,7 +7,8 @@
       "fix/revision-historica-p0-20261209": false,
       "fix/validar-stock-venta-20261209": false,
       "fix/errorboundary-20261209": false,
-      "feat/sentry-monitoring-20261210": false
+      "feat/sentry-monitoring-20261210": false,
+      "fix/corregir-storeanalytics-20261209": false
     }
   },
   "rewrites": [
