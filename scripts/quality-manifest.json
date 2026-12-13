@@ -1342,6 +1342,27 @@
       ],
       "critical": true,
       "timeoutMs": 30000
+    },
+    {
+      "id": "auth-entry",
+      "file": "scripts/test-auth-entry.cjs",
+      "categories": [
+        "unit",
+        "regression",
+        "offline"
+      ],
+      "critical": true
+    },
+    {
+      "id": "auth-entry-browser",
+      "file": "scripts/test-auth-entry-browser.mjs",
+      "categories": [
+        "integration",
+        "regression",
+        "offline"
+      ],
+      "critical": true,
+      "timeoutMs": 180000
     }
   ]
 }

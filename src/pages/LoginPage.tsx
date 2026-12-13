@@ -1,3 +1,5 @@
+import { AuthRecovery } from '@/features/auth/AuthRecovery';
+import { LoadingScreen } from '@/components/feedback/LoadingScreen';
 import { FormEvent, useState } from 'react';
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '@/app/providers/AuthProvider';
@@ -11,7 +13,7 @@ type LocationState = {
 };
 
 export function LoginPage() {
-  const { user, authError: providerAuthError } = useAuth();
+  const { user, authError: providerAuthError, entryError, retryEntry, isLoading } = useAuth();
   const location = useLocation();
   const state = location.state as LocationState | null;
   const [email, setEmail] = useState('');
@@ -19,6 +21,9 @@ export function LoginPage() {
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const displayError = error ?? providerAuthError;
+
+  if (entryError) return <AuthRecovery message={entryError} onRetry={retryEntry} />;
+  if (isLoading) return <LoadingScreen label="Preparando MATCA ERP" />;
 
   if (user) {
     return <Navigate to={state?.from?.pathname ?? '/'} replace />;

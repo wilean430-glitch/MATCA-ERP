@@ -1,3 +1,4 @@
+import { AuthEntryWaitError, waitForAuthEntry } from '@/features/auth/authEntryWait';
 import { Session, User } from '@supabase/supabase-js';
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { env } from '@/config/env';
@@ -29,12 +30,16 @@ type AuthState = {
   currentOperator: Operator | null;
   isLoading: boolean;
   authError: string | null;
+  entryError: string | null;
+  retryEntry: () => void;
   refreshProfile: () => Promise<void>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
 const AUTH_TIMEOUT_MS = 10000;
 const PROFILE_REFRESH_INTERVAL_MS = 60000;
+const SESSION_CHECK_TIMEOUT_MS = 30000;
+const PROFILE_CHECK_TIMEOUT_MS = 45000;
 // Stable references keep same-account refreshes from restarting page effects.
 const preserveEqual = <T,>(previous: T, next: T): T =>
   JSON.stringify(previous) === JSON.stringify(next) ? previous : next;
@@ -165,11 +170,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [isLoading, setIsLoading] = useState(true);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const profileLoadIdRef = useRef(0);
-  const resolvedUserRef = useRef<string|null>(null);
+  const [entryAttempt, setEntryAttempt] = useState(0);
+  const [entryError, setEntryError] = useState<string | null>(null);
+  const authAttemptRef = useRef(0);
+  const retryRequestedRef = useRef(false);
+  const resolvedIdentityRef = useRef<number|null>(null);
   const profileRequestRef = useRef(0);
   const profileStartedAtRef = useRef(0);
-  const profilePendingRef = useRef<{key:string;promise:Promise<void>}|null>(null);
+  const profilePendingRef = useRef<{key:string;promise:Promise<boolean>;controller:AbortController}|null>(null);
   const applyProfile = useCallback((next:UserProfile|null)=>setProfile(previous=>preserveEqual(previous,next)),[]);
   const applyRoles = useCallback((next:AppRole[])=>setRoles(previous=>preserveEqual(previous,next)),[]);
   const applyOperatorContext = useCallback((next:AuthenticatedOperatorContext)=>setOperatorContext(previous=>preserveEqual(previous,next)),[]);
@@ -177,6 +185,30 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if(!next || !previous || previous.user.id!==next.user.id)return next;
     return preserveEqual(previous,{...next,user:preserveEqual(previous.user,next.user)});
   }),[]);
+
+  const failEntry = useCallback((message: string) => {
+    resolvedIdentityRef.current = null;
+    setAuthError(message);
+    setEntryError(message);
+    setIsLoading(true); // Protected content stays gated; the error view offers recovery.
+  }, []);
+  const cancelProfile = useCallback(() => {
+    profileRequestRef.current++;
+    profilePendingRef.current?.controller.abort();
+    profilePendingRef.current = null;
+  }, []);
+  const retryEntry = useCallback(() => {
+    if (retryRequestedRef.current) return;
+    retryRequestedRef.current = true;
+    authAttemptRef.current++;
+    resolvedIdentityRef.current = null;
+    cancelProfile();
+    setEntryError(null);
+    setAuthError(null);
+    setIsLoading(true);
+    setAuthReady(false);
+    setEntryAttempt(previous => previous + 1);
+  }, [cancelProfile]);
 
   const applyCachedProfile = useCallback(async (currentSession: Session, isCurrent:()=>boolean) => {
     const cachedAuth = await getCachedAuthProfile<UserProfile>(currentSession.user.id);
@@ -186,7 +218,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       applyProfile(null);
       applyRoles([]);
       applyOperatorContext(emptyOperatorContext);
-      setAuthError('Sin conexión: no hay un perfil autenticado disponible en este dispositivo.');
+      failEntry('Sin conexión: no hay un perfil autenticado disponible en este dispositivo.');
       return false;
     }
 
@@ -194,40 +226,41 @@ export function AuthProvider({ children }: PropsWithChildren) {
       applyProfile(null);
       applyRoles([]);
       applyOperatorContext(emptyOperatorContext);
-      setAuthError('Tu cuenta está inactiva. Contacta al administrador.');
+      failEntry('Tu cuenta está inactiva. Contacta al administrador.');
       void supabase.auth.signOut();
-      return true;
+      return false;
     }
 
     applyProfile(cachedAuth.profile);
     applyRoles(cachedAuth.roles);
     applyOperatorContext(cachedAuth.operatorContext ?? resolveOperatorContext(cachedAuth.roles, []));
     setAuthError(null);
+    setEntryError(null);
     return true;
-  }, []);
+  }, [failEntry]);
 
   const fetchProfile = useCallback(async (currentSession: Session | null, isCurrent:()=>boolean) => {
     try {
-      if (!isCurrent()) return;
+      if (!isCurrent()) return false;
       if (!currentSession?.user) {
         applyProfile(null);
         applyRoles([]);
         applyOperatorContext(emptyOperatorContext);
         setAuthError(null);
-        return;
+        setEntryError(null);
+        return true;
       }
 
       if (!env.isSupabaseConfigured) {
         applyProfile(null);
         applyRoles([]);
         applyOperatorContext(emptyOperatorContext);
-        setAuthError('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para continuar.');
-        return;
+        failEntry('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para continuar.');
+        return false;
       }
 
       if (!navigator.onLine) {
-        await applyCachedProfile(currentSession,isCurrent);
-        return;
+        return applyCachedProfile(currentSession,isCurrent);
       }
 
       const profileRows = await fetchRestWithTimeout<UserProfile[]>(
@@ -237,23 +270,23 @@ export function AuthProvider({ children }: PropsWithChildren) {
       );
 
       const profileData = profileRows[0] ?? null;
-      if (!isCurrent()) return;
+      if (!isCurrent()) return false;
 
       if (!profileData) {
         applyProfile(null);
         applyRoles([]);
         applyOperatorContext(emptyOperatorContext);
-        setAuthError('No se encontró el perfil de usuario asociado a esta sesión.');
-        return;
+        failEntry('No se encontró el perfil de usuario asociado a esta sesión.');
+        return false;
       }
 
       if (profileData.is_active === false) {
         applyProfile(null);
         applyRoles([]);
-        setAuthError('Tu cuenta está inactiva. Contacta al administrador.');
+        failEntry('Tu cuenta está inactiva. Contacta al administrador.');
         applyOperatorContext(emptyOperatorContext);
         void supabase.auth.signOut();
-        return;
+        return false;
       }
 
       const userRoleRows = await fetchRestWithTimeout<UserRoleRecord[]>(
@@ -263,7 +296,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       );
 
       const roleIds = [...new Set((userRoleRows ?? []).map((row) => row.role_id).filter(Boolean))];
-      if (!isCurrent()) return;
+      if (!isCurrent()) return false;
 
       if (roleIds.length === 0) {
         applyRoles([]);
@@ -276,159 +309,145 @@ export function AuthProvider({ children }: PropsWithChildren) {
           'roles query',
         ), fetchOperatorMemberships(currentSession.user.id, currentSession.access_token)]);
         const loadedRoles = (roleRows ?? []).map((role) => role.name).filter(Boolean) as AppRole[];
-        if (!isCurrent()) return;
+        if (!isCurrent()) return false;
         const resolvedOperatorContext = resolveOperatorContext(loadedRoles, memberships ?? []);
         applyRoles(loadedRoles);
         applyOperatorContext(resolvedOperatorContext);
         await saveCachedAuthProfile(currentSession.user.id, profileData, loadedRoles, resolvedOperatorContext);
       }
 
-      if (!isCurrent()) return;
+      if (!isCurrent()) return false;
       applyProfile(profileData);
       setAuthError(null);
       if (roleIds.length === 0) {
         applyOperatorContext(resolveOperatorContext([], []));
         await saveCachedAuthProfile(currentSession.user.id, profileData, [], resolveOperatorContext([], []));
       }
-    } catch (error) {
-      if (!isCurrent()) return;
-      console.error('[AuthProvider] loadProfile() unexpected error', error);
+      if (!isCurrent()) return false;
+      setEntryError(null);
+      return true;
+    } catch {
+      if (!isCurrent()) return false;
       if (currentSession?.user) {
-        const restored = await applyCachedProfile(currentSession,isCurrent);
-        if (restored) return;
+        try { if (await applyCachedProfile(currentSession, isCurrent)) return true; } catch { /* Show a recoverable error below. */ }
       }
-      if (!isCurrent()) return;
-
+      if (!isCurrent()) return false;
       applyProfile(null);
       applyRoles([]);
       applyOperatorContext(emptyOperatorContext);
-      setAuthError('No fue posible cargar tu sesión. Intenta de nuevo.');
+      failEntry('No fue posible cargar tu perfil. Revisa la conexión e intenta de nuevo.');
+      return false;
     }
-  }, [applyCachedProfile]);
+  }, [applyCachedProfile, failEntry]);
 
   const loadProfile = useCallback((currentSession: Session | null) => {
     const identity = getSyncIdentity();
     const key = JSON.stringify([identity.generation, currentSession?.user.id ?? null, currentSession?.access_token ?? null]);
     if (profilePendingRef.current?.key === key) return profilePendingRef.current.promise;
     const request = ++profileRequestRef.current;
+    profilePendingRef.current?.controller.abort();
+    const controller = new AbortController();
+    let expired = false;
     profileStartedAtRef.current = Date.now();
-    const isCurrent = () => profileRequestRef.current === request
+    const isCurrent = () => !expired && profileRequestRef.current === request
       && getSyncIdentity().generation === identity.generation
       && getSyncIdentity().userId === (currentSession?.user.id ?? null);
-    const promise = fetchProfile(currentSession, isCurrent).finally(() => {
-      if (profilePendingRef.current?.promise === promise) profilePendingRef.current = null;
-    });
-    profilePendingRef.current = { key, promise };
+    const promise = waitForAuthEntry(fetchProfile(currentSession, isCurrent), PROFILE_CHECK_TIMEOUT_MS, controller.signal)
+      .then(ready => {
+        if (!isCurrent()) return false;
+        if (ready) {
+          resolvedIdentityRef.current = identity.generation;
+          setEntryError(null);
+          setIsLoading(false);
+        }
+        return ready;
+      })
+      .catch(error => {
+        if (!isCurrent() || error instanceof AuthEntryWaitError && error.reason === 'cancelled') return false;
+        expired = true; // Any late profile/cache response now fails its identity guard.
+        failEntry('La comprobación del perfil no terminó. Revisa la conexión e intenta de nuevo.');
+        return false;
+      })
+      .finally(() => {
+        if (profilePendingRef.current?.promise === promise) profilePendingRef.current = null;
+      });
+    profilePendingRef.current = { key, promise, controller };
     return promise;
-  }, [fetchProfile]);
+  }, [fetchProfile, failEntry]);
 
   useEffect(() => {
-    let mounted = true;
-    let receivedAuthEvent = false;
-    const timeoutId = window.setTimeout(() => {
-      if (!mounted) return;
-
-      console.error('[AuthProvider] timeout: auth loading exceeded 10 seconds, forcing setLoading(false)');
-      setIsLoading(false);
-    }, 10000);
+    let mounted = true, receivedAuthEvent = false, eventVersion = 0;
+    const attempt = ++authAttemptRef.current;
+    const controller = new AbortController();
+    retryRequestedRef.current = false;
+    const current = () => mounted && authAttemptRef.current === attempt;
 
     if (!env.isSupabaseConfigured) {
-      setSession(null);
-      setAuthError('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para continuar.');
-      window.clearTimeout(timeoutId);
-      setAuthReady(true);
-      setIsLoading(false);
-      return () => {
-        mounted = false;
-        window.clearTimeout(timeoutId);
-      };
+      failEntry('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para continuar.');
+      return () => { mounted = false; cancelProfile(); };
     }
 
-    supabase.auth
-      .getSession()
-      .then(async ({ data }) => {
-        if (!mounted || receivedAuthEvent) return;
-
+    void waitForAuthEntry(Promise.resolve().then(() => supabase.auth.getSession()), SESSION_CHECK_TIMEOUT_MS, controller.signal)
+      .then(({ data, error }) => {
+        if (!current() || receivedAuthEvent) return;
+        if (error) throw error; // An SDK error is not a verified empty session.
         setSyncIdentity(data.session?.user.id ?? null);
         acceptSession(data.session);
         setAuthError(null);
-      })
-      .catch((error) => {
-        if (!mounted || receivedAuthEvent) return;
-        console.error('[AuthProvider] getSession() ERROR', error);
-        setSyncIdentity(null);
-        setSession(null);
-        setAuthError('No fue posible validar la sesión. Intenta de nuevo.');
-      })
-      .finally(() => {
-        if (!mounted || receivedAuthEvent) return;
-
-        window.clearTimeout(timeoutId);
+        setEntryError(null);
         setAuthReady(true);
+      })
+      .catch(error => {
+        if (!current() || receivedAuthEvent || error instanceof AuthEntryWaitError && error.reason === 'cancelled') return;
+        failEntry('No fue posible comprobar tu sesión. Revisa la conexión e intenta de nuevo.');
       });
 
-    const { data: listener } = supabase.auth.onAuthStateChange(
-      (_event, nextSession) => {
-        receivedAuthEvent = true;
-        const previousUser = getSyncIdentity().userId;
-        const nextUser = nextSession?.user.id ?? null;
-        setSyncIdentity(nextUser);
-        const identity=getSyncIdentity();
-        window.setTimeout(() => {
-          if (!mounted || getSyncIdentity().generation!==identity.generation) return;
-          window.clearTimeout(timeoutId);
-          if (previousUser !== nextUser) {
-            resolvedUserRef.current=null;
-            applyProfile(null); applyRoles([]); applyOperatorContext(emptyOperatorContext); setIsLoading(Boolean(nextUser));
-          }
-          acceptSession(nextSession);
-          setAuthReady(true);
-          if (_event==='USER_UPDATED') void loadProfile(nextSession);
-        }, 0);
-      },
-    );
+    const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!current()) return;
+      // Supabase also emits an empty initial event when session discovery fails.
+      // Let getSession distinguish a real anonymous session from an SDK error.
+      if (_event === 'INITIAL_SESSION' && !nextSession) return;
+      receivedAuthEvent = true;
+      controller.abort();
+      const version = ++eventVersion;
+      const previousUser = getSyncIdentity().userId;
+      const nextUser = nextSession?.user.id ?? null;
+      setSyncIdentity(nextUser);
+      const identity = getSyncIdentity();
+      if (previousUser !== nextUser) {
+        cancelProfile();
+        resolvedIdentityRef.current = null;
+        applyProfile(null); applyRoles([]); applyOperatorContext(emptyOperatorContext); setIsLoading(true);
+      }
+      window.setTimeout(() => {
+        if (!current() || version !== eventVersion || getSyncIdentity().generation !== identity.generation) return;
+        acceptSession(nextSession);
+        setAuthError(null);
+        setEntryError(null);
+        setAuthReady(true);
+        if (resolvedIdentityRef.current !== identity.generation || _event === 'USER_UPDATED') {
+          // Equal session objects can follow an error or a rapid account round trip.
+          // Start a bounded check explicitly instead of relying on a React state change.
+          cancelProfile();
+          void loadProfile(nextSession);
+        }
+      }, 0);
+    });
 
     return () => {
       mounted = false;
-      window.clearTimeout(timeoutId);
+      controller.abort();
+      cancelProfile();
       listener.subscription.unsubscribe();
     };
-  }, []);
+  }, [entryAttempt, acceptSession, cancelProfile, failEntry, loadProfile, applyProfile, applyRoles, applyOperatorContext]);
 
   useEffect(() => {
     if (!authReady) return;
-
-    let active = true;
-    const loadId = profileLoadIdRef.current + 1;
-    profileLoadIdRef.current = loadId;
-
-    // Token renewal is background work. Only a different account needs the global gate.
-    if (resolvedUserRef.current !== (session?.user.id ?? null)) setIsLoading(true);
-
-    const timeoutId = window.setTimeout(() => {
-      if (!active || profileLoadIdRef.current !== loadId) return;
-
-      console.error('[AuthProvider] timeout: profile loading exceeded 10 seconds, forcing setLoading(false)');
-      setIsLoading(false);
-    }, AUTH_TIMEOUT_MS);
-
-    loadProfile(session)
-      .catch((error) => {
-        console.error('[AuthProvider] profile load effect error', error);
-      })
-      .finally(() => {
-        if (!active || profileLoadIdRef.current !== loadId) return;
-
-        window.clearTimeout(timeoutId);
-        resolvedUserRef.current=session?.user.id??null;
-        setIsLoading(false);
-      });
-
-    return () => {
-      active = false;
-      window.clearTimeout(timeoutId);
-    };
-  }, [authReady, loadProfile, session]);
+    // Same-account renewal stays in the background; only validation grants entry.
+    if (resolvedIdentityRef.current !== getSyncIdentity().generation) setIsLoading(true);
+    void loadProfile(session);
+  }, [authReady, loadProfile, session, entryAttempt]);
 
   useEffect(() => {
     if (!authReady || !session) return undefined;
@@ -459,9 +478,11 @@ export function AuthProvider({ children }: PropsWithChildren) {
       currentOperator: operatorContext.currentOperator,
       isLoading,
       authError,
-      refreshProfile: () => loadProfile(session),
+      entryError,
+      retryEntry,
+      refreshProfile: async () => { await loadProfile(session); },
     }),
-    [authError, isLoading, loadProfile, operatorContext, profile, roles, session],
+    [authError, entryError, retryEntry, isLoading, loadProfile, operatorContext, profile, roles, session],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
@@ -483,6 +504,8 @@ export function useAuth() {
       currentOperator: null,
       isLoading: false,
       authError: null,
+      entryError: null,
+      retryEntry: () => undefined,
       refreshProfile: async () => undefined,
     };
   }
