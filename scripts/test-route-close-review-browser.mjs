@@ -39,7 +39,10 @@ try{
   const dialog=page.getByRole('dialog');assert.equal(await dialog.getByRole('checkbox',{checked:true}).count(),3);
   await dialog.getByRole('button',{name:'Elegir fecha',exact:true}).click();await dialog.getByLabel('Fecha de regreso').fill('2026-12-13');
   assert(await dialog.getByRole('button',{name:'Enviar propuestas y cerrar jornada',exact:true}).isDisabled());
-  await dialog.getByRole('button',{name:'Mañana',exact:true}).click();
+  const nextWorkday=dialog.getByRole('button',{name:/^(Mañana|Próximo día laborable)$/});
+  await nextWorkday.click();
+  assert.equal(await nextWorkday.getAttribute('aria-pressed'),'true');
+  assert(!await dialog.getByRole('button',{name:'Enviar propuestas y cerrar jornada',exact:true}).isDisabled());
   await dialog.screenshot({path:'outputs/route-close-review/finish-'+width+'.png'});
   await dialog.getByRole('button',{name:'Volver y seguir visitando',exact:true}).click();assert.equal(await page.getByRole('dialog').count(),0);
   assert.equal(await page.evaluate(()=>window.qaSent.length+window.qaCloses),0);
