@@ -117,5 +117,6 @@
   "test-seller-stock-concurrency.cjs",
   "test-seller-stock-historical-compatibility.cjs",
   "test-error-reporting.cjs",
-  "test-sentry-delivery.cjs"
+  "test-sentry-delivery.cjs",
+  "test-auth-entry.cjs"
 ]
