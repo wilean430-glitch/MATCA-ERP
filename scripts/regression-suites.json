@@ -123,5 +123,6 @@
   "test-offline-entry-sync.cjs",
   "test-auth-connectivity.cjs",
   "test-avatar-policies.cjs",
-  "test-admin-create-user-rollback.cjs"
+  "test-admin-create-user-rollback.cjs",
+  "test-route-schedule-error.cjs"
 ]

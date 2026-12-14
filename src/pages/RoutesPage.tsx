@@ -31,6 +31,7 @@ import { getTodayDateKey } from '@/domain/routes/routeExecution';
 import { applyStoreOwnerScope, getStoreOwnerScope } from '@/domain/stores/storeOwnership';
 import { supabase } from '@/lib/supabase/client';
 import { VisitDatePicker } from '@/features/routes/VisitDatePicker';
+import { routeScheduleErrorMessage } from '@/features/routes/routeScheduleError';
 import { RouteVisitScheduleDialog } from '@/features/routes/RouteVisitScheduleDialog';
 import { firstRouteVisit, routeDateLabel, validateRouteVisit } from '@/features/routes/visitCalendar';
 import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
@@ -466,7 +467,15 @@ export function RoutesPage() {
         p_store_id: ids[0], p_first_date: date, p_existing: false, p_expected_date: null })
         : await supabase.rpc('schedule_route_visits', { p_route_id: schedule.routeId, p_first_date: date,
           p_stores: ids.map(id => ({ store_id: id, expected_date: routeStores.find(s => s.route_id === schedule.routeId && s.store_id === id)?.visit_cycle_start_date ?? null })) });
-      assertSyncIdentity(identity); if (error) throw new Error(error.message);
+      assertSyncIdentity(identity);
+      if (error) {
+        const message = await routeScheduleErrorMessage(error, schedule.routeId, date, ids.map(id => ({
+          id, name: stores.find(store => store.id === id)?.name ?? 'Tienda sin nombre',
+          currentDate: routeStores.find(stop => stop.route_id === schedule.routeId && stop.store_id === id)?.visit_cycle_start_date,
+        })));
+        assertSyncIdentity(identity);
+        throw new Error(message);
+      }
       setSelectedStoresByRoute(current => ({ ...current, [schedule.routeId]: '' }));
       setSchedule(null); setMessage('Programacion confirmada. No se modifico historial de visitas, ventas ni inventario.');
       await loadRouteStores();

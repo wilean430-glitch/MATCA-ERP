@@ -1424,6 +1424,16 @@
         "regression"
       ],
       "critical": true
+    },
+    {
+      "id": "route-schedule-error",
+      "file": "scripts/test-route-schedule-error.cjs",
+      "categories": [
+        "unit",
+        "integration",
+        "regression"
+      ],
+      "critical": true
     }
   ]
 }
