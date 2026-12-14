@@ -1405,6 +1405,15 @@
       ],
       "critical": true,
       "timeoutMs": 240000
+    },
+    {
+      "id": "avatar-policies",
+      "file": "scripts/test-avatar-policies.cjs",
+      "categories": [
+        "integration",
+        "regression"
+      ],
+      "critical": true
     }
   ]
 }
