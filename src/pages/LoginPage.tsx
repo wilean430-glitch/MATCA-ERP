@@ -1,3 +1,4 @@
+import { isAuthNetworkFailure } from '@/features/auth/authConnectivity';
 import { AuthRecovery } from '@/features/auth/AuthRecovery';
 import { LoadingScreen } from '@/components/feedback/LoadingScreen';
 import { FormEvent, useState } from 'react';
@@ -32,15 +33,18 @@ export function LoginPage() {
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError(null);
+    if (!navigator.onLine) { retryEntry(); return; }
     setIsSubmitting(true);
 
     try {
       const { error: signInError } = await signInWithPassword(email, password);
 
       if (signInError) {
+        if (isAuthNetworkFailure(signInError)) { retryEntry(); return; }
         setError(signInError.message || 'No fue posible iniciar sesión.');
       }
     } catch (authFailure) {
+      if (isAuthNetworkFailure(authFailure)) { retryEntry(); return; }
       const message = authFailure instanceof Error ? authFailure.message : 'No fue posible iniciar sesión.';
       setError(message);
     } finally {

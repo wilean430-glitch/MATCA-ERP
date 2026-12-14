@@ -1384,6 +1384,27 @@
         "regression"
       ],
       "critical": true
+    },
+    {
+      "id": "auth-connectivity",
+      "file": "scripts/test-auth-connectivity.cjs",
+      "categories": [
+        "unit",
+        "offline",
+        "regression"
+      ],
+      "critical": true
+    },
+    {
+      "id": "auth-cold-pwa",
+      "file": "scripts/test-auth-cold-pwa.mjs",
+      "categories": [
+        "integration",
+        "offline",
+        "regression"
+      ],
+      "critical": true,
+      "timeoutMs": 240000
     }
   ]
 }

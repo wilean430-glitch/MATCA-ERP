@@ -120,5 +120,6 @@
   "test-sentry-delivery.cjs",
   "test-auth-entry.cjs",
   "test-offline-session.cjs",
-  "test-offline-entry-sync.cjs"
+  "test-offline-entry-sync.cjs",
+  "test-auth-connectivity.cjs"
 ]

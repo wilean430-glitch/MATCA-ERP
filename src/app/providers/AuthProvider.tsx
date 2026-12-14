@@ -1,3 +1,4 @@
+import { AuthConnectionUnavailable, isAuthNetworkFailure, probeAuthConnection } from '@/features/auth/authConnectivity';
 import { readOfflineSession, validateOfflineSession, isOfflineAccessBlocked, recordOfflineAccess } from '@/features/auth/offlineSession';
 import { AuthEntryWaitError, waitForAuthEntry } from '@/features/auth/authEntryWait';
 import { Session, User } from '@supabase/supabase-js';
@@ -165,6 +166,7 @@ async function fetchOperatorMemberships(userId: string, accessToken: string) {
 
 export function AuthProvider({ children }: PropsWithChildren) {
   const offlineEntryRef = useRef(false);
+  const networkUnavailableRef = useRef(false);
   const onlineRecheckRef = useRef(false);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -220,7 +222,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
     const cachedAuth = await getCachedAuthProfile<UserProfile>(currentSession.user.id);
     if (!isCurrent()) return false;
-    if (!navigator.onLine && !validateOfflineSession(currentSession)) {
+    if (!validateOfflineSession(currentSession)) {
       failEntry('La sesión guardada venció. Conéctate a internet y vuelve a intentarlo.');
       return false;
     }
@@ -270,7 +272,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         return false;
       }
 
-      if (!navigator.onLine) {
+      if (!navigator.onLine || networkUnavailableRef.current) {
         return applyCachedProfile(currentSession,isCurrent);
       }
 
@@ -338,6 +340,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       setEntryError(null);
       try { recordOfflineAccess(window.localStorage, env.supabaseUrl, currentSession.user.id, true); } catch { /* Online access remains verified; unavailable storage fails closed offline. */ }
       onlineRecheckRef.current = false;
+      networkUnavailableRef.current = false;
       return true;
     } catch (error) {
       if (!isCurrent()) return false;
@@ -393,11 +396,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [fetchProfile, failEntry]);
 
   useEffect(() => {
-    let mounted = true, receivedAuthEvent = false, eventVersion = 0;
+    let mounted = true, receivedAuthEvent = false, eventVersion = 0, initialCheckPending = true;
+    networkUnavailableRef.current = false;
     const attempt = ++authAttemptRef.current;
     const controller = new AbortController();
     retryRequestedRef.current = false;
     const current = () => mounted && authAttemptRef.current === attempt;
+    const readSaved = () => {
+      try { return readOfflineSession(window.localStorage, env.supabaseUrl); } catch { return null; }
+    };
 
     if (!env.isSupabaseConfigured) {
       failEntry('Configura VITE_SUPABASE_URL y VITE_SUPABASE_ANON_KEY para continuar.');
@@ -406,14 +413,20 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
     void waitForAuthEntry(Promise.resolve().then(() => {
       if (!navigator.onLine) {
-        const saved = readOfflineSession(window.localStorage, env.supabaseUrl);
-        if (saved) { offlineEntryRef.current = true; return { data: { session: saved }, error: null }; }
+        const saved = readSaved();
+        if (saved) { offlineEntryRef.current = true; networkUnavailableRef.current = true; return { data: { session: saved }, error: null }; }
       }
       return supabase.auth.getSession();
     }), SESSION_CHECK_TIMEOUT_MS, controller.signal)
-      .then(({ data, error }) => {
+      .then(async ({ data, error }) => {
         if (!current() || receivedAuthEvent) return;
         if (error) throw error; // An SDK error is not a verified empty session.
+        if (!data.session) {
+          if (!navigator.onLine) throw new AuthConnectionUnavailable();
+          await probeAuthConnection(env.supabaseUrl, env.supabaseAnonKey, controller.signal);
+        }
+        if (!current() || receivedAuthEvent) return;
+        initialCheckPending = false;
         if (!navigator.onLine) {
           offlineEntryRef.current = true;
           if (!validateOfflineSession(data.session) || isOfflineAccessBlocked(window.localStorage, env.supabaseUrl, data.session!.user.id)) throw new Error('Offline session unavailable');
@@ -424,9 +437,28 @@ export function AuthProvider({ children }: PropsWithChildren) {
         setEntryError(null);
         setAuthReady(true);
       })
-      .catch(error => {
+      .catch(async error => {
         if (!current() || receivedAuthEvent || error instanceof AuthEntryWaitError && error.reason === 'cancelled') return;
-        failEntry('No fue posible comprobar tu sesión. Revisa la conexión e intenta de nuevo.');
+        if (isAuthNetworkFailure(error)) {
+          let unreachable = error instanceof AuthConnectionUnavailable || !navigator.onLine;
+          if (!unreachable) {
+            try { await probeAuthConnection(env.supabaseUrl, env.supabaseAnonKey, controller.signal); }
+            catch (failure) { unreachable = isAuthNetworkFailure(failure); }
+          }
+          if (!current() || receivedAuthEvent) return;
+          if (unreachable) {
+            const saved = readSaved();
+            if (saved) {
+              initialCheckPending = false;
+              offlineEntryRef.current = true; networkUnavailableRef.current = true;
+              setSyncIdentity(saved.user.id); acceptSession(saved);
+              setAuthError(null); setEntryError(null); setAuthReady(true);
+              return;
+            }
+          }
+        }
+        initialCheckPending = false;
+        failEntry('No fue posible comprobar tu sesión. Conéctate a internet o vuelve a intentarlo.');
       });
 
     const { data: listener } = supabase.auth.onAuthStateChange((_event, nextSession) => {
@@ -434,6 +466,15 @@ export function AuthProvider({ children }: PropsWithChildren) {
       // Supabase also emits an empty initial event when session discovery fails.
       // Let getSession distinguish a real anonymous session from an SDK error.
       if (_event === 'INITIAL_SESSION' && !nextSession) return;
+      // The SDK may discard an invalid stored session during initialization.
+      // Let the bounded bootstrap distinguish an anonymous login from no network.
+      if (_event === 'SIGNED_OUT' && !nextSession && initialCheckPending) return;
+      if (_event === 'SIGNED_OUT' && !nextSession && (!navigator.onLine || networkUnavailableRef.current)) {
+        receivedAuthEvent = true; controller.abort(); cancelProfile();
+        failEntry('No hay una sesión guardada utilizable. Conéctate a internet y vuelve a intentarlo.');
+        return;
+      }
+      if (_event === 'TOKEN_REFRESHED' && navigator.onLine) networkUnavailableRef.current = false;
       if (!navigator.onLine && nextSession && (!validateOfflineSession(nextSession) || isOfflineAccessBlocked(window.localStorage, env.supabaseUrl, nextSession.user.id))) {
         receivedAuthEvent = true;
         controller.abort();
@@ -442,6 +483,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
         return;
       }
       receivedAuthEvent = true;
+      initialCheckPending = false;
       controller.abort();
       const version = ++eventVersion;
       const previousUser = getSyncIdentity().userId;
@@ -488,7 +530,17 @@ export function AuthProvider({ children }: PropsWithChildren) {
     let active = true;
     const controller = new AbortController();
     const identity = getSyncIdentity();
+    let probing = false;
     const refreshWhenOnline = () => {
+      if (networkUnavailableRef.current) {
+        if (probing) return;
+        probing = true;
+        void probeAuthConnection(env.supabaseUrl, env.supabaseAnonKey, controller.signal)
+          .then(() => { if (active) { networkUnavailableRef.current = false; refreshWhenOnline(); } })
+          .catch(() => { /* A false online event must not interrupt valid offline work. */ })
+          .finally(() => { probing = false; });
+        return;
+      }
       if (!offlineEntryRef.current) {
         if (!onlineRecheckRef.current) void loadProfile(session);
         return;
@@ -518,7 +570,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
         });
     };
     const refreshWhenVisible = () => {
-      if(document.visibilityState!=='hidden' && navigator.onLine && !onlineRecheckRef.current && Date.now()-profileStartedAtRef.current>=PROFILE_REFRESH_INTERVAL_MS) void loadProfile(session);
+      if(document.visibilityState!=='hidden' && navigator.onLine && !onlineRecheckRef.current && Date.now()-profileStartedAtRef.current>=PROFILE_REFRESH_INTERVAL_MS) {
+        if (networkUnavailableRef.current) refreshWhenOnline(); else void loadProfile(session);
+      }
     };
     if (offlineEntryRef.current && navigator.onLine) refreshWhenOnline();
     window.addEventListener('online', refreshWhenOnline);
