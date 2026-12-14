@@ -1,3 +1,4 @@
+import { readOfflineSession, validateOfflineSession, isOfflineAccessBlocked, recordOfflineAccess } from '@/features/auth/offlineSession';
 import { AuthEntryWaitError, waitForAuthEntry } from '@/features/auth/authEntryWait';
 import { Session, User } from '@supabase/supabase-js';
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -163,6 +164,8 @@ async function fetchOperatorMemberships(userId: string, accessToken: string) {
 }
 
 export function AuthProvider({ children }: PropsWithChildren) {
+  const offlineEntryRef = useRef(false);
+  const onlineRecheckRef = useRef(false);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [roles, setRoles] = useState<AppRole[]>([]);
@@ -211,10 +214,18 @@ export function AuthProvider({ children }: PropsWithChildren) {
   }, [cancelProfile]);
 
   const applyCachedProfile = useCallback(async (currentSession: Session, isCurrent:()=>boolean) => {
+    if (isOfflineAccessBlocked(window.localStorage, env.supabaseUrl, currentSession.user.id)) {
+      failEntry('Es necesario comprobar tu acceso con internet antes de usar el perfil guardado.');
+      return false;
+    }
     const cachedAuth = await getCachedAuthProfile<UserProfile>(currentSession.user.id);
     if (!isCurrent()) return false;
+    if (!navigator.onLine && !validateOfflineSession(currentSession)) {
+      failEntry('La sesión guardada venció. Conéctate a internet y vuelve a intentarlo.');
+      return false;
+    }
 
-    if (!cachedAuth) {
+    if (!cachedAuth || cachedAuth.user_id !== currentSession.user.id || cachedAuth.profile?.user_id !== currentSession.user.id || !Array.isArray(cachedAuth.roles)) {
       applyProfile(null);
       applyRoles([]);
       applyOperatorContext(emptyOperatorContext);
@@ -222,7 +233,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
       return false;
     }
 
-    if (cachedAuth.profile.is_active === false) {
+    if (cachedAuth.profile.is_active !== true) {
       applyProfile(null);
       applyRoles([]);
       applyOperatorContext(emptyOperatorContext);
@@ -325,10 +336,16 @@ export function AuthProvider({ children }: PropsWithChildren) {
       }
       if (!isCurrent()) return false;
       setEntryError(null);
+      try { recordOfflineAccess(window.localStorage, env.supabaseUrl, currentSession.user.id, true); } catch { /* Online access remains verified; unavailable storage fails closed offline. */ }
+      onlineRecheckRef.current = false;
       return true;
-    } catch {
+    } catch (error) {
       if (!isCurrent()) return false;
-      if (currentSession?.user) {
+      const denied = error instanceof Error && /query failed: (401|403)\b/.test(error.message);
+      if (denied && currentSession?.user) {
+        try { recordOfflineAccess(window.localStorage, env.supabaseUrl, currentSession.user.id, false); } catch { /* Keep the current entry blocked even when storage is unavailable. */ }
+      }
+      if (!denied && currentSession?.user && !onlineRecheckRef.current) {
         try { if (await applyCachedProfile(currentSession, isCurrent)) return true; } catch { /* Show a recoverable error below. */ }
       }
       if (!isCurrent()) return false;
@@ -387,10 +404,20 @@ export function AuthProvider({ children }: PropsWithChildren) {
       return () => { mounted = false; cancelProfile(); };
     }
 
-    void waitForAuthEntry(Promise.resolve().then(() => supabase.auth.getSession()), SESSION_CHECK_TIMEOUT_MS, controller.signal)
+    void waitForAuthEntry(Promise.resolve().then(() => {
+      if (!navigator.onLine) {
+        const saved = readOfflineSession(window.localStorage, env.supabaseUrl);
+        if (saved) { offlineEntryRef.current = true; return { data: { session: saved }, error: null }; }
+      }
+      return supabase.auth.getSession();
+    }), SESSION_CHECK_TIMEOUT_MS, controller.signal)
       .then(({ data, error }) => {
         if (!current() || receivedAuthEvent) return;
         if (error) throw error; // An SDK error is not a verified empty session.
+        if (!navigator.onLine) {
+          offlineEntryRef.current = true;
+          if (!validateOfflineSession(data.session) || isOfflineAccessBlocked(window.localStorage, env.supabaseUrl, data.session!.user.id)) throw new Error('Offline session unavailable');
+        }
         setSyncIdentity(data.session?.user.id ?? null);
         acceptSession(data.session);
         setAuthError(null);
@@ -407,6 +434,13 @@ export function AuthProvider({ children }: PropsWithChildren) {
       // Supabase also emits an empty initial event when session discovery fails.
       // Let getSession distinguish a real anonymous session from an SDK error.
       if (_event === 'INITIAL_SESSION' && !nextSession) return;
+      if (!navigator.onLine && nextSession && (!validateOfflineSession(nextSession) || isOfflineAccessBlocked(window.localStorage, env.supabaseUrl, nextSession.user.id))) {
+        receivedAuthEvent = true;
+        controller.abort();
+        cancelProfile();
+        failEntry('La sesión guardada no está vigente. Conéctate a internet y vuelve a intentarlo.');
+        return;
+      }
       receivedAuthEvent = true;
       controller.abort();
       const version = ++eventVersion;
@@ -451,20 +485,53 @@ export function AuthProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (!authReady || !session) return undefined;
-
-    const refreshWhenOnline = () => { void loadProfile(session); };
-    const refreshWhenVisible = () => {
-      if(document.visibilityState!=='hidden' && navigator.onLine && Date.now()-profileStartedAtRef.current>=PROFILE_REFRESH_INTERVAL_MS) void loadProfile(session);
+    let active = true;
+    const controller = new AbortController();
+    const identity = getSyncIdentity();
+    const refreshWhenOnline = () => {
+      if (!offlineEntryRef.current) {
+        if (!onlineRecheckRef.current) void loadProfile(session);
+        return;
+      }
+      offlineEntryRef.current = false;
+      onlineRecheckRef.current = true;
+      const attempt = authAttemptRef.current;
+      const current = () => active && authAttemptRef.current === attempt && getSyncIdentity().generation === identity.generation;
+      // Verify in the background: an unchanged account keeps its live form mounted.
+      void waitForAuthEntry(Promise.resolve().then(() => supabase.auth.getSession()), SESSION_CHECK_TIMEOUT_MS, controller.signal)
+        .then(({ data, error }) => {
+          if (!current()) return;
+          if (error) throw error;
+          const nextUser = data.session?.user.id ?? null;
+          if (nextUser !== identity.userId) {
+            cancelProfile();
+            resolvedIdentityRef.current = null;
+            applyProfile(null); applyRoles([]); applyOperatorContext(emptyOperatorContext); setIsLoading(true);
+          }
+          setSyncIdentity(nextUser);
+          acceptSession(data.session);
+          void loadProfile(data.session);
+        })
+        .catch(error => {
+          if (!current() || error instanceof AuthEntryWaitError && error.reason === 'cancelled') return;
+          failEntry('No fue posible comprobar tu sesión al recuperar la conexión. Intenta de nuevo.');
+        });
     };
+    const refreshWhenVisible = () => {
+      if(document.visibilityState!=='hidden' && navigator.onLine && !onlineRecheckRef.current && Date.now()-profileStartedAtRef.current>=PROFILE_REFRESH_INTERVAL_MS) void loadProfile(session);
+    };
+    if (offlineEntryRef.current && navigator.onLine) refreshWhenOnline();
     window.addEventListener('online', refreshWhenOnline);
     window.addEventListener('focus', refreshWhenVisible);
     document.addEventListener('visibilitychange', refreshWhenVisible);
     return () => {
+      active = false;
+      controller.abort();
       window.removeEventListener('online', refreshWhenOnline);
       window.removeEventListener('focus', refreshWhenVisible);
       document.removeEventListener('visibilitychange', refreshWhenVisible);
     };
-  }, [authReady, loadProfile, session]);
+  }, [authReady, loadProfile, session, acceptSession, cancelProfile, applyProfile, applyRoles, applyOperatorContext, failEntry]);
 
   const value = useMemo<AuthState>(
     () => ({

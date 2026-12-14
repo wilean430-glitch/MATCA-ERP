@@ -1363,6 +1363,27 @@
       ],
       "critical": true,
       "timeoutMs": 180000
+    },
+    {
+      "id": "offline-session",
+      "file": "scripts/test-offline-session.cjs",
+      "categories": [
+        "unit",
+        "offline",
+        "regression"
+      ],
+      "critical": true
+    },
+    {
+      "id": "offline-entry-sync",
+      "file": "scripts/test-offline-entry-sync.cjs",
+      "categories": [
+        "integration",
+        "offline",
+        "sync",
+        "regression"
+      ],
+      "critical": true
     }
   ]
 }
