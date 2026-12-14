@@ -1405,6 +1405,25 @@
       ],
       "critical": true,
       "timeoutMs": 240000
+    },
+    {
+      "id": "avatar-policies",
+      "file": "scripts/test-avatar-policies.cjs",
+      "categories": [
+        "integration",
+        "regression"
+      ],
+      "critical": true
+    },
+    {
+      "id": "admin-create-user-rollback",
+      "file": "scripts/test-admin-create-user-rollback.cjs",
+      "categories": [
+        "unit",
+        "integration",
+        "regression"
+      ],
+      "critical": true
     }
   ]
 }

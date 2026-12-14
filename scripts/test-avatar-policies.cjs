@@ -1,0 +1,34 @@
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const ids={a:'00000000-0000-4000-8000-000000000001',b:'00000000-0000-4000-8000-000000000002',admin:'00000000-0000-4000-8000-000000000003',inactive:'00000000-0000-4000-8000-000000000004',supervisor:'00000000-0000-4000-8000-000000000005'};
+(async()=>{const{PGlite}=await import('@electric-sql/pglite');const db=new PGlite();try{await db.exec(`create role authenticated;create role anon;create schema storage;create schema auth;create schema sync_private;
+create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid $$;
+create table public.user_profiles(user_id uuid primary key,is_active boolean,deleted_at timestamptz);create table public.roles(id uuid primary key,name text,deleted_at timestamptz);create table public.user_roles(user_id uuid,role_id uuid,deleted_at timestamptz);
+create table storage.objects(id uuid default gen_random_uuid() primary key,bucket_id text,name text,body text);alter table storage.objects enable row level security;grant usage on schema storage,auth to authenticated,anon;grant usage on schema sync_private to authenticated;grant select,insert,update,delete on storage.objects to authenticated,anon;
+insert into public.roles values ('00000000-0000-4000-8000-000000000010','Administrador',null),('00000000-0000-4000-8000-000000000011','Supervisor',null);
+insert into public.user_profiles values ('${ids.admin}',true,null),('${ids.inactive}',false,null),('${ids.supervisor}',true,null);
+insert into public.user_roles values ('${ids.admin}','00000000-0000-4000-8000-000000000010',null),('${ids.inactive}','00000000-0000-4000-8000-000000000010',null),('${ids.supervisor}','00000000-0000-4000-8000-000000000011',null);`);
+const permissions=fs.readFileSync('supabase/migrations/20261011051816_sync_profile_permissions.sql','utf8');await db.exec(permissions.slice(permissions.indexOf('create or replace function sync_private.has_role'),permissions.indexOf('create or replace function sync_private.is_member')));
+await db.exec('revoke all on function sync_private.has_role(text[]) from public,anon;grant execute on function sync_private.has_role(text[]) to authenticated;');
+const legacy=fs.readFileSync('supabase/migration-archive/legacy/2026-07-28_03_consolidate_profiles_and_avatars.sql','utf8');await db.exec(legacy.slice(legacy.indexOf('drop policy if exists'),legacy.lastIndexOf('commit;')));
+await db.exec(`create policy test_broad_authenticated on storage.objects for all to authenticated using(true) with check(true);insert into storage.objects(bucket_id,name,body) values ('user-avatars','${ids.a}/own.png','A'),('user-avatars','${ids.b}/other.png','B'),('other-bucket','other.txt','Other');`);
+if(!process.argv.includes('--baseline')){const sql=fs.readFileSync('supabase/migrations/20261214230000_scope_user_avatar_writes.sql','utf8');await db.exec(sql);await db.exec(sql);}
+async function as(user,query,params=[],role='authenticated'){await db.exec('begin;set local role '+role);try{await db.query("select set_config('request.jwt.claim.sub',$1,true)",[user??'']);const result=await db.query(query,params);await db.exec('commit');return result.rows;}catch(e){await db.exec('rollback');throw e;}}
+assert.equal((await as(ids.a,"delete from storage.objects where name=$1 returning name",[ids.b+'/other.png'])).length,0,'user must not delete another avatar even with a broad permissive policy');
+await as(ids.a,"insert into storage.objects(bucket_id,name) values ('user-avatars',$1)",[ids.a+'/new.png']);
+await assert.rejects(as(ids.a,"insert into storage.objects(bucket_id,name) values ('user-avatars',$1)",[ids.b+'/forbidden.png']),/row-level security/i);
+assert.equal((await as(ids.a,"update storage.objects set body='changed' where name=$1 returning name",[ids.b+'/other.png'])).length,0);
+await as(ids.a,"update storage.objects set body='own update' where name=$1",[ids.a+'/new.png']);
+await assert.rejects(as(ids.a,"update storage.objects set name=$1 where name=$2",[ids.b+'/moved.png',ids.a+'/new.png']),/row-level security/i);
+await assert.rejects(as(ids.a,"insert into storage.objects(bucket_id,name) values ('user-avatars',$1)",[ids.a+'/../'+ids.b+'/bad.png']),/row-level security/i);
+await assert.rejects(as(null,"insert into storage.objects(bucket_id,name) values ('user-avatars',$1)",[ids.a+'/no-session.png']),/row-level security/i);
+for (const invalid of ['root.png',ids.a+'/',ids.a+'/./bad.png']) await assert.rejects(as(ids.admin,"insert into storage.objects(bucket_id,name) values ('user-avatars',$1)",[invalid]),/row-level security/i);
+await as(ids.admin,"insert into storage.objects(bucket_id,name) values ('user-avatars',$1)",[ids.b+'/admin.png']);
+assert.equal((await as(ids.admin,"update storage.objects set body='admin update' where name=$1 returning name",[ids.b+'/admin.png'])).length,1);
+assert.equal((await as(ids.admin,"delete from storage.objects where name=$1 returning name",[ids.b+'/admin.png'])).length,1);
+for(const user of [ids.inactive,ids.supervisor])assert.equal((await as(user,"delete from storage.objects where name=$1 returning name",[ids.b+'/other.png'])).length,0);
+assert.equal((await as(null,"select name from storage.objects where name=$1",[ids.b+'/other.png'],'anon')).length,1,'public avatar reads remain');
+await assert.rejects(as(null,"insert into storage.objects(bucket_id,name) values ('user-avatars',$1)",[ids.a+'/anon.png'],'anon'),/row-level security/i);
+assert.equal((await as(ids.a,"update storage.objects set body='permitted by existing policy' where bucket_id='other-bucket' returning name")).length,1,'other buckets retain existing permissions');
+assert.equal((await as(ids.a,"delete from storage.objects where name=$1 returning name",[ids.a+'/new.png'])).length,1);
+console.log('PASS avatar RLS: own writes; cross-user insert/update/delete denied; rename and traversal denied; active admin preserved; inactive admin/supervisor denied; public reads and other buckets unchanged; migration repeatable');
+}finally{await db.close()}})().catch(e=>{console.error(e);process.exitCode=1});

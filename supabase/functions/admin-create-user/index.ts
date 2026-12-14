@@ -3,6 +3,37 @@ import { requireAdmin } from '../_shared/adminAuth.ts';
 
 type ServiceClient = Awaited<ReturnType<typeof requireAdmin>>['supabase'];
 
+type UserCreation = {
+  supabase: ServiceClient;
+  userId: string;
+  operatorId: string | null;
+};
+
+function errorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === 'object' && 'message' in error && typeof error.message === 'string') return error.message;
+  return 'Unexpected error';
+}
+
+async function compensateUserCreation({ supabase, userId, operatorId }: UserCreation) {
+  const failures: string[] = [];
+  async function attempt(label: string, remove: () => PromiseLike<{ error: unknown }>) {
+    try {
+      const { error } = await remove();
+      if (error) failures.push(label + ': ' + errorMessage(error));
+    } catch (error) {
+      failures.push(label + ': ' + errorMessage(error));
+    }
+  }
+  // Only IDs created by this request; keep unrelated users and operators intact.
+  await attempt('memberships', () => supabase.from('user_operator_memberships').delete().eq('user_id', userId));
+  await attempt('roles', () => supabase.from('user_roles').delete().eq('user_id', userId));
+  await attempt('profile', () => supabase.from('user_profiles').delete().eq('user_id', userId));
+  if (operatorId) await attempt('operator', () => supabase.from('operators').delete().eq('id', operatorId));
+  await attempt('auth', () => supabase.auth.admin.deleteUser(userId));
+  return failures;
+}
+
 type CreateUserPayload = {
   email?: string;
   password?: string;
@@ -56,6 +87,7 @@ Deno.serve(async (req) => {
     return jsonResponse({ error: 'Method not allowed' }, 405);
   }
 
+  let creation: UserCreation | null = null;
   try {
     const { supabase } = await requireAdmin(req);
     const payload = (await req.json()) as CreateUserPayload;
@@ -102,6 +134,7 @@ Deno.serve(async (req) => {
     }
 
     const userId = authData.user.id;
+    creation = { supabase, userId, operatorId: null };
     let createdOperatorId: string | null = null;
 
     const { error: profileError } = await supabase.from('user_profiles').insert({
@@ -113,26 +146,24 @@ Deno.serve(async (req) => {
       is_active: true,
     });
 
-    if (profileError) {
-      await supabase.auth.admin.deleteUser(userId);
-      return jsonResponse({ error: profileError.message }, 400);
-    }
+    if (profileError) throw profileError;
 
     const { error: roleError } = await supabase.from('user_roles').insert({
       user_id: userId,
       role_id: payload.role_id,
     });
 
-    if (roleError) {
-      await supabase.auth.admin.deleteUser(userId);
-      return jsonResponse({ error: roleError.message }, 400);
-    }
+    if (roleError) throw roleError;
 
     if (isPartnerRole && partnerOperator) {
       const operatorCode = await resolveUniqueOperatorCode(supabase, partnerOperator.code ?? '', partnerOperator.name ?? fullName);
+      // Allocate the ID before insertion so a lost response can still be compensated.
+      const operatorId = crypto.randomUUID();
+      creation.operatorId = operatorId;
       const { data: operatorData, error: operatorError } = await supabase
         .from('operators')
         .insert({
+          id: operatorId,
           code: operatorCode,
           name: partnerOperator.name?.trim(),
           type: 'PARTNER',
@@ -143,10 +174,8 @@ Deno.serve(async (req) => {
         .select('id, code, name')
         .single();
 
-      if (operatorError || !operatorData?.id) {
-        await supabase.auth.admin.deleteUser(userId);
-        return jsonResponse({ error: operatorError?.message ?? 'Could not create partner operator' }, 400);
-      }
+      if (operatorError) throw operatorError;
+      if (operatorData?.id !== operatorId) throw new Error('Could not confirm partner operator');
 
       createdOperatorId = String(operatorData.id);
 
@@ -156,11 +185,7 @@ Deno.serve(async (req) => {
         .eq('user_id', userId)
         .eq('is_primary', true);
 
-      if (clearPrimaryError) {
-        await supabase.auth.admin.deleteUser(userId);
-        await supabase.from('operators').delete().eq('id', createdOperatorId);
-        return jsonResponse({ error: clearPrimaryError.message }, 400);
-      }
+      if (clearPrimaryError) throw clearPrimaryError;
 
       const { error: membershipError } = await supabase.from('user_operator_memberships').insert({
         user_id: userId,
@@ -170,11 +195,7 @@ Deno.serve(async (req) => {
         active: true,
       });
 
-      if (membershipError) {
-        await supabase.auth.admin.deleteUser(userId);
-        await supabase.from('operators').delete().eq('id', createdOperatorId);
-        return jsonResponse({ error: membershipError.message }, 400);
-      }
+      if (membershipError) throw membershipError;
     }
 
     return jsonResponse({
@@ -185,6 +206,11 @@ Deno.serve(async (req) => {
       operator_id: createdOperatorId,
     });
   } catch (error) {
-    return jsonResponse({ error: error instanceof Error ? error.message : 'Unexpected error' }, 400);
+    const rollbackErrors = creation ? await compensateUserCreation(creation) : [];
+    const message = errorMessage(error);
+    return jsonResponse({
+      error: rollbackErrors.length ? message + '. No se pudo completar la limpieza: ' + rollbackErrors.join('; ') : message,
+      ...(rollbackErrors.length ? { rollback_errors: rollbackErrors } : {}),
+    }, 400);
   }
 });

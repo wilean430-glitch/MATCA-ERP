@@ -258,6 +258,8 @@ test('readStartedAt and pending operator movements protect optimistic stock, inc
 }));
 
 test('zero-change cycles project the current Mexico date rather than stale operational stops', () => setup(async f => {
+  // Each simulated pull must get a fresh read boundary, even with an old fixture context.
+  f.context.readStartedAt = 0;
   let current = '2026-10-13T05:59:00Z'; // Mexico: Monday, October 12.
   class Clock extends Date { constructor(...args) { super(...(args.length ? args : [current])); } }
   const module = { exports: {} };
@@ -267,7 +269,7 @@ test('zero-change cycles project the current Mexico date rather than stale opera
   vm.runInNewContext(code, { exports: module.exports, require: name => name === 'dexie' ? Dexie : f.load(name), Date: Clock, Intl });
   const rows = { route_assignments: [{ id: 'a', route_id: 'r', is_active: true }], route_stores: [{ id: 'stop', route_id: 'r', store_id: 's',
     stores: { id: 's', name: 'Quincenal', visit_frequency: 'Quincenal', visit_cycle_start_date: '2026-10-12' } }] };
-  const apply = () => f.db.transaction('rw', f.db.tables, () => module.exports.projectSyncSnapshot(rows, f.context));
+  const apply = () => f.db.transaction('rw', f.db.tables, () => module.exports.projectSyncSnapshot(rows, { ...f.context, readStartedAt: Date.now() + 1000 }));
   await apply(); assert.equal((await f.db.routeStops.get('stop')).is_active, undefined);
   current = '2026-10-19T05:59:00Z'; // Still Sunday in Mexico: same visit week.
   await apply(); assert.notEqual((await f.db.routeStops.get('stop')).is_active, false);
