@@ -222,7 +222,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     }
     const cachedAuth = await getCachedAuthProfile<UserProfile>(currentSession.user.id);
     if (!isCurrent()) return false;
-    if (!navigator.onLine && !validateOfflineSession(currentSession)) {
+    if (!validateOfflineSession(currentSession)) {
       failEntry('La sesión guardada venció. Conéctate a internet y vuelve a intentarlo.');
       return false;
     }

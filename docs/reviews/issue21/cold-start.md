@@ -3,7 +3,7 @@
 Base main65c8ac6; rama fix/offline-cold-start-20261214. Wilean autorizó corrección, pruebas y PR; sin merge, despliegue ni Supabase.
 
 ## Diagnóstico y límites
-El fallo del teléfono reportado por Frijol es login con Failed to fetch tras reabrir sin red. No se ha inspeccionado el almacenamiento ni el proceso del Android de Wilean: no se afirma saber si allí faltaba una sesión, estaba vencida, había otra partición/origen o falló una renovación. No se reconstruyen credenciales inexistentes.
+El fallo del teléfono reportado por Frijol es login con Failed to fetch tras reabrir sin red. Se leyó metadata limitada del Android de Wilean por USB, sin extraer credenciales. La prueba puntual con sesión vigente sí abrió el panel de la versión publicada; el fallo original no se reprodujo en esas condiciones. No se afirma saber si en el fallo inicial faltaba sesión, estaba vencida, había otro origen o falló una renovación. No se reconstruyen credenciales inexistentes.
 Se reprodujeron dos defectos de main con SDK real, repositorioAuth/IndexedDB real y service worker de producción compilado: con navigator.onLine=true y red caída, una sesión ausente termina en login; una sesión aún vigente dentro del margen de renovación del SDK no recupera el perfil. Las pruebas anteriores sustituían el SDK y bloqueaban service workers, por eso no demostraban el arranque real de PWA. También se revisó el SDK: SIGNED_OUT puede emitirse al descartar almacenamiento inválido durante inicialización, sin acción del usuario.
 
 ## Corrección
@@ -31,3 +31,13 @@ Wilean debe probar desde el mismo icono/PWA y origen donde inició sesión: sinc
 - El SDK y SW son reales; Auth REST responde con datos ficticios, no con Supabase de producción. Android físico continúa pendiente.
 - No se amplió ningún timeout existente ni se desactivó ninguna prueba. El nuevo probe tiene5s; la prueba PWA nueva tiene límite240s por sus seis procesos de arranque.
 Evidencias locales ignoradas bajo outputs/cold-start y outputs/cold-pwa. El resultado del hook de push y GitHub CI se reporta por separado en el Issue.
+
+## Revisión de vigencia posterior al primer commit
+Antes de publicar la rama se detectó que applyCachedProfile comprobaba vigencia solo cuando navigator.onLine=false. Se reprodujo con indicador=true, transporte caído, sesión vigente al recuperar y vencida durante lectura lenta de caché (false-online-expiry-red.log). Ahora cualquier uso del perfil guardado valida nuevamente la sesión después de leerlo, independientemente del indicador. Se detuvo el primer push antes de transmitir la rama; no se saltó el hook. El primer commit11fb623 se conserva y este ajuste va en un segundo commit pequeño, sin reescribir historia. Se repiten build, lint, Sync y navegador sobre el candidato final.
+
+## Comprobación física durante esta tarea
+Wilean conectó el Android, activó modo avión y apagó Wi-Fi, cerró y reabrió la PWA desde el mismo icono. Lectura por USB exclusivamente de flags: standalone=true, onLine=false, app-shell=true, loading=false, login=false y recovery=false. Sesión y perfil de la misma cuenta presentes, perfil activo y sin rechazo; la sesión aún tenía unos50min de vigencia. No se extrajeron tokens/contraseñas/identificadores personales ni se escribieron datos.
+La reapertura cargó el mismo entryAsset que la publicación actual de matca-erp.vercel.app; la instancia abierta antes del cierre usaba un bundle anterior. Esto demuestra que la reapertura normal de la versión publicada funcionó en esta prueba, no que el candidato local haya sido instalado en Android. El candidato sigue sin publicar. Sus escenarios intermitentes (indicador engañoso y renovación sin red) se comprobaron con SDK/PWA reales en navegador de prueba; requieren confirmación de campo tras autorización.
+
+## Candidato definitivo del ajuste de vigencia
+Build/TypeScript y lint aprobados; Sync123/123,0 fallidas,sourceUnchanged=true en sync-expiry.log. Navegador34/34 en browser-expiry-green.log y PWA6/6 en pwa-expiry-green.log. El ajuste solo cambia una condición de vigencia y añade su regresión. La revisión de guard del PWA anterior sigue documentada por separado, sin atribuirle resultados de una prueba no ejecutada.
