@@ -17,6 +17,7 @@ import { supabase } from '@/lib/supabase/client';
 import { buildStoreAnalytics, isStorePurchase, type StoreAnalytics, type StoreHistoryLike, type StoreVisitLike, type StoreSoldProductLike } from '@/pages/storeAnalytics';
 import { trialDay } from '@/features/prospector/prospectTrial';
 import { VisitDatePicker } from '@/features/routes/VisitDatePicker';
+import { routeScheduleErrorMessage } from '@/features/routes/routeScheduleError';
 import { firstRouteVisit, validateRouteVisit } from '@/features/routes/visitCalendar';
 import '@/pages/routes-page.css';
 
@@ -379,7 +380,7 @@ export function StoresPage() {
       const { error: scheduleError } = await supabase.rpc('schedule_route_store', {
         p_route_id: draft.route_id, p_store_id: data.id, p_first_date: calendarDate, p_existing: false, p_expected_date: null,
       });
-      if (scheduleError) { setFeedback(`Tienda creada; falta confirmar su ruta: ${scheduleError.message}`); return; }
+      if (scheduleError) { setFeedback(`Tienda creada; falta confirmar su ruta: ${await routeScheduleErrorMessage(scheduleError, draft.route_id, calendarDate, [{ id: data.id, name: draft.name }])}`); return; }
       const { error: routeError } = await supabase.from('stores').update({ route_id: draft.route_id }).eq('id', data.id);
       if (routeError) { setFeedback(`Visita programada; falta actualizar la ficha: ${routeError.message}`); return; }
     }
@@ -481,7 +482,7 @@ export function StoresPage() {
         if (readError) { setFeedback(readError.message); return; }
         const { error: scheduleError } = await supabase.rpc('schedule_route_store', { p_route_id: draft.route_id,
           p_store_id: editingStoreId, p_first_date: calendarDate, p_existing: Boolean(stop?.is_active), p_expected_date: stop?.visit_cycle_start_date ?? null });
-        if (scheduleError) { setFeedback(scheduleError.message); return; }
+        if (scheduleError) { setFeedback(await routeScheduleErrorMessage(scheduleError, draft.route_id, calendarDate, [{ id: editingStoreId, name: draft.name }])); return; }
       }
     }
 
