@@ -11,7 +11,8 @@
       "fix/corregir-storeanalytics-20261209": false,
       "fix/quitar-timeout-login-20261209": false,
       "feat/entrar-sin-internet-20261214": false,
-      "fix/offline-cold-start-20261214": false
+      "fix/offline-cold-start-20261214": false,
+      "fix/paso8-limpieza-20261209": false
     }
   },
   "rewrites": [
