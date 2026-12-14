@@ -1,7 +1,6 @@
 # Portero de MATCA-ERP: revisa solo, en cada push y en cada PR a main,
 # que el build y las pruebas pasen. No despliega nada y no usa secretos.
-# El lint corre en modo aviso (no bloquea) hasta que Codex confirme que
-# pasa hoy en main; entonces se quita el continue-on-error.
+# Build, pruebas y lint deben pasar para aprobar la revisión.
 name: CI
 
 on:
@@ -29,6 +28,5 @@ jobs:
         run: npm install --prefix outputs/pg-runtime --no-audit --no-fund embedded-postgres@17.6.0-beta.15
       - name: Pruebas de Sync
         run: npm run test:sync
-      - name: Lint (aviso por ahora, no bloquea)
+      - name: Lint
         run: npm run lint
-        continue-on-error: true
