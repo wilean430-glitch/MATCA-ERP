@@ -25,3 +25,7 @@ outputs/
 # Local recovery demos: never part of the application uploaded to GitHub.
 /scripts/serve-recovery-review.mjs
 /scripts/serve-visit-start-review.mjs
+
+# Generated copies: vite.config.ts is the source of truth.
+/vite.config.js
+/vite.config.d.ts
