@@ -118,5 +118,7 @@
   "test-seller-stock-historical-compatibility.cjs",
   "test-error-reporting.cjs",
   "test-sentry-delivery.cjs",
-  "test-auth-entry.cjs"
+  "test-auth-entry.cjs",
+  "test-offline-session.cjs",
+  "test-offline-entry-sync.cjs"
 ]

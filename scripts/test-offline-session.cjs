@@ -1,0 +1,23 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),ts=require('typescript'),vm=require('node:vm');
+const mod={exports:{}};vm.runInNewContext(ts.transpileModule(fs.readFileSync('src/features/auth/offlineSession.ts','utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS}}).outputText,{exports:mod.exports,URL,atob});
+const {readOfflineSession,validateOfflineSession}=mod.exports;const now=1700000000000;
+const token=(sub='test-user',exp=now/1000+600)=>'eyJhbGciOiJIUzI1NiJ9.'+Buffer.from(JSON.stringify({sub,exp})).toString('base64url')+'.synthetic';
+const session={access_token:token(),refresh_token:'synthetic-refresh',token_type:'bearer',expires_at:now/1000+600,user:{id:'test-user'}};
+let writes=0;const storage={getItem:key=>key==='sb-test-auth-token'?JSON.stringify(session):null,setItem(){writes++}};
+assert.equal(readOfflineSession(storage,'https://test.supabase.co',now).user.id,'test-user');assert.equal(writes,0);
+assert.equal(readOfflineSession({getItem:()=>null},'https://test.supabase.co',now),null);
+assert.equal(readOfflineSession({getItem:()=>'{broken'},'https://test.supabase.co',now),null);
+assert.equal(readOfflineSession({getItem(){throw Error('storage denied')}},'https://test.supabase.co',now),null);
+for(const invalid of [null,{}, {...session,expires_at:now/1000-1},{...session,access_token:token('other')},{...session,access_token:token('test-user',now/1000-1)},{...session,access_token:'broken'},{...session,refresh_token:''}])assert.equal(validateOfflineSession(invalid,now),null);
+assert.equal(validateOfflineSession(session,(session.expires_at)*1000),null);
+console.log('PASS offline session: correct project, valid identity and both expirations; absent/corrupt/expired/denied fail closed; no writes');
+
+const markers=new Map();const markerStorage={getItem:k=>markers.get(k)??null,setItem:(k,v)=>markers.set(k,v),removeItem:k=>markers.delete(k)};
+mod.exports.recordOfflineAccess(markerStorage,'https://test.supabase.co','test-user',false);
+assert(mod.exports.isOfflineAccessBlocked(markerStorage,'https://test.supabase.co','test-user'));
+assert(!mod.exports.isOfflineAccessBlocked(markerStorage,'https://other.supabase.co','test-user'));
+assert(!mod.exports.isOfflineAccessBlocked(markerStorage,'https://test.supabase.co','other-user'));
+assert.equal([...markers.values()][0],'1');
+mod.exports.recordOfflineAccess(markerStorage,'https://test.supabase.co','test-user',true);
+assert(!mod.exports.isOfflineAccessBlocked(markerStorage,'https://test.supabase.co','test-user'));
+console.log('PASS known denial marker is project/account scoped, stores no credentials, and clears only after verified online access');
