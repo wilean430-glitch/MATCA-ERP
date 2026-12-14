@@ -10,7 +10,8 @@
       "feat/sentry-monitoring-20261210": false,
       "fix/corregir-storeanalytics-20261209": false,
       "fix/quitar-timeout-login-20261209": false,
-      "feat/entrar-sin-internet-20261214": false
+      "feat/entrar-sin-internet-20261214": false,
+      "fix/offline-cold-start-20261214": false
     }
   },
   "rewrites": [
