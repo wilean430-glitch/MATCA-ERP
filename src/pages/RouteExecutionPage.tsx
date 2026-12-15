@@ -90,6 +90,10 @@ export function RouteExecutionPage() {
   const [, refreshElapsedTime] = useState(0);
   const routeLoad = useRef(0);
   const [routeLoadMessage, setRouteLoadMessage] = useState('');
+  const [startingRoute, setStartingRoute] = useState(false);
+  const [startRouteError, setStartRouteError] = useState('');
+  const [startRouteSlow, setStartRouteSlow] = useState(false);
+  const routeStartCommand = useRef<object | null>(null);
   const [journey, setJourney] = useStableDataState<JourneyPeriod|null>(null);
   const [gpsEnabled, setGpsEnabled] = useState(false);
   const [autoOpening, setAutoOpening] = useState(false);
@@ -121,6 +125,13 @@ export function RouteExecutionPage() {
     [currentMembership, currentOperator, operatorContext],
   );
   useEffect(() => { setAvailableAssignments([]); setChosenRouteId(''); }, [user?.id, operationOperatorId]);
+
+  useEffect(() => {
+    setStartingRoute(false);
+    setStartRouteError('');
+    setStartRouteSlow(false);
+    return () => { routeStartCommand.current = null; };
+  }, [user?.id, operationOperatorId, assignment?.route_id]);
 
   const loadRoute = useCallback(async (localOnly = true) => {
     const loadId = ++routeLoad.current;
@@ -347,27 +358,48 @@ export function RouteExecutionPage() {
   });
 
   async function startRoute() {
-    if (!assignment || !user) return;
+    // React state alone cannot stop two clicks before the next render.
+    if (routeStartCommand.current) return;
+    if (!assignment || !user) {
+      setStartRouteError('No se pudo identificar tu sesión o la ruta. Revisa la conexión y vuelve a cargar la ruta; tus datos se conservan.');
+      return;
+    }
+    setStartRouteError('');
     if (execution?.status === 'active') {
       setGpsEnabled(true);
       setRouteState('ROUTE_ACTIVE');
       return;
     }
-
+    const command = {};
+    routeStartCommand.current = command;
+    setStartingRoute(true);
+    setStartRouteSlow(false);
+    // Feedback is not cancellation: a write may still finish safely.
+    const slowNotice = setTimeout(() => {
+      if (routeStartCommand.current === command) setStartRouteSlow(true);
+    }, 12000);
     try {
       const startedExecution = await startRouteExecution(assignment, user.id, progress.nextStop?.store_id ?? null);
+      if (routeStartCommand.current !== command) return;
       setExecution(startedExecution);
       setGpsEnabled(true);
       setRouteState('ROUTE_ACTIVE');
     } catch (error) {
+      if (routeStartCommand.current !== command) return;
       const message =
         error instanceof Error
           ? error.message
           : typeof error === 'object' && error !== null && 'message' in error
             ? String((error as { message: unknown }).message)
-            : 'No fue posible iniciar la ruta';
-
-      setRouteLoadMessage(message);
+            : '';
+      setStartRouteError(message.trim() || 'No fue posible iniciar la ruta. Revisa la conexión e inténtalo de nuevo; tus datos se conservan.');
+    } finally {
+      clearTimeout(slowNotice);
+      if (routeStartCommand.current === command) {
+        routeStartCommand.current = null;
+        setStartingRoute(false);
+        setStartRouteSlow(false);
+      }
     }
   }
 
@@ -415,6 +447,7 @@ export function RouteExecutionPage() {
 
   return (
     <div className="page">
+      <RouteStartFeedback error={startRouteError} busy={startingRoute} slow={startRouteSlow} />
       {primaryRole === 'Prospector' && <RecoveryBoard compact sellerId={user?.id}/>}
       {!isRouteActive && availableAssignments.length > 1 && <section style={panelStyle}><label>Ruta de hoy<select aria-label="Elegir ruta de hoy" value={chosenRouteId} onChange={event => setChosenRouteId(event.target.value)} style={{...secondaryButtonStyle,width:'100%',marginTop:8}}><option value="">Seleccionar ruta</option>{availableAssignments.map(row => <option key={row.route_id} value={row.route_id}>{row.routes?.name}</option>)}</select></label></section>}
       {isPreviousJourney && execution?.started_at ? (
@@ -482,8 +515,8 @@ export function RouteExecutionPage() {
       {!pendingLoad && loadReceived && (
         <section style={{ ...panelStyle, borderColor: '#16a34a', background: '#f0fdf4' }}>
           <h3>Carga recibida correctamente.</h3>
-          <button type="button" onClick={() => void startRoute()} style={primaryButtonStyle}>
-            INICIAR JORNADA
+          <button type="button" onClick={() => void startRoute()} disabled={startingRoute} aria-busy={startingRoute} style={{ ...primaryButtonStyle, opacity: startingRoute ? 0.7 : 1 }}>
+            {startingRoute ? 'Iniciando…' : 'INICIAR JORNADA'}
           </button>
         </section>
       )}
@@ -545,8 +578,8 @@ export function RouteExecutionPage() {
           <p>Ruta: {assignment.routes?.code} - {assignment.routes?.name}</p>
           <p>Tiendas: {progress.totalStores}</p>
           <p>Inventario disponible: {sellerInventory.reduce((sum, item) => sum + Number(item.quantity ?? 0), 0)} piezas</p>
-          <button type="button" onClick={() => void startRoute()} style={primaryButtonStyle}>
-            COMENZAR
+          <button type="button" onClick={() => void startRoute()} disabled={startingRoute} aria-busy={startingRoute} style={{ ...primaryButtonStyle, opacity: startingRoute ? 0.7 : 1 }}>
+            {startingRoute ? 'Iniciando…' : 'COMENZAR'}
           </button>
         </section>
       )}
@@ -661,4 +694,14 @@ function isAssignmentOwnedByCurrentOperator(assignment: RouteAssignment | null, 
 
 function filterStopsByOperator(stops: RouteStoreStop[], operatorId: string | null) {
   return stops.filter((stop) => storeBelongsToOperator(stop.stores as Record<string, unknown> | null, operatorId));
+}
+
+function RouteStartFeedback({ error, busy, slow }: { error: string; busy: boolean; slow: boolean }) {
+  if (!error && !busy) return null;
+  return (
+    <section role={error ? 'alert' : 'status'} style={{ ...panelStyle, borderColor: error ? '#f59e0b' : '#99d5cd', background: error ? '#fffbeb' : '#f0fdfa' }}>
+      <strong>{error ? 'No se pudo comenzar' : 'Iniciando tu ruta…'}</strong>
+      <p>{error || (slow ? 'Está tardando más de lo habitual. Seguimos esperando la confirmación; no necesitas pulsar otra vez. Tus datos se conservan.' : 'Estamos preparando tu jornada. Espera la confirmación.')}</p>
+    </section>
+  );
 }

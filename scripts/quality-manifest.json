@@ -1444,6 +1444,16 @@
         "regression"
       ],
       "critical": true
+    },
+    {
+      "id": "route-start-feedback",
+      "file": "scripts/test-route-start-feedback.cjs",
+      "categories": [
+        "unit",
+        "integration",
+        "regression"
+      ],
+      "critical": true
     }
   ]
 }

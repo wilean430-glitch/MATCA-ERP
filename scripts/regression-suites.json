@@ -125,5 +125,6 @@
   "test-avatar-policies.cjs",
   "test-admin-create-user-rollback.cjs",
   "test-route-schedule-error.cjs",
-  "test-admin-direct-visits.cjs"
+  "test-admin-direct-visits.cjs",
+  "test-route-start-feedback.cjs"
 ]
