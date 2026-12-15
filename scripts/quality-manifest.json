@@ -1434,6 +1434,16 @@
         "regression"
       ],
       "critical": true
+    },
+    {
+      "id": "admin-direct-visits",
+      "file": "scripts/test-admin-direct-visits.cjs",
+      "categories": [
+        "integration",
+        "offline",
+        "regression"
+      ],
+      "critical": true
     }
   ]
 }
