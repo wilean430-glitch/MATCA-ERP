@@ -3,7 +3,7 @@ const source=path.resolve(__dirname,'../src'),ts=require('typescript'),Dexie=req
 const results=[];
 async function fixture(run){
  const db=new Dexie('visit-start-test-'+crypto.randomUUID(),{indexedDB,IDBKeyRange});
- db.version(1).stores({visits:'local_id,remote_id,seller_id,store_id',sellerJourneys:'local_id,remote_id,seller_id',syncQueue:'++id,localId,entityName,status,createdAt'});await db.open();
+ db.version(1).stores({authProfiles:'user_id',stores:'local_id',payments:'local_id,visit_id',visits:'local_id,remote_id,seller_id,store_id',sellerJourneys:'local_id,remote_id,seller_id',syncQueue:'++id,localId,entityName,status,createdAt'});await db.open();
  const seller=crypto.randomUUID(),operator=crypto.randomUUID(),route=crypto.randomUUID(),modules=new Map();let hookCalls=0,hook=async()=>null;
  const mocks={'@/lib/offline/db':{offlineDb:db},'@/lib/offline/remoteCache':{cacheRemoteRows:async()=>{}},'@/features/routes/combinations/api':{beginCombinationIfPresent:async()=>{hookCalls++;assert.equal(Dexie.currentTransaction,null,'network must be outside transaction');await new Promise(r=>setTimeout(r,25));return hook();}}};
  function load(name){if(mocks[name])return mocks[name];if(!name.startsWith('@/'))return require(name);const f=path.join(source,name.slice(2)+'.ts');if(modules.has(f))return modules.get(f).exports;const m={exports:{}};modules.set(f,m);vm.runInThisContext('(function(require,module,exports){'+ts.transpileModule(fs.readFileSync(f,'utf8'),{compilerOptions:{module:ts.ModuleKind.CommonJS,target:ts.ScriptTarget.ES2022,esModuleInterop:true}}).outputText+'\n})',{filename:f})(load,m,m.exports);return m.exports;}

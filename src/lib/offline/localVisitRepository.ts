@@ -2,10 +2,11 @@ import { offlineDb } from '@/lib/offline/db';
 import { createLocalId, nowIso } from '@/lib/offline/offlineTypes';
 import { enqueueOfflineOperation } from '@/lib/offline/sync-engine';
 import Dexie from 'dexie';
-import { ensureLocalSellerJourney, prepareSellerJourney, type JourneyPreparation } from '@/lib/offline/localJourneyRepository';
+import { ensureLocalSellerJourney, prepareSellerJourney } from '@/lib/offline/localJourneyRepository';
 import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
 import { cacheRemoteRows } from '@/lib/offline/remoteCache';
 import { scopedVisits, visitAliases, visitIsCurrent, visitIsFinished } from '@/features/seller/visit/visitLifecycle';
+import { directAdminVisitWindow, isAdminDirectPreparation, type VisitPreparation } from '@/lib/offline/visitPreparation';
 import { businessDateKey } from '@/domain/seller-operation/journeyPeriod';
 
 function toRemotePayload(payload: Record<string, unknown>) {
@@ -59,7 +60,7 @@ function sameRequestedFields(existing: Record<string, unknown>, payload: Record<
     ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, normalize(v)])) : v;
   return Object.entries(payload).every(([k, v]) => ignored.has(k) || JSON.stringify(normalize(v)) === JSON.stringify(normalize(existing[k])));
 }
-export async function saveLocalVisit(payload: Record<string, unknown>, prepared?: JourneyPreparation) {
+export async function saveLocalVisit(payload: Record<string, unknown>, prepared?: VisitPreparation) {
   const identity = getSyncIdentity(); if (!identity.userId) throw new Error('Inicia sesión antes de guardar la visita.');
   if (prepared) assertSyncIdentity(prepared.identity);
   const requestedId = String(payload.local_id ?? payload.id ?? createLocalId('visit'));
@@ -79,14 +80,16 @@ export async function saveLocalVisit(payload: Record<string, unknown>, prepared?
       || preparation.routeId !== (payload.route_id ?? null)) throw new Error('La preparación no corresponde a esta visita. Actualiza la ruta.');
   }
   try {
-  return await offlineDb.transaction('rw', offlineDb.visits, offlineDb.sellerJourneys, offlineDb.syncQueue, async () => {
+  return await offlineDb.transaction('rw', [offlineDb.visits, offlineDb.sellerJourneys, offlineDb.syncQueue, ...(preparation && isAdminDirectPreparation(preparation) ? [offlineDb.authProfiles] : [])], async () => {
   assertSyncIdentity(identity);
   const existing = await findExistingVisit(requestedId, payload);
   assertSyncIdentity(identity); assertVisitOwner(existing, payload, identity.userId!);
   if (existing && sameRequestedFields(existing, payload)) return existing;
   if (!existing && payload.seller_id && opening(payload.status)) {
     if (!preparation) throw new Error('Actualiza la jornada antes de iniciar la visita.');
-    const journey = await ensureLocalSellerJourney(preparation);
+    const journey = isAdminDirectPreparation(preparation)
+      ? await directAdminVisitWindow(preparation, String(payload.arrival_at ?? payload.created_at ?? now))
+      : await ensureLocalSellerJourney(preparation);
     const scoped = scopedVisits(await offlineDb.visits.where('store_id').equals(String(payload.store_id ?? '')).toArray(),
       String(payload.seller_id), String(payload.operator_id ?? ''), String(payload.store_id ?? ''));
     const other = scoped.find(v => !visitIsFinished(v) && visitIsCurrent(v, journey));

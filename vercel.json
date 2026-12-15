@@ -13,7 +13,8 @@
       "feat/entrar-sin-internet-20261214": false,
       "fix/offline-cold-start-20261214": false,
       "fix/paso8-limpieza-20261209": false,
-      "fix/reprogramacion-nombre-tienda-20261214": false
+      "fix/reprogramacion-nombre-tienda-20261214": false,
+      "fix/admin-direct-visits-20261214": false
     }
   },
   "rewrites": [

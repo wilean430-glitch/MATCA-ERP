@@ -81,10 +81,11 @@ import { CHANGES_ONLY_REASON, isChangesOnlyReason, completeLocalChangesOnlyVisit
 import { buildChangesOnlyReceipt } from '@/features/seller/visit/changesOnlyReceipt';
 import { cancelLocalSaleAndVisit, completeLocalPaidVisit, getCachedPayments, getCachedSaleItems, getCachedSales, saveLocalPaymentAndSale, saveLocalSale, saveLocalSaleWithItems } from '@/lib/offline/localSalesRepository';
 import { getCachedStoreVisitsForSeller, getCachedVisits, saveLocalVisit } from '@/lib/offline/localVisitRepository';
-import { getSellerJourneys, prepareSellerJourney, type JourneyPreparation } from '@/lib/offline/localJourneyRepository';
+import { getSellerJourneys } from '@/lib/offline/localJourneyRepository';
 import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity';
 import { latestJourney } from '@/domain/seller-operation/journeyPeriod';
 import { visitsInCurrentJourney, visitsForDirectStoreEntry } from '@/features/seller/visit/currentJourneyVisit';
+import { prepareVisitStart, type VisitPreparation } from '@/lib/offline/visitPreparation';
 import { selectVisitEntry, scopedVisits, visitAliases, visitIsFinished } from '@/features/seller/visit/visitLifecycle';
 import { RepeatVisitDialog } from '@/features/visits/RepeatVisitDialog';
 import { assertDirectWarehouseAvailability } from '@/lib/offline/directWarehouseAvailability';
@@ -1045,7 +1046,7 @@ export function VisitPage() {
 
     await executeVisitMutation(async (actor) => {
       setVisitStartNotice('');
-      const preparation = await prepareSellerJourney(user.id, operationOperatorId, routeId || null);
+      const preparation = await prepareVisitStart(user.id, operationOperatorId, routeId || null, primaryRole === 'Administrador' && !routeId);
       // Preparation may start a combined journey remotely. Timestamp the attempt
       // afterwards so a reload still finds it within that journey's period.
       const result = startVisitAttempt(domainVisit, { ...actor, occurredAt: new Date().toISOString() });
@@ -2107,7 +2108,7 @@ export function VisitPage() {
     }
   }
 
-  async function persistVisit(visit: VisitaTienda, preparation?: JourneyPreparation) {
+  async function persistVisit(visit: VisitaTienda, preparation?: VisitPreparation) {
     if (!operationOperatorId) {
       throw new Error('No se encontro un operador activo para registrar la visita.');
     }
