@@ -9,6 +9,7 @@
   "test-product-patches.cjs",
   "test-journey-period.cjs",
   "test-inventory-mobile.cjs",
+  "test-inventory-load-refresh.cjs",
   "test-offline-shell.cjs",
   "test-offline-upgrade.cjs",
   "test-sync-transport.cjs",
