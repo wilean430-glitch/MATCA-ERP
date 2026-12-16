@@ -40,6 +40,7 @@ import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity'
 const RoutePreviewMap = lazy(() => import('@/features/routes/RoutePreviewMap'));
 
 type Route = {
+  is_active: boolean | null;
   first_visit_date?: string | null;
   id: string;
   code: string;
@@ -208,7 +209,7 @@ export function RoutesPage() {
 
   async function loadRoutes() {
     const { data, error } = await applyRouteOwnerScope(
-      supabase.from('routes').select('id, code, name, visit_day, first_visit_date, max_stores, default_seller_id, owner_operator_id, deleted_at').is('deleted_at', null),
+      supabase.from('routes').select('id, code, name, is_active, visit_day, first_visit_date, max_stores, default_seller_id, owner_operator_id, deleted_at').is('deleted_at', null),
       routeOwnerScope,
     ).order('name');
 

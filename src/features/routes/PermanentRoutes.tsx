@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { ROUTE_VISIT_DAYS } from '@/domain/routes/fixedRoutePlanning';
 import { supabase } from '@/lib/supabase/client';
 
-type Route = { id:string; name:string; visit_day?:string|null; owner_operator_id?:string|null; max_stores?:number|null };
+type Route = { is_active:boolean|null; id:string; name:string; visit_day?:string|null; owner_operator_id?:string|null; max_stores?:number|null };
 type Stop = { route_id:string; store_id:string; stores:{name:string}|null };
 
 export function PermanentRoutes({routes, stops, reload}:{
@@ -14,7 +14,10 @@ export function PermanentRoutes({routes, stops, reload}:{
   const [day,setDay] = useState('');
   const [busy,setBusy] = useState(false);
   const [notice,setNotice] = useState('');
-  const [target,source] = ids.map(id=>routes.find(r=>r.id===id));
+  const available = routes.filter(r=>r.is_active===true && r.owner_operator_id);
+  const [target,source] = ids.map(id=>available.find(r=>r.id===id));
+  const invalid = ids.some(id=>!available.some(r=>r.id===id))
+    || Boolean(source && target && source.owner_operator_id!==target.owner_operator_id);
   const merge = mode==='merge';
   const incoming = stops.filter(s=>s.route_id===source?.id);
   const before = stops.filter(s=>s.route_id===target?.id).map(s=>s.store_id);
@@ -28,7 +31,7 @@ export function PermanentRoutes({routes, stops, reload}:{
     setIds(next); setSelected([]); setMode(null); setDay(''); setNotice('');
   }
   async function save(){
-    if(!source || !target || !mode || busy || problem || !moved.length || !day) return;
+    if(invalid || !source || !target || !mode || busy || problem || !moved.length || !day) return;
     setBusy(true); setNotice('');
     try {
       const {data,error} = await supabase.rpc('transfer_fixed_stops',{
@@ -36,6 +39,12 @@ export function PermanentRoutes({routes, stops, reload}:{
         p_source:from,p_target:before,p_old_day:target.visit_day??null,p_source_day:source.visit_day??null,
       });
       if(error){
+        if(error.message.includes('dos rutas activas')){
+          choose([]);
+          await reload();
+          setNotice('Revisa si '+target.name+' y '+source.name+' siguen activas y si tienes permiso para ambas. Vuelve a seleccionarlas.');
+          return;
+        }
         setNotice(error.code==='P0001' ? error.message : 'No se pudo confirmar. Actualiza las rutas antes de volver a intentar.');
         return;
       }
@@ -51,14 +60,18 @@ export function PermanentRoutes({routes, stops, reload}:{
     <fieldset disabled={busy} style={{display:'grid',gap:10,border:0,minWidth:0,padding:0}}>
       <p>Marca primero la ruta que se conserva y después la que entrega tiendas.</p>
       <div style={{maxHeight:240,overflowY:'auto'}}>
-        {routes.map(r=><label key={r.id} style={{display:'block',padding:8}}>
+        {available.map(r=><label key={r.id} style={{display:'block',padding:8}}>
           <input type="checkbox" checked={ids.includes(r.id)}
             disabled={!ids.includes(r.id) && (ids.length===2 || Boolean(target && target.owner_operator_id!==r.owner_operator_id))}
             onChange={e=>choose(e.target.checked?[...ids,r.id]:ids.filter(id=>id!==r.id))}/>
-          {' '}{r.name} · {r.visit_day} {r===target?' · Destino':r===source?' · Origen':''}
+          {' '}{r.name} · {r.visit_day} {target && target.owner_operator_id!==r.owner_operator_id?' · Otro operador':''} {r===target?' · Destino':r===source?' · Origen':''}
         </label>)}
       </div>
-      {source && target && <>
+      {routes.filter(r=>!available.includes(r)).map(r=><small key={r.id}>
+        {r.name} · {r.is_active===false?'Inactiva':!r.owner_operator_id?'Sin operador':'Estado sin confirmar'}
+      </small>)}
+      {invalid && <p role="alert">Cambió la disponibilidad de las rutas. Cancela la selección y elige de nuevo.</p>}
+      {!invalid && source && target && <>
         <strong>De {source.name} a {target.name}</strong>
         <button type="button" className="route-button" onClick={()=>choose([...ids].reverse())}>Invertir origen y destino</button>
         <button type="button" className="route-button" onClick={()=>{setMode('merge');setDay('');setNotice('');}}>Unir rutas</button>

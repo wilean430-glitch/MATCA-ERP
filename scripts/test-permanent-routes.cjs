@@ -2,6 +2,28 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const {randomUUID} = require('node:crypto');
 const sql = prefix => fs.readFileSync('supabase/migrations/'+fs.readdirSync('supabase/migrations').find(f=>f.startsWith(prefix)),'utf8');
+function checkRoutePicker(){
+ const ts=require('typescript');
+ const {renderToStaticMarkup}=require('react-dom/server');
+ const code=ts.transpileModule(fs.readFileSync('src/features/routes/PermanentRoutes.tsx','utf8'),{
+   compilerOptions:{module:ts.ModuleKind.CommonJS,jsx:ts.JsxEmit.ReactJSX,target:ts.ScriptTarget.ES2020}
+ }).outputText;
+ const component={};
+ const deps={'react/jsx-runtime':require('react/jsx-runtime'),react:require('react'),
+   '@/domain/routes/fixedRoutePlanning':{ROUTE_VISIT_DAYS:['Miercoles']},'@/lib/supabase/client':{}};
+ require('node:vm').runInNewContext(code,{exports:component,require:key=>deps[key]});
+ const route={owner_operator_id:'op',visit_day:'Miercoles',is_active:true};
+ const html=renderToStaticMarkup(require('react').createElement(component.PermanentRoutes,{
+   routes:[{...route,id:'a',name:'Inactiva',is_active:false},{...route,id:'b',name:'Disponible'},
+     {...route,id:'c',name:'Sin estado',is_active:null}],stops:[],reload:async()=>{}
+ }));
+ assert.equal((html.match(/type="checkbox"/g)||[]).length,1,'Only active routes may be selected');
+ assert.match(html,/Disponible/);
+ assert.match(html,/Inactiva/);
+ assert.match(html,/Sin estado/);
+ assert.match(fs.readFileSync('src/pages/RoutesPage.tsx','utf8'),/from\('routes'\)\.select\('[^']*is_active/);
+}
+checkRoutePicker();
 (async()=>{
  const {PGlite}=await import('@electric-sql/pglite');
  const db=new PGlite();
@@ -51,6 +73,22 @@ const sql = prefix => fs.readFileSync('supabase/migrations/'+fs.readdirSync('sup
  assert.equal((await db.query('select count(*)::int n from routes where deleted_at is not null')).rows[0].n,1);
  assert.equal((await db.query(`select count(distinct store_id)::int n from route_stores where route_id='${b}' and is_active and extract(dow from visit_cycle_start_date)=5`)).rows[0].n,3);
  assert.ok((await db.query(`select sync_private.route_store_due(visit_frequency,'2026-01-05',visit_cycle_start_date) ok from stores where id='${x}'`)).rows[0].ok);
+ // Field regression: an inactive empty Wednesday cannot receive Tuesday's 19 stops.
+ const wed=randomUUID(),tue=randomUUID();
+ const ids=Array.from({length:19},()=>randomUUID());
+ await db.exec(`insert into routes(id,owner_operator_id,visit_day,max_stores,is_active) values
+ ('${wed}','${op}','Miercoles',20,false),('${tue}','${op}','Martes',20,true);
+ insert into stores(id,name,route_id,owner_operator_id,visit_day,visit_frequency)
+ select id,'Tienda '||n,'${tue}','${op}','Martes','Semanal'
+ from unnest(array[${ids.map(id=>"'"+id+"'").join(',')}]::uuid[]) with ordinality t(id,n);
+ insert into route_stores(route_id,store_id,sequence,is_active)
+ select '${tue}',id,row_number() over(order by id),true from stores where route_id='${tue}';`);
+ const merge19=()=>db.query("select transfer_fixed_stops($1,$2,$3,'Miercoles',true,$3,'{}','Miercoles','Martes') n",[tue,wed,ids]);
+ await assert.rejects(merge19(),/dos rutas activas/);
+ await db.query('update routes set is_active=true where id=$1',[wed]);
+ assert.equal((await merge19()).rows[0].n,19);
+ const result=await db.query('select store_id from route_stores where route_id=$1 and is_active',[wed]);
+ assert.deepEqual(result.rows.map(row=>row.store_id).sort(),ids.sort());
  console.log('PASS permanent transfer and merge');
  }finally{await db.close()}
 })().catch(error=>{console.error(error.message,error.where);process.exitCode=1});
