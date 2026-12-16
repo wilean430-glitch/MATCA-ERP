@@ -17,7 +17,20 @@ function checkRoutePicker(){
    routes:[{...route,id:'a',name:'Inactiva',is_active:false},{...route,id:'b',name:'Disponible'},
      {...route,id:'c',name:'Sin estado',is_active:null}],stops:[],reload:async()=>{}
  }));
- assert.equal((html.match(/type="checkbox"/g)||[]).length,1,'Only active routes may be selected');
+ assert.equal((html.match(/type="checkbox"/g)||[]).length,2,'Allow inactive destinations but never unknown states');
+ assert.match(html,/Inactiva \(solo destino\)/);
+ const state=[['a','b'],[],'merge','Miercoles',false,''];
+ deps.react={useState:()=>[state.shift(),()=>{}]};
+ require('node:vm').runInNewContext(code,{exports:component,require:key=>deps[key]});
+ const summary=renderToStaticMarkup(require('react').createElement(component.PermanentRoutes,{
+   routes:[{...route,id:'a',name:'Miércoles',is_active:false},{...route,id:'b',name:'Martes'}],
+   stops:Array.from({length:19},(_,i)=>({route_id:'b',store_id:String(i)})),reload:async()=>{}
+ }));
+ assert.match(summary,/Miércoles está inactiva y se reactivará al confirmar/);
+ assert.match(summary,/0 \+ 19 = 19 tiendas/);
+ assert.match(summary,/Se archivará Martes/);
+ assert.match(summary,/Reactivar destino y unir rutas/);
+ assert.doesNotMatch(summary,/Mover tiendas|Invertir origen/);
  assert.match(html,/Disponible/);
  assert.match(html,/Inactiva/);
  assert.match(html,/Sin estado/);
@@ -53,6 +66,7 @@ checkRoutePicker();
  ${cal.slice(cal.indexOf('create or replace function sync_private.next_route_date'),cal.indexOf('create table public.route_visit_calendar_audit'))}
  ${cal.slice(cal.indexOf('create function sync_private.guard_route_visit_calendar'),cal.indexOf('create policy calendar_stop_delete'))}
  ${sql('20261216060000')}
+ ${sql('20261216070000')}
  set test.actor='Vendedor';`);
  const run=(move=[x,y],merge=true,src=[x,y],dst=[z])=>db.query('select transfer_fixed_stops($1,$2,$3,$4,$5,$6,$7,$8,$9) n',[a,b,move,merge?'Viernes':'Martes',merge,src,dst,'Martes','Lunes']);
  await assert.rejects(run(),/Sin permiso/);
@@ -73,7 +87,7 @@ checkRoutePicker();
  assert.equal((await db.query('select count(*)::int n from routes where deleted_at is not null')).rows[0].n,1);
  assert.equal((await db.query(`select count(distinct store_id)::int n from route_stores where route_id='${b}' and is_active and extract(dow from visit_cycle_start_date)=5`)).rows[0].n,3);
  assert.ok((await db.query(`select sync_private.route_store_due(visit_frequency,'2026-01-05',visit_cycle_start_date) ok from stores where id='${x}'`)).rows[0].ok);
- // Field regression: an inactive empty Wednesday cannot receive Tuesday's 19 stops.
+ // Field regression: reactivation requires explicit confirmation to receive Tuesday's 19 stops.
  const wed=randomUUID(),tue=randomUUID();
  const ids=Array.from({length:19},()=>randomUUID());
  await db.exec(`insert into routes(id,owner_operator_id,visit_day,max_stores,is_active) values
@@ -85,8 +99,32 @@ checkRoutePicker();
  select '${tue}',id,row_number() over(order by id),true from stores where route_id='${tue}';`);
  const merge19=()=>db.query("select transfer_fixed_stops($1,$2,$3,'Miercoles',true,$3,'{}','Miercoles','Martes') n",[tue,wed,ids]);
  await assert.rejects(merge19(),/dos rutas activas/);
- await db.query('update routes set is_active=true where id=$1',[wed]);
- assert.equal((await merge19()).rows[0].n,19);
+ const other=randomUUID(), foreign=randomUUID();
+ await db.query("insert into routes(id,owner_operator_id,visit_day,max_stores,is_active) values ($1,$2,'Miercoles',20,false),($3,$2,'Miercoles',20,false)",[other,op,foreign]);
+ await db.query('update routes set owner_operator_id=$1 where id=$2',[randomUUID(),foreign]);
+ const activate=(dest=wed,merge=true,move=ids)=>db.query("select reactivate_and_merge_fixed_stops($1,$2,$3,'Miercoles',$4,$5,'{}','Miercoles','Martes') n",[tue,dest,move,merge,ids]);
+ const active=async id=>(await db.query('select is_active from routes where id=$1',[id])).rows[0].is_active;
+ await assert.rejects(activate(foreign),/mismo operador/);
+ await assert.rejects(activate(wed,false),/Solo puedes/);
+ await db.exec("set test.actor='Vendedor'");
+ await assert.rejects(activate(),/Sin permiso/);
+ await db.exec("set test.actor='Administrador'");
+ await assert.rejects(activate(wed,true,[...ids,ids[0]]),/repetidas/);
+ await db.query('update routes set max_stores=18 where id=$1',[wed]);
+ await assert.rejects(activate(),/capacidad/);
+ assert.equal(await active(wed),false);
+ await db.query('update routes set max_stores=20 where id=$1',[wed]);
+ await db.query("insert into visits(store_id,status) values ($1,'en_curso')",[ids[0]]);
+ await assert.rejects(activate(),/Tienda 1/);
+ await db.query("update visits set status='cerrada',arrival_at=now() where store_id=$1",[ids[0]]);
+ await assert.rejects(activate(),/Tienda 1/);
+ assert.equal(await active(wed),false);
+ await db.query("update visits set arrival_at=now()-interval '8 days' where store_id=$1",[ids[0]]);
+ assert.equal((await activate()).rows[0].n,19);
+ assert.equal(await active(wed),true);
+ assert.equal(await active(tue),false);
+ assert.equal(await active(other),false);
+ assert.equal(await active(foreign),false);
  const result=await db.query('select store_id from route_stores where route_id=$1 and is_active',[wed]);
  assert.deepEqual(result.rows.map(row=>row.store_id).sort(),ids.sort());
  console.log('PASS permanent transfer and merge');
