@@ -1,3 +1,4 @@
+import { PermanentRoutes } from '@/features/routes/PermanentRoutes';
 import { saveFixedRoute } from '@/domain/routes/fixedRouteEditor';
 import { deferredPage as lazy } from '@/app/deferredPage';
 import { Link } from 'react-router-dom';
@@ -728,6 +729,7 @@ export function RoutesPage() {
     <div className="page routes-page">
       <p className="section-kicker">MODULO</p>
       <h2>Rutas</h2>
+      {canManageCalendar && <PermanentRoutes key={ownerScopeKey} routes={routes} stops={routeStores} reload={loadPageData} />}
       {canManageCalendar && <Link to="/rutas/combinar" className="route-button route-button-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: '12px 0' }}><CalendarDays size={17}/> Combinar por un día</Link>}
 
       <section style={cardStyle}>
