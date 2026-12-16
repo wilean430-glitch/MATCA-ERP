@@ -12,6 +12,7 @@ import { rebuildSellerInventoryFromMovements } from '@/lib/offline/initialDataSy
 import { createFictitiousRouteLoadAndApplyInventory } from '@/lib/offline/localRouteLoadRepository';
 import { resetSellerTestFlow } from '@/features/seller/operation/resetSellerTestFlow';
 import { WorkerDeliveries } from '@/features/loads/WorkerDeliveries';
+import { explainInventoryError, refreshInventoryView } from '@/features/inventory/inventoryRefresh';
 
 type StatusFilter = 'all' | InventoryStatusKey;
 
@@ -41,14 +42,27 @@ export function InventoryPage() {
   const [resettingTestFlow, setResettingTestFlow] = useState(false);
   const [deliveryVersion, setDeliveryVersion] = useState(0);
   const [deliveryFeedback, setDeliveryFeedback] = useState('');
+  const [inventoryWarning, setInventoryWarning] = useState('');
   useEffect(() => {
     const refresh = (event: Event) => {
       setDeliveryVersion(version => version + 1);
       setDeliveryFeedback((event as CustomEvent<{ cacheFresh: boolean }>).detail?.cacheFresh === false
         ? 'La recepción quedó confirmada en el servidor. Falta actualizar la copia de este teléfono: abre Sync para traer el saldo confirmado.' : '');
     };
+    const refreshAfterSync = () => setDeliveryVersion(version => version + 1);
+    const refreshWhenVisible = () => { if (document.visibilityState === 'visible') refreshAfterSync(); };
     window.addEventListener('delivery-inventory-confirmed', refresh);
-    return () => window.removeEventListener('delivery-inventory-confirmed', refresh);
+    window.addEventListener('offline-sync-finished', refreshAfterSync);
+    window.addEventListener('offline-data-refreshed', refreshAfterSync);
+    window.addEventListener('online', refreshAfterSync);
+    document.addEventListener('visibilitychange', refreshWhenVisible);
+    return () => {
+      window.removeEventListener('delivery-inventory-confirmed', refresh);
+      window.removeEventListener('offline-sync-finished', refreshAfterSync);
+      window.removeEventListener('offline-data-refreshed', refreshAfterSync);
+      window.removeEventListener('online', refreshAfterSync);
+      document.removeEventListener('visibilitychange', refreshWhenVisible);
+    };
   }, []);
 
   useEffect(() => {
@@ -57,29 +71,23 @@ export function InventoryPage() {
     async function loadProducts() {
       setLoading(true);
       try {
-        if (isSellerView && user?.id && navigator.onLine) {
-          await rebuildSellerInventoryFromMovements();
-        }
-        const [data, sellerInventory] = await Promise.all([
-          getProducts(),
-          isSellerView && user?.id ? getLocalInventoryForSeller(user.id, operationOperatorId) : Promise.resolve([]),
-        ]);
-
-        const sellerInventoryByProduct = new Map<string, number>(
-          sellerInventory.map((record) => [String(record.product_id ?? ''), Number(record.quantity ?? 0)]),
-        );
-
-        const inventoryData = isSellerView
-          ? data
-              .filter((product) => sellerInventoryByProduct.has(String(product.id ?? '')))
-              .map((product) => ({
-                ...product,
-                current_stock: Number(sellerInventoryByProduct.get(String(product.id ?? '')) ?? 0),
-              }))
-          : data;
+        const result = await refreshInventoryView({
+          sellerView: isSellerView,
+          sellerId: user?.id,
+          operatorId: operationOperatorId,
+          online: navigator.onLine,
+          rebuildSellerInventory: rebuildSellerInventoryFromMovements,
+          getProducts,
+          getSellerInventory: getLocalInventoryForSeller,
+        });
 
         if (!cancelled) {
-          setProducts(inventoryData);
+          setProducts(result.products);
+          setInventoryWarning(result.warning);
+        }
+      } catch (error) {
+        if (!cancelled) {
+          setInventoryWarning(`No se pudo leer el inventario: ${explainInventoryError(error)} Se conserva lo que ya estaba en pantalla; puedes reintentar.`);
         }
       } finally {
         if (!cancelled) {
@@ -217,6 +225,12 @@ export function InventoryPage() {
     <div className="page products-page products-list-page inventory-page">
       {isSellerView && user?.id ? <WorkerDeliveries sellerId={user.id} operatorId={operationOperatorId} /> : null}
       {deliveryFeedback ? <p className="delivery-warning" role="status">{deliveryFeedback}</p> : null}
+      {inventoryWarning ? <div className="delivery-warning" role="alert">
+        <p>{inventoryWarning}</p>
+        <button type="button" className="delivery-secondary" disabled={loading} onClick={() => setDeliveryVersion(version => version + 1)}>
+          {loading ? 'Actualizando…' : 'Reintentar inventario'}
+        </button>
+      </div> : null}
       <header className="products-page-hero">
         <div>
           <p className="section-kicker">OPERACIÓN</p>
@@ -391,7 +405,7 @@ export function InventoryPage() {
         </div>
 
         {loading ? <div className="products-empty-state">Cargando inventario...</div> : null}
-        {!loading && filteredProducts.length === 0 ? <div className="products-empty-state">No hay productos que coincidan con los filtros actuales.</div> : null}
+        {!loading && filteredProducts.length === 0 && !inventoryWarning ? <div className="products-empty-state">No hay productos que coincidan con los filtros actuales.</div> : null}
         {!loading && filteredProducts.length > 0 ? (
           <div className="products-table-card">
             <InventoryTable products={filteredProducts} onView={(product) => navigate(`/inventario/${product.id}`)} />
