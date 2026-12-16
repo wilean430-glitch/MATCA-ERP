@@ -175,6 +175,7 @@ export function RoutesPage() {
   const [schedule, setSchedule] = useState<{ routeId: string; ids: string[]; adding: boolean; date: string } | null>(null);
   const [scheduleBusy, setScheduleBusy] = useState(false), [scheduleError, setScheduleError] = useState('');
   const scheduleLock = useRef(false);
+  const [archived, setArchived] = useState<Route[]>([]);
   const [routes, setRoutes] = useState<Route[]>([]);
   const [routeStores, setRouteStores] = useState<RouteStore[]>([]);
   const [stores, setStores] = useState<Store[]>([]);
@@ -209,7 +210,7 @@ export function RoutesPage() {
 
   async function loadRoutes() {
     const { data, error } = await applyRouteOwnerScope(
-      supabase.from('routes').select('id, code, name, is_active, visit_day, first_visit_date, max_stores, default_seller_id, owner_operator_id, deleted_at').is('deleted_at', null),
+      supabase.from('routes').select('id, code, name, is_active, visit_day, first_visit_date, max_stores, default_seller_id, owner_operator_id, deleted_at'),
       routeOwnerScope,
     ).order('name');
 
@@ -218,7 +219,8 @@ export function RoutesPage() {
       return;
     }
 
-    setRoutes(data ?? []);
+    setRoutes((data ?? []).filter((r:Route)=>!r.deleted_at));
+    setArchived((data ?? []).filter((r:Route)=>r.deleted_at));
   }
 
   async function loadRouteStores() {
@@ -730,7 +732,7 @@ export function RoutesPage() {
     <div className="page routes-page">
       <p className="section-kicker">MODULO</p>
       <h2>Rutas</h2>
-      {canManageCalendar && <PermanentRoutes key={ownerScopeKey} routes={routes} stops={routeStores} reload={loadPageData} />}
+      {canManageCalendar && <PermanentRoutes operator={currentOperator} archived={archived} key={ownerScopeKey} routes={routes} stops={routeStores} reload={loadPageData} />}
       {canManageCalendar && <Link to="/rutas/combinar" className="route-button route-button-primary" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, margin: '12px 0' }}><CalendarDays size={17}/> Combinar por un día</Link>}
 
       <section style={cardStyle}>

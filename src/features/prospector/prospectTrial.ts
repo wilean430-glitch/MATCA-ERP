@@ -25,7 +25,9 @@ export function trialSchedule(prospect: Row, visits: Row[] = [], workDate = busi
   const visitDate = (visit: Row) => calendarDate(visit.recovery_calendar_date) ?? calendarDate(visit.combination_calendar_date) ?? calendarDate(visit.arrival_at ?? visit.created_at);
   const start = calendarDate(prospect.first_sale_at ?? prospect.trial_started_at);
   const visitDay = trialDay(prospect.visit_day);
-  const firstDue = start ? alignToTrialDay(addCalendarDays(start, 14), visitDay) : null;
+  const history: Row[] = Array.isArray(prospect.route_trial_calendar) ? prospect.route_trial_calendar : [];
+  const dayAt = (date:string) => trialDay(history.find(item=>date<String(item.until))?.day ?? visitDay);
+  const firstDue = start ? alignToTrialDay(addCalendarDays(start, 14), history[0]?.day ?? visitDay) : null;
   const end = firstDue ? addCalendarDays(firstDue, 14) : null;
   const closed = canonicalCommercialRows(visits).filter(visit =>
     visit.seller_id === prospect.prospectist_user_id && visit.store_id === prospect.store_id
@@ -36,14 +38,15 @@ export function trialSchedule(prospect: Row, visits: Row[] = [], workDate = busi
     && calendarDate(visit.arrival_at ?? visit.created_at)! <= workDate
     && Date.parse(String(visit.arrival_at ?? visit.created_at)) <= Date.now()
     && visitDate(visit)
-    && weekdayForDate(visitDate(visit)!) === visitDay)
+    && weekdayForDate(visitDate(visit)!) === dayAt(visitDate(visit)!))
     .map(visit => ({ visit, date: visitDate(visit)! }))
     .filter(item => item.date <= workDate)
     .sort((a, b) => a.date.localeCompare(b.date));
   const first = firstDue ? closed.find(item => item.date >= firstDue) : undefined;
   const secondDue = end && first ? [end, addCalendarDays(first.date, 14)].sort().at(-1)! : end;
   const second = secondDue && first ? closed.find(item => item.date >= secondDue && item.date > first.date) : undefined;
-  const nextDue = !first ? firstDue : !second ? secondDue : null;
+  const minimum = !first ? firstDue : !second ? secondDue : null;
+  const nextDue = minimum && history.length ? alignToTrialDay(minimum, visitDay) : minimum;
   const active = !prospect.deleted_at && !prospect.sync_unavailable_at && !prospect.trial_decision && prospect.status === 'EN_PRUEBA';
   const extraToday = visits.some(visit => !visit.deleted_at && !visit.sync_unavailable_at
     && visit.seller_id === prospect.prospectist_user_id && visit.store_id === prospect.store_id
