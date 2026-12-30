@@ -40,3 +40,42 @@ export function selectVisitEntry(rows: LifecycleVisit[], input: {seller: string;
   }
   return {visit: current[0] ?? null, historical, repeatOf: null};
 }
+
+// An explicit resume is never a request to start or repeat a visit.
+export function resolvePendingVisit(rows: LifecycleVisit[], input: {
+  seller: string; operator: string; store: string; journey: JourneyPeriod | null;
+  visitId: string; route: string; journeyId?: string;
+}) {
+  const {seller,operator,store,journey,visitId,route,journeyId}=input;
+  if (!seller || !operator || !store || !visitId || !journey || journey.status !== 'active'
+    || journey.finished_at || journey.seller_id !== seller || journey.operator_id !== operator
+    || (journeyId && ![journey.id,journey.local_id,journey.remote_id].includes(journeyId))) {
+    throw new Error('La jornada cambió. Vuelve a Mi día y revisa el cierre con tu cuenta.');
+  }
+  const matches=scopedVisits(rows,seller,operator,store).filter(v=>visitAliases(v).includes(visitId));
+  const visit=matches[0];
+  if (matches.length!==1 || visit.operator_id!==operator || !visitIsCurrent(visit,journey)
+    || (route && route!==String(visit.route_id??''))) {
+    throw new Error('No se encontró esa visita en tu jornada. Revisa Sincronización antes de volver a cobrar.');
+  }
+  if (visitIsFinished(visit) || visit.departure_at || ['anulado','anulada','anulado_por_admin'].includes(String(visit.status).toLowerCase())) {
+    throw new Error('La visita ya tiene un cierre o una anulación. Actualiza Mi día. Si sigue pendiente, pide revisión a Administración.');
+  }
+  return {visit, historical:[] as LifecycleVisit[], repeatOf:visit.repeat_of_visit_id ? String(visit.repeat_of_visit_id) : null};
+}
+
+// A resume link must never turn incomplete local evidence into a new payment.
+export function assertResumeEvidence(visit: LifecycleVisit, sales: LifecycleVisit[], payments: LifecycleVisit[]) {
+  const aliases=visitAliases(visit);
+  const linked=(row:LifecycleVisit)=>aliases.includes(String(row.visit_id)) && !row.deleted_at && !row.superseded_by
+    && !['cancelado','cancelada','anulado','anulada'].includes(String(row.status).toLowerCase());
+  const orders=sales.filter(linked), receipts=payments.filter(linked);
+  const id=String(visit.id??visit.local_id);
+  if (orders.length>1 || receipts.length>1 || (receipts.length && !orders.length)
+    || [...orders,...receipts].some(row=>row.visit_id!==id || row.seller_id!==visit.seller_id
+      || row.store_id!==visit.store_id || row.sync_unavailable_at
+      || (row.seller_operator_id && row.seller_operator_id!==visit.operator_id))
+    || (receipts.length && (!(Number(receipts[0].amount)>0) || Number(receipts[0].amount)!==Number(orders[0].total)))) {
+    throw new Error('Los datos de la venta y del cobro no coinciden. No vuelvas a cobrar. Revisa Sincronización con Administración.');
+  }
+}

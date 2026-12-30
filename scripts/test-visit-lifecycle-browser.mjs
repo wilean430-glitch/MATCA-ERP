@@ -17,6 +17,46 @@ const fingerprint=page=>page.evaluate(async()=>JSON.stringify(await Promise.all(
 async function review(page){await page.goto(origin+'/admin');await page.getByRole('button',{name:'Revisar visita',exact:true}).click();}
 async function fillReview(page){await page.getByLabel('Motivo del cierre').fill('Revisado: el trabajador terminó y confirmó su sincronización.');await page.getByRole('checkbox').check();}
 try{
+ await test('resume captured sale without creating an unconfirmed payment or a new visit',async page=>{
+  await page.goto(origin+'/visits/'+ids.store+'?case=past');
+  await page.waitForFunction(()=>localStorage.getItem('qa-lifecycle-seeded')==='1');
+  await page.evaluate(async()=>{
+    const db=window.qaDb;
+    await db.sellerJourneys.update('journey-example',{route_id:null,started_at:'2020-01-01T12:00:00Z'});
+    await db.visits.update(window.qaIds.old,{route_id:null});
+    const [sale]=await db.sales.toArray(),[item]=await db.saleItems.toArray();
+    await db.sales.update(sale.local_id,{status:'capturada',subtotal:28,total:28});
+    await db.saleItems.update(item.local_id,{quantity:2,subtotal:28});
+    await db.payments.clear();
+  });
+  const before=await fingerprint(page);
+  await page.goto(origin+'/visits/'+ids.store+'?resumeVisit='+ids.old);
+  await page.getByText('Estás continuando la visita pendiente',{exact:true}).waitFor({timeout:6500});
+  assert.equal(await fingerprint(page),before);
+  assert.equal(await page.evaluate(()=>window.qaDb.visits.count()),1);
+  assert.equal(await page.evaluate(()=>window.qaDb.payments.count()),0);
+ });
+ await test('resume the original direct sale after midnight and reload without a second payment',async page=>{
+  await page.goto(origin+'/visits/'+ids.store+'?case=past');
+  await page.waitForFunction(()=>localStorage.getItem('qa-lifecycle-seeded')==='1');
+  await page.evaluate(async()=>{
+    const db=window.qaDb;
+    await db.sellerJourneys.update('journey-example',{route_id:null,started_at:'2020-01-01T12:00:00Z'});
+    await db.visits.update(window.qaIds.old,{route_id:null});
+  });
+  const before=await fingerprint(page);
+  const url=origin+'/visits/'+ids.store+'?resumeVisit='+ids.old;
+  await page.goto(url);
+  for(let i=0;i<2;i++){
+    if(i)await page.reload();
+    await page.getByText('Estás continuando la visita pendiente',{exact:true}).waitFor({timeout:6500});
+    assert.equal(await fingerprint(page),before);
+    assert.equal(await page.evaluate(()=>window.qaDb.payments.count()),1);
+  }
+  await page.goto(url+'&resumeJourney=expired');
+  await page.getByText('La jornada cambió.',{exact:false}).waitFor({timeout:6500});
+  assert.equal(await fingerprint(page),before);
+ });
  await test('incomplete detail remains 26 header and 13 detail after administrative close',async page=>{
   await page.goto(origin+'/admin?case=detail-gap');await page.getByRole('button',{name:'Revisar visita',exact:true}).click();const before=await fingerprint(page);
   await page.getByText(/Diferencia de detalle pendiente:/).waitFor();await page.getByLabel('Motivo del cierre').fill('Se documenta total 26 y detalle 13; diferencia pendiente sin ajustar datos.');await page.getByLabel('Confirmé con el trabajador').check();await page.getByLabel('Entiendo que los cobros').check();

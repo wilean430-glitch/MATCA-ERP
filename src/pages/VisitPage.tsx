@@ -86,7 +86,7 @@ import { assertSyncIdentity, getSyncIdentity } from '@/lib/offline/syncIdentity'
 import { latestJourney } from '@/domain/seller-operation/journeyPeriod';
 import { visitsInCurrentJourney, visitsForDirectStoreEntry } from '@/features/seller/visit/currentJourneyVisit';
 import { prepareVisitStart, type VisitPreparation } from '@/lib/offline/visitPreparation';
-import { selectVisitEntry, scopedVisits, visitAliases, visitIsFinished } from '@/features/seller/visit/visitLifecycle';
+import { assertResumeEvidence, resolvePendingVisit, selectVisitEntry, scopedVisits, visitAliases, visitIsFinished } from '@/features/seller/visit/visitLifecycle';
 import { RepeatVisitDialog } from '@/features/visits/RepeatVisitDialog';
 import { assertDirectWarehouseAvailability } from '@/lib/offline/directWarehouseAvailability';
 import { processSyncQueue, startAutoSync } from '@/lib/offline/syncProcessor';
@@ -635,12 +635,14 @@ export function VisitPage() {
   const { storeId } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const resumeVisitId = searchParams.get('resumeVisit') ?? '';
+  const resuming = searchParams.has('resumeVisit') || searchParams.has('resumeJourney');
+  const resumeJourneyId = searchParams.get('resumeJourney') ?? '';
   const repeatVisitId = searchParams.get('repeatVisit') ?? '';
   const viewVisitId = searchParams.get('viewVisit') ?? '';
   const navigate = useNavigate();
   const { profile, user, currentOperator, currentMembership, operatorContext, primaryRole } = useAuth();
   const routeId = searchParams.get('routeId') ?? '';
-  const returnTo = searchParams.get('returnTo') ?? '';
+  const returnTo = resuming && primaryRole==='Prospector' ? '/prospectos' : searchParams.get('returnTo') ?? '';
   const prospectId = searchParams.get('prospectId') ?? '';
   const denueBusinessId = searchParams.get('denueBusinessId') ?? '';
   const prospectSaleFields = prospectId ? { prospect_id: prospectId } : {};
@@ -666,6 +668,7 @@ export function VisitPage() {
   const [completion, setCompletion] = useState<VisitCompletion | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const collecting = useRef(false);
   const visitMutationLock = useRef(false);
   const [visitStartNotice, setVisitStartNotice] = useState('');
   const [noSaleReason, setNoSaleReason] = useState('');
@@ -795,6 +798,7 @@ export function VisitPage() {
     }
 
     setLoading(true);
+    setVisitStartNotice('');
     try {
       const [cachedStore, cachedProducts, cachedSales, cachedSaleItems, cachedPayments, cachedInventory, rawCachedStops, cachedVisits, cachedChanges, cachedChangeItems, cachedOperatorProducts, journeys, storeVisits] = await Promise.all([
         getCachedStore(String(storeId)).catch(() => null),
@@ -842,12 +846,18 @@ export function VisitPage() {
       setRouteStops(cachedStops as unknown as RouteStoreStop[]);
       setRouteVisits(currentJourneyVisits);
       const entryRows = [...dayPlan.visits, ...storeVisits] as unknown as Record<string, unknown>[];
-      const entry = selectVisitEntry(entryRows, {seller: user.id, operator: operationOperatorId ?? '', store: String(storeId),
+      if (resuming && (repeatVisitId || viewVisitId)) throw new Error('Vuelve a Mi día y abre únicamente la visita pendiente.');
+      const entry = resuming ? resolvePendingVisit(entryRows, {
+        seller:user.id, operator:operationOperatorId ?? '', store:String(storeId), journey,
+        visitId:resumeVisitId, route:routeId, journeyId:resumeJourneyId,
+      }) : selectVisitEntry(entryRows, {seller: user.id, operator: operationOperatorId ?? '', store: String(storeId),
         journey: routeId ? journey : null, repeatOf: repeatVisitId});
       setOlderDirectVisit(entry.historical.length > 0);
       setOlderDirectVisitId(String(entry.historical[0]?.remote_id ?? entry.historical[0]?.id ?? ''));
 
-      const loadedStore = navigator.onLine
+      // Resume from this device's snapshot; do not combine a partial remote
+      // sales refresh with an older local set of payments.
+      const loadedStore = navigator.onLine && !resuming
         ? await refreshRemoteStoreData(
           String(storeId),
           scopedCachedSales,
@@ -856,6 +866,7 @@ export function VisitPage() {
         ) ?? cachedStore
         : cachedStore;
       if(!isCurrent())return;
+      if (resuming && !loadedStore) throw new Error('Falta la tienda en este celular. Revisa Sincronización antes de continuar.');
       if (loadedStore && !storeBelongsToOperator(loadedStore, operationOperatorId)) {
         setScreenState('VISIT_ALREADY_CLOSED');
         setCompletion({
@@ -902,7 +913,11 @@ export function VisitPage() {
         ? createSaleRecordFromSnapshot(snapshot, mappedVisit.id, operationOperatorId)
         : null;
       const localSalesForVisit = snapshotSale ? mergeById(scopedCachedSales, [snapshotSale]) : scopedCachedSales;
+      if (resuming && currentVisit) assertResumeEvidence(currentVisit,localSalesForVisit,cachedPayments);
       const currentSale = findCurrentSale(localSalesForVisit, mappedVisit.id);
+      if (resuming && !currentSale && findCurrentPayment(cachedPayments,mappedVisit.id)) {
+        throw new Error('Hay un cobro sin su venta disponible. No vuelvas a cobrar. Revisa Sincronización.');
+      }
       if (currentSale) {
         const currentSaleId = String(currentSale.id ?? currentSale.local_id);
         const currentSaleAliases = new Set(getRecordAliases(currentSale));
@@ -921,6 +936,11 @@ export function VisitPage() {
           : snapshotBelongsToSale
             ? snapshot.saleDraftItems
             : [];
+        if (resuming && (!restoredDraftItems.length || Math.round(Number(currentSale.total)*100)!==Math.round(restoredDraftItems.reduce((sum,item)=>sum+item.quantity*item.unitPrice,0)*100) || (restoredPaymentRegistered && !currentPayment)
+          || (restoredReceiptPrinted && !restoredPaymentRegistered)
+          || (String(currentSale.status)==='cobrada' && !currentPayment))) {
+          throw new Error('Falta parte de la venta o del cobro en este celular. No repitas la venta. Revisa Sincronización con Administración.');
+        }
         setSaleId(currentSaleId);
         setChangesConfirmed(restoredChangesConfirmed);
         setRemissionPrinted(restoredRemissionPrinted);
@@ -988,7 +1008,7 @@ export function VisitPage() {
     } finally {
       if(isCurrent())setLoading(false);
     }
-  }, [operationOperatorId, routeId, storeId, user?.id, resumeVisitId, repeatVisitId, viewVisitId]);
+  }, [operationOperatorId, routeId, storeId, user?.id, resuming, resumeJourneyId, resumeVisitId, repeatVisitId, viewVisitId]);
 
   useEffect(() => startAutoSync(), []);
 
@@ -1700,7 +1720,7 @@ export function VisitPage() {
   }
 
   async function registerCashPayment() {
-    if (!activeSale || !domainVisit || !user?.id || !storeId || !saleId || saving) return;
+    if (!activeSale || !domainVisit || !user?.id || !storeId || !saleId || saving || collecting.current || paymentRegistered) return;
 
     const draftValidation = validateCashPaymentDraft({
       method: selectedPaymentMethod,
@@ -1731,6 +1751,7 @@ export function VisitPage() {
       return;
     }
 
+    collecting.current=true;
     setSaving(true);
     try {
       if (!usesSellerRouteInventory) await assertDirectWarehouseAvailability(saleId, String(operationOperatorId ?? ''));
@@ -1772,6 +1793,7 @@ export function VisitPage() {
     } catch (error) {
       setPaymentMessage(error instanceof Error ? error.message : 'No se pudo registrar el cobro. La venta se conserva.');
     } finally {
+      collecting.current=false;
       setSaving(false);
     }
   }
@@ -2206,10 +2228,24 @@ export function VisitPage() {
     );
   }
 
+  if (resuming && screenState==='STORE_INFO') {
+    return <div style={pageStyle}><section style={panelStyle}>
+      <h2>Visita pendiente</h2>
+      <p role="alert">{visitStartNotice || 'No se pudo recuperar el paso de la visita. Pide a Administración revisar su estado antes de continuar.'}</p>
+      <button type="button" style={primaryButtonStyle} onClick={()=>void loadVisit()}>Reintentar recuperación</button>
+      <button type="button" style={secondaryButtonStyle} onClick={()=>navigate('/sync')}>Revisar sincronización</button>
+      <button type="button" style={secondaryButtonStyle} onClick={()=>navigate('/prospectos')}>Volver a Mi día</button>
+    </section></div>;
+  }
   return (
     <div className="visit-page" style={pageStyle}>
+      {resuming && <section style={panelStyle}>
+        <strong>{completion ? 'Revisa el cierre de tu jornada' : 'Estás continuando la visita pendiente'}</strong>
+        <p>{completion ? 'Vuelve a Mi día para revisar si hay más pendientes.' : 'Conserva la venta original. Si ya recibiste el dinero, no vuelvas a cobrar al cliente.'}</p>
+        <button type="button" style={secondaryButtonStyle} onClick={()=>navigate('/prospectos')}>Volver a Mi día</button>
+      </section>}
       {screenState === 'STORE_INFO' && visitStartNotice && <section style={panelStyle}><p role="status">{visitStartNotice}</p>
-        {visitStartNotice.includes('jornada anterior')&&(['Administrador','Supervisor'].includes(primaryRole??'')?<button type="button" style={secondaryButtonStyle} onClick={()=>navigate('/visitas/antiguas?sellerId='+user?.id)}>Revisar visitas y jornada anterior</button>:<p>Pide a Administración o Supervisión revisar tus visitas y terminar la jornada anterior.</p>)}
+        {visitStartNotice.includes('jornada anterior')&&(['Administrador','Supervisor'].includes(primaryRole??'')?<button type="button" style={secondaryButtonStyle} onClick={()=>navigate('/visitas/antiguas?sellerId='+user?.id)}>Revisar visitas y jornada anterior</button>:<button type="button" style={secondaryButtonStyle} onClick={()=>navigate('/prospectos#prospector-liquidacion')}>Revisar pendientes en Mi día</button>)}
         {!domainVisit && <button type="button" style={secondaryButtonStyle} onClick={() => void loadVisit()}>Reintentar recuperar visita</button>}</section>}
       <RepeatVisitDialog open={newVisitDialogOpen} busy={saving} onCancel={() => setNewVisitDialogOpen(false)} onConfirm={() => {
         if (!domainVisit || saving) return;
@@ -2217,7 +2253,7 @@ export function VisitPage() {
         const next = new URLSearchParams(searchParams); next.delete('viewVisit'); next.delete('resumeVisit'); next.delete('denueBusinessId');
         next.set('repeatVisit', domainVisit.id); setSearchParams(next);
       }}/>
-      {olderDirectVisit && <section style={panelStyle}><p role="status">Hay una visita antigua pendiente de revisión. Puedes trabajar hoy por separado; sus registros se conservan.</p>
+      {olderDirectVisit && !resuming && <section style={panelStyle}><p role="status">Hay una visita antigua pendiente de revisión. Revisa Mi día antes de iniciar una nueva.</p>
         {['Administrador', 'Supervisor'].includes(primaryRole ?? '') ? <button type="button" style={secondaryButtonStyle}
           onClick={() => navigate(`/visitas/antiguas?sellerId=${user?.id ?? ''}&visitId=${olderDirectVisitId}`)}>Revisar visita antigua</button>
           : <p>Administración o supervisión puede revisarla y registrar su cierre.</p>}

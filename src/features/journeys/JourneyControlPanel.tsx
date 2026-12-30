@@ -36,7 +36,7 @@ export function JourneyControlPanel({sellerId,operatorId,journey,onChanged,onSta
    if(result===false){setActionError('No se pudo completar la acción. Espera a que termine el guardado actual y vuelve a intentar.');return;}
    setDialog(null);setMessage(success);await refresh();changed.current?.();
   }catch(e){if(currentSeller.current!==sellerId)return;const failure=e as Error&{resumeUrl?:string};setActionError(failure.message||'No se confirmó la operación. Actualiza antes de reintentar.');
-   setResumeUrl(typeof failure.resumeUrl==='string'&&/^\/visit\/[a-f0-9-]+\?resumeVisit=[a-f0-9-]+$/i.test(failure.resumeUrl)?failure.resumeUrl:null);await refresh();
+   setResumeUrl(typeof failure.resumeUrl==='string'&&/^\/visit\/[a-f0-9-]+\?resumeVisit=[a-f0-9-]+(?:&routeId=[a-f0-9-]+)?(?:&resumeJourney=[a-f0-9-]+)?$/i.test(failure.resumeUrl)?failure.resumeUrl:null);await refresh();
   }finally{commandLock.current=false;setBusy(false);}
  }
  const actionFeedback=actionError?<div role="alert" className="journey-empty-warning"><p>{actionError}</p>{resumeUrl&&<Link className="journey-primary journey-resume-link" to={resumeUrl}>Continuar visita pendiente</Link>}</div>:null;

@@ -3,6 +3,48 @@ const {fixture}=require('./test-visit-start-transaction.cjs');
 const results=[];
 async function test(name,fn){await fixture(fn);results.push(name);console.log('PASS '+name);}
 async function run(){
+ await test('yesterday: today blocked, resume exact direct or routed visit offline, retain sale and payment',async f=>{
+  f.db.close();f.db.version(2).stores({sales:'local_id,visit_id'});await f.db.open();
+  const start=new Date(Date.now()-36*3600000).toISOString();
+  const journey=await f.active({started_at:start,route_id:null});
+  const item=f.payload({route_id:null,arrival_at:new Date(Date.parse(start)+5000).toISOString(),domain_state:'EN_PRIMER_INTENTO'});
+  await f.db.visits.put({...item,local_id:item.id});
+  await f.db.sales.put({local_id:'demo',visit_id:item.id,total:28});
+  const finance=async()=>JSON.stringify(await Promise.all([f.db.sales.toArray(),f.db.payments.toArray(),f.db.syncQueue.toArray()]));
+  const before=await finance();
+  f.setHook(()=>{throw Error('offline')});
+  await assert.rejects(f.journeys.prepareSellerJourney(f.seller,f.operator,null),e=>e.code==='PREVIOUS_JOURNEY_OPEN');
+  const lifecycle=f.load('@/features/seller/visit/visitLifecycle');
+  const check=f.load('@/lib/offline/journeyClosePreflight').assertJourneyVisitsReady;
+  let url;
+  await assert.rejects(check(journey,f.operator),e=>{url=e.resumeUrl;return e.code==='JOURNEY_OPEN_VISIT'});
+  const params=new URL(url,'https://example.test').searchParams;
+  const input={seller:f.seller,operator:f.operator,store:item.store_id,journey,visitId:params.get('resumeVisit'),journeyId:params.get('resumeJourney'),route:params.get('routeId')??''};
+  assert.equal(input.journeyId,journey.id);
+  const order={visit_id:item.id,store_id:item.store_id,seller_id:f.seller,total:28};
+  const payment={...order,amount:28};
+  lifecycle.assertResumeEvidence(item,[order],[payment]);
+  lifecycle.assertResumeEvidence(item,[order],[]);
+  for(const [sales,payments] of [[[],[payment]],[[order],[payment,payment]],[[order,order],[]],[[order],[{...payment,amount:14}]],[[order],[{...payment,seller_id:'other'}]]]) {
+    assert.throws(()=>lifecycle.assertResumeEvidence(item,sales,payments),/No vuelvas a cobrar/);
+  }
+  const resume=(patch={},rows=[item])=>lifecycle.resolvePendingVisit(rows,{...input,...patch});
+  assert.equal(lifecycle.selectVisitEntry([item],{...input,journey:null}).visit,null);
+  assert.equal(resume().visit.id,item.id);
+  assert.equal(resume({route:f.route,journey:{...journey,route_id:f.route}},[{...item,route_id:f.route}]).visit.id,item.id);
+  for(const patch of [{operator:'other'},{seller:'other'},{store:'other'},{visitId:'other'},{journeyId:'other'},{route:'other'},{journey:null},{journey:{...journey,status:'completed'}}])assert.throws(()=>resume(patch));
+  for(const patch of [{sync_unavailable_at:start},{deleted_at:start},{administrative_closed_at:start},{domain_state:'FINALIZADA'},{status:'cerrada'},{arrival_at:'2020-01-01'}])assert.throws(()=>resume({},[{...item,...patch}]));
+  assert.equal(await finance(),before);
+  await f.db.payments.put({local_id:'payment',visit_id:item.id,amount:28});
+  const paid=await finance();
+  assert.equal(resume().visit.id,item.id);
+  await f.db.visits.update(item.id,{status:'cerrada'});
+  await assert.rejects(check(journey,f.operator),e=>!e.resumeUrl&&e.message.includes('No repitas'));
+  await f.db.visits.update(item.id,{domain_state:'FINALIZADA',departure_at:new Date().toISOString()});
+  await check(journey,f.operator);
+  assert.equal(await finance(),paid);assert.equal(f.calls(),0);
+ });
+
  await test('historical open visit never blocks a new day or changes original finance',async f=>{
   f.db.close();f.db.version(2).stores({sales:'local_id,visit_id',payments:'local_id,visit_id',inventory:'local_id,seller_id,product_id'});await f.db.open();
   const store=crypto.randomUUID(),old=f.payload({store_id:store,arrival_at:'2020-01-01T12:00:00Z'});
